@@ -170,25 +170,12 @@ module Ruby::Prism
       location.cached_end_code_units_column(cache)
     end
 
-    # Delegates to [`leading_comments`](rdoc-ref:Location#leading_comments) of the associated location object.
-    #
-    #: () -> Array[Comment]
-    def leading_comments
-      location.leading_comments
-    end
-
-    # Delegates to [`trailing_comments`](rdoc-ref:Location#trailing_comments) of the associated location object.
-    #
-    #: () -> Array[Comment]
-    def trailing_comments
-      location.trailing_comments
-    end
-
-    # Delegates to [`comments`](rdoc-ref:Location#comments) of the associated location object.
+    # The comments attached to this node, ordered by start offset. Comments are
+    # only attached when the source is parsed with the attach_comments option.
     #
     #: () -> Array[Comment]
     def comments
-      location.comments
+      source.comments_for(node_id)
     end
 
     # :section:
@@ -380,14 +367,6 @@ module Ruby::Prism
       raise NoMethodError, "undefined method `compact_child_nodes' for #{inspect}"
     end
 
-    # Returns an array of child nodes and locations that could potentially have
-    # comments attached to them.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      raise NoMethodError, "undefined method `comment_targets' for #{inspect}"
-    end
-
     # Returns a string representation of the node.
     #
     #: () -> String
@@ -425,7 +404,7 @@ module Ruby::Prism
   end
   <%- nodes.each do |node| -%>
 
-  <%- node.each_comment_line do |line| -%>
+  <%- node.each_comment_rdoc_line do |line| -%>
   #<%= line %>
   <%- end -%>
   class <%= node.name -%> < Node
@@ -435,7 +414,7 @@ module Ruby::Prism
 
     # Initialize a new <%= node.name %> node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, <%= node.fields.map { |field| "#{field.rbs_class} #{field.name}" }.join(", ") %>) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, <%= node.fields.map { |field| "#{field.rbs_param_class} #{field.name}" }.join(", ") %>) -> void
     def initialize(<%= ["source", "node_id", "location", "flags", *node.fields.map(&:name)].join(", ") %>)
       @source = source
       @node_id = node_id
@@ -525,18 +504,6 @@ module Ruby::Prism
       <%- end -%>
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [<%= node.fields.map { |field|
-        case field
-        when Ruby::Prism::Template::NodeField, Ruby::Prism::Template::LocationField then field.name
-        when Ruby::Prism::Template::OptionalNodeField, Ruby::Prism::Template::NodeListField, Ruby::Prism::Template::OptionalLocationField then "*#{field.name}"
-        end
-      }.compact.join(", ") %>] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> <%= node.name %>
     #
@@ -606,7 +573,7 @@ module Ruby::Prism
     <%- if field.comment.nil? -%>
     # Returns the Location represented by `<%= field.name %>`.
     <%- else -%>
-    <%- field.each_comment_line do |line| -%>
+    <%- field.each_comment_rdoc_line do |line| -%>
     #<%= line %>
     <%- end -%>
     <%- end -%>
@@ -635,7 +602,7 @@ module Ruby::Prism
     <%- if field.comment.nil? -%>
     # Returns the Location represented by `<%= field.name %>`.
     <%- else -%>
-    <%- field.each_comment_line do |line| -%>
+    <%- field.each_comment_rdoc_line do |line| -%>
     #<%= line %>
     <%- end -%>
     <%- end -%>
@@ -668,7 +635,7 @@ module Ruby::Prism
     <%- if field.comment.nil? -%>
     # Returns the `<%= field.name %>` attribute.
     <%- else -%>
-    <%- field.each_comment_line do |line| -%>
+    <%- field.each_comment_rdoc_line do |line| -%>
     #<%= line %>
     <%- end -%>
     <%- end -%>
@@ -724,7 +691,8 @@ module Ruby::Prism
         (<%= field.name %>.length == other.<%= field.name %>.length) &&
         <%= field.name %>.zip(other.<%= field.name %>).all? { |left, right| left === right }<%= " &&" if index != fields.length - 1 %>
         <%- elsif field.is_a?(Ruby::Prism::Template::Flags) -%>
-        (flags === other.flags)<%= " &&" if index != fields.length - 1 %>
+        <%- public_flags_mask = (1 << (Ruby::Prism::Template::COMMON_FLAGS_COUNT + field.values.length)) - 1 -%>
+        ((flags & <%= public_flags_mask %>) == (other.flags & <%= public_flags_mask %>))<%= " &&" if index != fields.length - 1 %>
         <%- else -%>
         (<%= field.name %> === other.<%= field.name %>)<%= " &&" if index != fields.length - 1 %>
         <%- end -%>

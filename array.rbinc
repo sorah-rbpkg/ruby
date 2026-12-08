@@ -17,47 +17,55 @@ return   ary_take_first_or_last_n(self, NUM2LEN(n), ARY_TAKE_FIRST);
 #line 18 "array.rbinc"
 }
 
-static VALUE builtin_inline_class_169(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 169 "array.rb"
-return  ary_last(self);
-#line 25 "array.rbinc"
-}
-
-static VALUE builtin_inline_class_172(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 172 "array.rb"
-return  ary_last(self);
-#line 32 "array.rbinc"
-}
-
 static VALUE builtin_inline_class_174(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) n = ec->cfp->ep[-4];
 #line 174 "array.rb"
 return  ary_take_first_or_last_n(self, NUM2LEN(n), ARY_TAKE_LAST);
-#line 40 "array.rbinc"
+#line 26 "array.rbinc"
 }
 
-static VALUE builtin_inline_class_223(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_249(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 223 "array.rb"
+#line 249 "array.rb"
 return SIZED_ENUMERATOR(self, 0, 0, ary_enum_length);
-#line 47 "array.rbinc"
-}
-
-static VALUE builtin_inline_class_241(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 241 "array.rb"
-return SIZED_ENUMERATOR(self, 0, 0, ary_enum_length);
-#line 54 "array.rbinc"
+#line 33 "array.rbinc"
 }
 
 static VALUE builtin_inline_class_267(struct rb_execution_context_struct *ec, const VALUE self)
 {
 #line 267 "array.rb"
 return SIZED_ENUMERATOR(self, 0, 0, ary_enum_length);
+#line 40 "array.rbinc"
+}
+
+static VALUE builtin_inline_class_285(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 285 "array.rb"
+return SIZED_ENUMERATOR(self, 0, 0, ary_enum_length);
+#line 47 "array.rbinc"
+}
+
+static VALUE builtin_inline_class_311(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 311 "array.rb"
+return SIZED_ENUMERATOR(self, 0, 0, ary_enum_length);
+#line 54 "array.rbinc"
+}
+
+static VALUE builtin_inline_class_340(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 340 "array.rb"
+return SIZED_ENUMERATOR(self, 0, 0, 0);
 #line 61 "array.rbinc"
+}
+
+static VALUE builtin_inline_class_342(struct rb_execution_context_struct *ec, const VALUE self)
+{
+MAYBE_UNUSED(const VALUE) if_none_proc = ec->cfp->ep[-6];
+#line 342 "array.rb"
+return SIZED_ENUMERATOR(self, 1, &if_none_proc, 0);
+#line 69 "array.rbinc"
 }
 
 void Init_builtin_array(void)
@@ -67,21 +75,24 @@ void Init_builtin_array(void)
     RB_BUILTIN_FUNCTION(0, rb_ary_shuffle_bang, rb_ary_shuffle_bang, 1),
     RB_BUILTIN_FUNCTION(1, rb_ary_shuffle, rb_ary_shuffle, 1),
     RB_BUILTIN_FUNCTION(2, ary_sample0, ary_sample0, 0),
-    RB_BUILTIN_FUNCTION(3, ary_sample, ary_sample, 3),
-    RB_BUILTIN_FUNCTION(4, rb_builtin_ary_first, rb_builtin_ary_first, 0),
-    RB_BUILTIN_FUNCTION(5, _bi137, builtin_inline_class_137, 0),
-    RB_BUILTIN_FUNCTION(6, _bi169, builtin_inline_class_169, 0),
-    RB_BUILTIN_FUNCTION(7, _bi172, builtin_inline_class_172, 0),
+    RB_BUILTIN_FUNCTION(3, ary_sample1, ary_sample1, 1),
+    RB_BUILTIN_FUNCTION(4, ary_sample, ary_sample, 2),
+    RB_BUILTIN_FUNCTION(5, rb_builtin_ary_first, rb_builtin_ary_first, 0),
+    RB_BUILTIN_FUNCTION(6, _bi137, builtin_inline_class_137, 0),
+    RB_BUILTIN_FUNCTION(7, rb_builtin_ary_last, rb_builtin_ary_last, 0),
     RB_BUILTIN_FUNCTION(8, _bi174, builtin_inline_class_174, 0),
-    RB_BUILTIN_FUNCTION(9, rb_builtin_basic_definition_p, rb_builtin_basic_definition_p, 1),
-    RB_BUILTIN_FUNCTION(10, _bi223, builtin_inline_class_223, 0),
-    RB_BUILTIN_FUNCTION(11, rb_builtin_ary_at_end, rb_builtin_ary_at_end, 1),
-    RB_BUILTIN_FUNCTION(12, rb_builtin_ary_at, rb_builtin_ary_at, 1),
-    RB_BUILTIN_FUNCTION(13, rb_builtin_fixnum_inc, rb_builtin_fixnum_inc, 1),
-    RB_BUILTIN_FUNCTION(14, _bi241, builtin_inline_class_241, 0),
-    RB_BUILTIN_FUNCTION(15, ary_sized_alloc, ary_sized_alloc, 0),
-    RB_BUILTIN_FUNCTION(16, rb_jit_ary_push, rb_jit_ary_push, 2),
-    RB_BUILTIN_FUNCTION(17, _bi267, builtin_inline_class_267, 0),
+    RB_BUILTIN_FUNCTION(9, _bi249, builtin_inline_class_249, 0),
+    RB_BUILTIN_FUNCTION(10, rb_builtin_ary_at_end, rb_builtin_ary_at_end, 1),
+    RB_BUILTIN_FUNCTION(11, rb_builtin_fixnum_inc, rb_builtin_fixnum_inc, 1),
+    RB_BUILTIN_FUNCTION(12, rb_builtin_basic_definition_p, rb_builtin_basic_definition_p, 1),
+    RB_BUILTIN_FUNCTION(13, _bi267, builtin_inline_class_267, 0),
+    RB_BUILTIN_FUNCTION(14, rb_builtin_ary_at, rb_builtin_ary_at, 1),
+    RB_BUILTIN_FUNCTION(15, _bi285, builtin_inline_class_285, 0),
+    RB_BUILTIN_FUNCTION(16, ary_sized_alloc, ary_sized_alloc, 0),
+    RB_BUILTIN_FUNCTION(17, rb_jit_ary_push, rb_jit_ary_push, 2),
+    RB_BUILTIN_FUNCTION(18, _bi311, builtin_inline_class_311, 0),
+    RB_BUILTIN_FUNCTION(19, _bi340, builtin_inline_class_340, 0),
+    RB_BUILTIN_FUNCTION(20, _bi342, builtin_inline_class_342, 0),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -93,21 +104,24 @@ COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
   if (0) rb_builtin_function_check_arity1(rb_ary_shuffle_bang);
   if (0) rb_builtin_function_check_arity1(rb_ary_shuffle);
   if (0) rb_builtin_function_check_arity0(ary_sample0);
-  if (0) rb_builtin_function_check_arity3(ary_sample);
+  if (0) rb_builtin_function_check_arity1(ary_sample1);
+  if (0) rb_builtin_function_check_arity2(ary_sample);
   if (0) rb_builtin_function_check_arity0(rb_builtin_ary_first);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_137);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_169);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_172);
+  if (0) rb_builtin_function_check_arity0(rb_builtin_ary_last);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_174);
-  if (0) rb_builtin_function_check_arity1(rb_builtin_basic_definition_p);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_223);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_249);
   if (0) rb_builtin_function_check_arity1(rb_builtin_ary_at_end);
-  if (0) rb_builtin_function_check_arity1(rb_builtin_ary_at);
   if (0) rb_builtin_function_check_arity1(rb_builtin_fixnum_inc);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_241);
+  if (0) rb_builtin_function_check_arity1(rb_builtin_basic_definition_p);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_267);
+  if (0) rb_builtin_function_check_arity1(rb_builtin_ary_at);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_285);
   if (0) rb_builtin_function_check_arity0(ary_sized_alloc);
   if (0) rb_builtin_function_check_arity2(rb_jit_ary_push);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_267);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_311);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_340);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_342);
 COMPILER_WARNING_POP
 
   // load

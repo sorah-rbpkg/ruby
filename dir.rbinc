@@ -18,6 +18,8 @@ void Init_builtin_dir(void)
     RB_BUILTIN_FUNCTION(2, dir_initialize, dir_initialize, 2),
     RB_BUILTIN_FUNCTION(3, dir_s_aref, dir_s_aref, 3),
     RB_BUILTIN_FUNCTION(4, dir_s_glob, dir_s_glob, 4),
+    RB_BUILTIN_FUNCTION(5, dir_s_mkdir, dir_s_mkdir, 3),
+    RB_BUILTIN_FUNCTION(6, dir_s_rmdir, dir_s_rmdir, 3),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -31,6 +33,8 @@ COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
   if (0) rb_builtin_function_check_arity2(dir_initialize);
   if (0) rb_builtin_function_check_arity3(dir_s_aref);
   if (0) rb_builtin_function_check_arity4(dir_s_glob);
+  if (0) rb_builtin_function_check_arity3(dir_s_mkdir);
+  if (0) rb_builtin_function_check_arity3(dir_s_rmdir);
 COMPILER_WARNING_POP
 
   // load

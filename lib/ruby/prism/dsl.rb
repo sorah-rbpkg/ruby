@@ -568,7 +568,7 @@ module Ruby::Prism
 
     # Create a new ImplicitNode node.
     #
-    #: (?source: Source, ?node_id: Integer, ?location: Location, ?flags: Integer, ?value: (LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)) -> ImplicitNode
+    #: (?source: Source, ?node_id: Integer, ?location: Location, ?flags: Integer, ?value: (LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)) -> ImplicitNode
     def implicit_node(source: default_source, node_id: 0, location: default_location, flags: 0, value: local_variable_read_node(source: source))
       ImplicitNode.new(source, node_id, location, flags, value)
     end
@@ -1298,6 +1298,17 @@ module Ruby::Prism
       when :experimental_everything then ShareableConstantNodeFlags::EXPERIMENTAL_EVERYTHING
       when :experimental_copy then ShareableConstantNodeFlags::EXPERIMENTAL_COPY
       else Kernel.raise ArgumentError, "invalid ShareableConstantNodeFlags flag: #{name.inspect}"
+      end
+    end
+
+    # Retrieve the value of one of the StatementsFlags flags.
+    #
+    #: (Symbol name) -> Integer
+    def statements_flag(name)
+      case name
+      when :contains_pre_execution then StatementsFlags::CONTAINS_PRE_EXECUTION
+      when :leading_semicolon then StatementsFlags::LEADING_SEMICOLON
+      else Kernel.raise ArgumentError, "invalid StatementsFlags flag: #{name.inspect}"
       end
     end
 

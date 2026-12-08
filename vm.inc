@@ -38,6 +38,910 @@
 
 #include "vm_insnhelper.h"
 
+/* insn opt_send_without_block(cd)(...)(val) */
+INSN_ENTRY(opt_send_without_block)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(opt_send_without_block);
+    DEBUG_ENTER_INSN("opt_send_without_block");
+
+    /* ###  Declare and assign variables. ### */
+    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _opt_send_without_block(cd)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    POPN(INSN_ATTR(popn));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN opt_send_without_block
+#   line 912 "insns.def"
+{
+    VALUE bh = VM_BLOCK_HANDLER_NONE;
+    val = vm_sendish(ec, GET_CFP(), cd, bh, mexp_search_method);
+    JIT_EXEC(ec, val);
+
+    if (UNDEF_P(val)) {
+        RESTORE_REGS();
+        NEXT_INSN();
+    }
+}
+#   line 75 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    PUSH(val);
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(opt_send_without_block);
+}
+
+/* insn putobject(val)()(val) */
+INSN_ENTRY(putobject)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(putobject);
+    DEBUG_ENTER_INSN("putobject");
+
+    /* ###  Declare and assign variables. ### */
+    VALUE val = (VALUE)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _putobject(val)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, val);
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(putobject);
+}
+
+/* insn putself()()(val) */
+INSN_ENTRY(putself)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(putself);
+    DEBUG_ENTER_INSN("putself");
+
+    /* ###  Declare and assign variables. ### */
+#   define INSN_ATTR(x) attr_ ## x ## _putself()
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN putself
+#   line 343 "insns.def"
+{
+    val = GET_SELF();
+}
+#   line 140 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(putself);
+}
+
+/* insn pop()(val)() */
+INSN_ENTRY(pop)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(pop);
+    DEBUG_ENTER_INSN("pop");
+
+    /* ###  Declare and assign variables. ### */
+#   define INSN_ATTR(x) attr_ ## x ## _pop()
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN pop
+#   line 624 "insns.def"
+{
+    (void)val;
+    /* none */
+}
+#   line 180 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(pop);
+}
+
+/* insn leave()(val)(val) */
+INSN_ENTRY(leave)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(leave);
+    DEBUG_ENTER_INSN("leave");
+
+    /* ###  Declare and assign variables. ### */
+#   define INSN_ATTR(x) attr_ ## x ## _leave()
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    POPN(INSN_ATTR(popn));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN leave
+#   line 1219 "insns.def"
+{
+    if (OPT_CHECKED_RUN) {
+        const VALUE *const bp = vm_base_ptr(GET_CFP());
+        if (GET_SP() != bp) {
+            vm_stack_consistency_error(ec, GET_CFP(), bp);
+        }
+    }
+
+    if (vm_pop_frame(ec, GET_CFP(), GET_EP())) {
+#   if OPT_CALL_THREADED_CODE
+        rb_ec_thread_ptr(ec)->retval = val;
+        return 0;
+#   else
+        return val;
+#   endif
+    }
+    else {
+        RESTORE_REGS();
+    }
+}
+#   line 234 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    PUSH(val);
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(leave);
+}
+
+/* insn opt_getconstant_path(ic)()(val) */
+INSN_ENTRY(opt_getconstant_path)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(opt_getconstant_path);
+    DEBUG_ENTER_INSN("opt_getconstant_path");
+
+    /* ###  Declare and assign variables. ### */
+    IC ic = (IC)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _opt_getconstant_path(ic)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, ic);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN opt_getconstant_path
+#   line 264 "insns.def"
+{
+    val = rb_vm_opt_getconstant_path(ec, GET_CFP(), ic);
+}
+#   line 272 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(opt_getconstant_path);
+}
+
+/* insn dupchilledstring(str)()(val) */
+INSN_ENTRY(dupchilledstring)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(dupchilledstring);
+    DEBUG_ENTER_INSN("dupchilledstring");
+
+    /* ###  Declare and assign variables. ### */
+    VALUE str = (VALUE)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _dupchilledstring(str)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, str);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN dupchilledstring
+#   line 389 "insns.def"
+{
+    val = rb_ec_str_resurrect(ec, str, true);
+}
+#   line 313 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(dupchilledstring);
+}
+
+/* insn dupstring(str)()(val) */
+INSN_ENTRY(dupstring)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(dupstring);
+    DEBUG_ENTER_INSN("dupstring");
+
+    /* ###  Declare and assign variables. ### */
+    VALUE str = (VALUE)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _dupstring(str)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, str);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN dupstring
+#   line 379 "insns.def"
+{
+    val = rb_ec_str_resurrect(ec, str, false);
+}
+#   line 354 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(dupstring);
+}
+
+/* insn putnil()()(val) */
+INSN_ENTRY(putnil)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(putnil);
+    DEBUG_ENTER_INSN("putnil");
+
+    /* ###  Declare and assign variables. ### */
+#   define INSN_ATTR(x) attr_ ## x ## _putnil()
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN putnil
+#   line 333 "insns.def"
+{
+    val = Qnil;
+}
+#   line 393 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(putnil);
+}
+
+/* insn branchunless(dst)(val)() */
+INSN_ENTRY(branchunless)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(branchunless);
+    DEBUG_ENTER_INSN("branchunless");
+
+    /* ###  Declare and assign variables. ### */
+    OFFSET dst = (OFFSET)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _branchunless(dst)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN branchunless
+#   line 1298 "insns.def"
+{
+    if (!RTEST(val)) {
+        RUBY_VM_CHECK_INTS(ec);
+        JUMP(dst);
+    }
+}
+#   line 437 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(branchunless);
+}
+
+/* insn putspecialobject(value_type)()(val) */
+INSN_ENTRY(putspecialobject)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(putspecialobject);
+    DEBUG_ENTER_INSN("putspecialobject");
+
+    /* ###  Declare and assign variables. ### */
+    rb_num_t value_type = (rb_num_t)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _putspecialobject(value_type)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, value_type);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN putspecialobject
+#   line 366 "insns.def"
+{
+    enum vm_special_object_type type;
+
+    type = (enum vm_special_object_type)value_type;
+    val = vm_get_special_object(GET_EP(), type);
+}
+#   line 478 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(putspecialobject);
+}
+
+/* insn definemethod(id, iseq)()() */
+INSN_ENTRY(definemethod)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(definemethod);
+    DEBUG_ENTER_INSN("definemethod");
+
+    /* ###  Declare and assign variables. ### */
+    ID id = (ID)GET_OPERAND(1);
+    ISEQ iseq = (ISEQ)GET_OPERAND(2);
+#   define INSN_ATTR(x) attr_ ## x ## _definemethod(id, iseq)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    POPN(INSN_ATTR(popn));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, iseq);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN definemethod
+#   line 836 "insns.def"
+{
+    vm_define_method(ec, Qnil, id, (VALUE)iseq, FALSE);
+}
+#   line 521 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(definemethod);
+}
+
+/* insn dup()(val)(val1, val2) */
+INSN_ENTRY(dup)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(dup);
+    DEBUG_ENTER_INSN("dup");
+
+    /* ###  Declare and assign variables. ### */
+#   define INSN_ATTR(x) attr_ ## x ## _dup()
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+    VALUE val1;
+    VALUE val2;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN dup
+#   line 635 "insns.def"
+{
+    val1 = val2 = val;
+}
+#   line 558 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val2;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+    TOPN(1) = val1;
+    VM_ASSERT(!RB_TYPE_P(TOPN(1), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(1), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(dup);
+}
+
+/* insn opt_aref(cd)(recv, obj)(val) */
+INSN_ENTRY(opt_aref)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(opt_aref);
+    DEBUG_ENTER_INSN("opt_aref");
+
+    /* ###  Declare and assign variables. ### */
+    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _opt_aref(cd)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE recv = TOPN(1);
+    VALUE obj = TOPN(0);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN opt_aref
+#   line 1633 "insns.def"
+{
+    val = vm_opt_aref(recv, obj);
+
+    if (UNDEF_P(val)) {
+        CALL_SIMPLE_METHOD();
+    }
+}
+#   line 608 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(opt_aref);
+}
+
+/* insn defineclass(id, class_iseq, flags)(cbase, super)(val) */
+INSN_ENTRY(defineclass)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(defineclass);
+    DEBUG_ENTER_INSN("defineclass");
+
+    /* ###  Declare and assign variables. ### */
+    ID id = (ID)GET_OPERAND(1);
+    ISEQ class_iseq = (ISEQ)GET_OPERAND(2);
+    rb_num_t flags = (rb_num_t)GET_OPERAND(3);
+#   define INSN_ATTR(x) attr_ ## x ## _defineclass(id, class_iseq, flags)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE cbase = TOPN(1);
+    VALUE super = TOPN(0);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    POPN(INSN_ATTR(popn));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, class_iseq);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 2, flags);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN defineclass
+#   line 808 "insns.def"
+{
+    VALUE klass = vm_find_or_create_class_by_id(id, flags, cbase, super);
+    const rb_box_t *box = rb_current_box();
+
+    rb_iseq_check(class_iseq);
+
+    rb_cref_t *cref = vm_cref_push(ec, klass, NULL, FALSE, FALSE);
+
+    if (VM_DEFINECLASS_DYNAMIC_CREF_P(flags)) {
+        CREF_DYNAMIC_SET(cref);
+    }
+
+    /* enter scope */
+    vm_push_frame(ec, class_iseq, VM_FRAME_MAGIC_CLASS | VM_ENV_FLAG_LOCAL, klass,
+                  GC_GUARDED_PTR(box),
+                  (VALUE)cref,
+                  ISEQ_BODY(class_iseq)->iseq_encoded, GET_SP(),
+                  ISEQ_BODY(class_iseq)->local_table_size,
+                  ISEQ_BODY(class_iseq)->stack_max);
+    RESTORE_REGS();
+    NEXT_INSN();
+}
+#   line 675 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    PUSH(val);
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(defineclass);
+}
+
+/* insn branchif(dst)(val)() */
+INSN_ENTRY(branchif)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(branchif);
+    DEBUG_ENTER_INSN("branchif");
+
+    /* ###  Declare and assign variables. ### */
+    OFFSET dst = (OFFSET)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _branchif(dst)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN branchif
+#   line 1283 "insns.def"
+{
+    if (RTEST(val)) {
+        RUBY_VM_CHECK_INTS(ec);
+        JUMP(dst);
+    }
+}
+#   line 716 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(branchif);
+}
+
+/* insn getinstancevariable(id, ic)()(val) */
+INSN_ENTRY(getinstancevariable)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(getinstancevariable);
+    DEBUG_ENTER_INSN("getinstancevariable");
+
+    /* ###  Declare and assign variables. ### */
+    ID id = (ID)GET_OPERAND(1);
+    IVC ic = (IVC)GET_OPERAND(2);
+#   define INSN_ATTR(x) attr_ ## x ## _getinstancevariable(id, ic)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, ic);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN getinstancevariable
+#   line 216 "insns.def"
+{
+    val = vm_getinstancevariable(GET_ISEQ(), GET_SELF(), id, ic);
+}
+#   line 756 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(getinstancevariable);
+}
+
+/* insn jump(dst)()() */
+INSN_ENTRY(jump)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(jump);
+    DEBUG_ENTER_INSN("jump");
+
+    /* ###  Declare and assign variables. ### */
+    OFFSET dst = (OFFSET)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _jump(dst)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN jump
+#   line 1270 "insns.def"
+{
+    RUBY_VM_CHECK_INTS(ec);
+    JUMP(dst);
+}
+#   line 797 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(jump);
+}
+
+/* insn setinstancevariable(id, ic)(val)() */
+INSN_ENTRY(setinstancevariable)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(setinstancevariable);
+    DEBUG_ENTER_INSN("setinstancevariable");
+
+    /* ###  Declare and assign variables. ### */
+    ID id = (ID)GET_OPERAND(1);
+    IVC ic = (IVC)GET_OPERAND(2);
+#   define INSN_ATTR(x) attr_ ## x ## _setinstancevariable(id, ic)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val = TOPN(0);
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, ic);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN setinstancevariable
+#   line 228 "insns.def"
+{
+    vm_setinstancevariable(GET_ISEQ(), GET_SELF(), id, val, ic);
+}
+#   line 837 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(setinstancevariable);
+}
+
+/* insn send(cd, blockiseq)(...)(val) */
+INSN_ENTRY(send)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(send);
+    DEBUG_ENTER_INSN("send");
+
+    /* ###  Declare and assign variables. ### */
+    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
+    ISEQ blockiseq = (ISEQ)GET_OPERAND(2);
+#   define INSN_ATTR(x) attr_ ## x ## _send(cd, blockiseq)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    POPN(INSN_ATTR(popn));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, blockiseq);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN send
+#   line 862 "insns.def"
+{
+    VALUE bh = vm_caller_setup_arg_block(ec, GET_CFP(), cd->ci, blockiseq, false);
+    val = vm_sendish(ec, GET_CFP(), cd, bh, mexp_search_method);
+    JIT_EXEC(ec, val);
+
+    if (UNDEF_P(val)) {
+        RESTORE_REGS();
+        NEXT_INSN();
+    }
+}
+#   line 885 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    PUSH(val);
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(send);
+}
+
+/* insn newhash(num)(...)(val) */
+INSN_ENTRY(newhash)
+{
+    /* ###  Declare that we have just entered into an instruction. ### */
+    START_OF_ORIGINAL_INSN(newhash);
+    DEBUG_ENTER_INSN("newhash");
+
+    /* ###  Declare and assign variables. ### */
+    rb_num_t num = (rb_num_t)GET_OPERAND(1);
+#   define INSN_ATTR(x) attr_ ## x ## _newhash(num)
+    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
+    VALUE val;
+
+    /* ### Instruction preambles. ### */
+    ADD_PC(INSN_ATTR(width));
+    SETUP_CANARY(leaf);
+    COLLECT_USAGE_INSN(INSN_ATTR(bin));
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, num);
+
+    /* ### Here we do the instruction body. ### */
+#   define NAME_OF_CURRENT_INSN newhash
+#   line 590 "insns.def"
+{
+    RUBY_DTRACE_CREATE_HOOK(HASH, num);
+
+    if (num) {
+        val = rb_hash_new_with_bulk_insert(num, STACK_ADDR_FROM_TOP(num));
+    }
+    else {
+        val = rb_hash_new_capa(0);
+    }
+}
+#   line 930 "vm.inc"
+#   undef NAME_OF_CURRENT_INSN
+
+    /* ### Instruction trailers. ### */
+    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
+    CHECK_CANARY(leaf, INSN_ATTR(bin));
+    INC_SP(INSN_ATTR(sp_inc));
+    TOPN(0) = val;
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
+    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
+#   undef INSN_ATTR
+
+    /* ### Leave the instruction. ### */
+    END_INSN(newhash);
+}
+
 /* insn nop()()() */
 INSN_ENTRY(nop)
 {
@@ -91,7 +995,7 @@ INSN_ENTRY(getlocal)
     RB_DEBUG_COUNTER_INC(lvar_get);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_get_dynamic, level > 0);
 }
-#   line 95 "vm.inc"
+#   line 999 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -136,7 +1040,7 @@ INSN_ENTRY(setlocal)
     RB_DEBUG_COUNTER_INC(lvar_set);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_set_dynamic, level > 0);
 }
-#   line 140 "vm.inc"
+#   line 1044 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -188,7 +1092,7 @@ INSN_ENTRY(getblockparam)
         (void)RB_DEBUG_COUNTER_INC_IF(lvar_get_dynamic, level > 0);
     }
 }
-#   line 192 "vm.inc"
+#   line 1096 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -238,7 +1142,7 @@ INSN_ENTRY(setblockparam)
 
     VM_ENV_FLAGS_SET(ep, VM_FRAME_FLAG_MODIFIED_BLOCK_PARAM);
 }
-#   line 242 "vm.inc"
+#   line 1146 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -311,7 +1215,7 @@ INSN_ENTRY(getblockparamproxy)
         (void)RB_DEBUG_COUNTER_INC_IF(lvar_get_dynamic, level > 0);
     }
 }
-#   line 315 "vm.inc"
+#   line 1219 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -354,7 +1258,7 @@ INSN_ENTRY(getspecial)
 {
     val = vm_getspecial(ec, GET_LEP(), key, type);
 }
-#   line 358 "vm.inc"
+#   line 1262 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -395,7 +1299,7 @@ INSN_ENTRY(setspecial)
 {
     lep_svar_set(ec, GET_LEP(), key, obj);
 }
-#   line 399 "vm.inc"
+#   line 1303 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -406,89 +1310,6 @@ INSN_ENTRY(setspecial)
 
     /* ### Leave the instruction. ### */
     END_INSN(setspecial);
-}
-
-/* insn getinstancevariable(id, ic)()(val) */
-INSN_ENTRY(getinstancevariable)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(getinstancevariable);
-    DEBUG_ENTER_INSN("getinstancevariable");
-
-    /* ###  Declare and assign variables. ### */
-    ID id = (ID)GET_OPERAND(1);
-    IVC ic = (IVC)GET_OPERAND(2);
-#   define INSN_ATTR(x) attr_ ## x ## _getinstancevariable(id, ic)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, ic);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN getinstancevariable
-#   line 216 "insns.def"
-{
-    val = vm_getinstancevariable(GET_ISEQ(), GET_SELF(), id, ic);
-}
-#   line 439 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(getinstancevariable);
-}
-
-/* insn setinstancevariable(id, ic)(val)() */
-INSN_ENTRY(setinstancevariable)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(setinstancevariable);
-    DEBUG_ENTER_INSN("setinstancevariable");
-
-    /* ###  Declare and assign variables. ### */
-    ID id = (ID)GET_OPERAND(1);
-    IVC ic = (IVC)GET_OPERAND(2);
-#   define INSN_ATTR(x) attr_ ## x ## _setinstancevariable(id, ic)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, ic);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN setinstancevariable
-#   line 228 "insns.def"
-{
-    vm_setinstancevariable(GET_ISEQ(), GET_SELF(), id, val, ic);
-}
-#   line 482 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(setinstancevariable);
 }
 
 /* insn getclassvariable(id, ic)()(val) */
@@ -519,7 +1340,7 @@ INSN_ENTRY(getclassvariable)
     rb_control_frame_t *cfp = GET_CFP();
     val = vm_getclassvariable(GET_ISEQ(), cfp, id, ic);
 }
-#   line 523 "vm.inc"
+#   line 1344 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -563,7 +1384,7 @@ INSN_ENTRY(setclassvariable)
     vm_ensure_not_refinement_module(GET_SELF());
     vm_setclassvariable(GET_ISEQ(), GET_CFP(), id,  val, ic);
 }
-#   line 567 "vm.inc"
+#   line 1388 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -574,47 +1395,6 @@ INSN_ENTRY(setclassvariable)
 
     /* ### Leave the instruction. ### */
     END_INSN(setclassvariable);
-}
-
-/* insn opt_getconstant_path(ic)()(val) */
-INSN_ENTRY(opt_getconstant_path)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(opt_getconstant_path);
-    DEBUG_ENTER_INSN("opt_getconstant_path");
-
-    /* ###  Declare and assign variables. ### */
-    IC ic = (IC)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _opt_getconstant_path(ic)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, ic);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN opt_getconstant_path
-#   line 264 "insns.def"
-{
-    val = rb_vm_opt_getconstant_path(ec, GET_CFP(), ic);
-}
-#   line 605 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(opt_getconstant_path);
 }
 
 /* insn getconstant(id)(klass, allow_nil)(val) */
@@ -644,7 +1424,7 @@ INSN_ENTRY(getconstant)
 {
     val = vm_get_ev_const(ec, klass, id, allow_nil == Qtrue, 0);
 }
-#   line 648 "vm.inc"
+#   line 1428 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -688,7 +1468,7 @@ INSN_ENTRY(setconstant)
     vm_ensure_not_refinement_module(GET_SELF());
     rb_const_set(cbase, id, val);
 }
-#   line 692 "vm.inc"
+#   line 1472 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -726,7 +1506,7 @@ INSN_ENTRY(getglobal)
 {
     val = rb_gvar_get(gid);
 }
-#   line 730 "vm.inc"
+#   line 1510 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -767,7 +1547,7 @@ INSN_ENTRY(setglobal)
 {
     rb_gvar_set(gid, val);
 }
-#   line 771 "vm.inc"
+#   line 1551 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -778,239 +1558,6 @@ INSN_ENTRY(setglobal)
 
     /* ### Leave the instruction. ### */
     END_INSN(setglobal);
-}
-
-/* insn putnil()()(val) */
-INSN_ENTRY(putnil)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(putnil);
-    DEBUG_ENTER_INSN("putnil");
-
-    /* ###  Declare and assign variables. ### */
-#   define INSN_ATTR(x) attr_ ## x ## _putnil()
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN putnil
-#   line 333 "insns.def"
-{
-    val = Qnil;
-}
-#   line 807 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(putnil);
-}
-
-/* insn putself()()(val) */
-INSN_ENTRY(putself)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(putself);
-    DEBUG_ENTER_INSN("putself");
-
-    /* ###  Declare and assign variables. ### */
-#   define INSN_ATTR(x) attr_ ## x ## _putself()
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN putself
-#   line 343 "insns.def"
-{
-    val = GET_SELF();
-}
-#   line 846 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(putself);
-}
-
-/* insn putobject(val)()(val) */
-INSN_ENTRY(putobject)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(putobject);
-    DEBUG_ENTER_INSN("putobject");
-
-    /* ###  Declare and assign variables. ### */
-    VALUE val = (VALUE)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _putobject(val)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, val);
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(putobject);
-}
-
-/* insn putspecialobject(value_type)()(val) */
-INSN_ENTRY(putspecialobject)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(putspecialobject);
-    DEBUG_ENTER_INSN("putspecialobject");
-
-    /* ###  Declare and assign variables. ### */
-    rb_num_t value_type = (rb_num_t)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _putspecialobject(value_type)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, value_type);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN putspecialobject
-#   line 366 "insns.def"
-{
-    enum vm_special_object_type type;
-
-    type = (enum vm_special_object_type)value_type;
-    val = vm_get_special_object(GET_EP(), type);
-}
-#   line 919 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(putspecialobject);
-}
-
-/* insn dupstring(str)()(val) */
-INSN_ENTRY(dupstring)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(dupstring);
-    DEBUG_ENTER_INSN("dupstring");
-
-    /* ###  Declare and assign variables. ### */
-    VALUE str = (VALUE)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _dupstring(str)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, str);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN dupstring
-#   line 379 "insns.def"
-{
-    val = rb_ec_str_resurrect(ec, str, false);
-}
-#   line 960 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(dupstring);
-}
-
-/* insn dupchilledstring(str)()(val) */
-INSN_ENTRY(dupchilledstring)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(dupchilledstring);
-    DEBUG_ENTER_INSN("dupchilledstring");
-
-    /* ###  Declare and assign variables. ### */
-    VALUE str = (VALUE)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _dupchilledstring(str)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, str);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN dupchilledstring
-#   line 389 "insns.def"
-{
-    val = rb_ec_str_resurrect(ec, str, true);
-}
-#   line 1001 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(dupchilledstring);
 }
 
 /* insn concatstrings(num)(...)(val) */
@@ -1038,7 +1585,7 @@ INSN_ENTRY(concatstrings)
 {
     val = rb_str_concat_literals(num, STACK_ADDR_FROM_TOP(num));
 }
-#   line 1042 "vm.inc"
+#   line 1589 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1078,7 +1625,7 @@ INSN_ENTRY(anytostring)
 {
     val = rb_obj_as_string_result(str, val);
 }
-#   line 1082 "vm.inc"
+#   line 1629 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1121,7 +1668,7 @@ INSN_ENTRY(toregexp)
 {
     val = rb_reg_new_from_values(cnt, STACK_ADDR_FROM_TOP(cnt), (int)opt);
 }
-#   line 1125 "vm.inc"
+#   line 1672 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1161,7 +1708,7 @@ INSN_ENTRY(intern)
 {
     sym = rb_str_intern(str);
 }
-#   line 1165 "vm.inc"
+#   line 1712 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1202,7 +1749,7 @@ INSN_ENTRY(newarray)
 {
     val = rb_ec_ary_new_from_values(ec, num, STACK_ADDR_FROM_TOP(num));
 }
-#   line 1206 "vm.inc"
+#   line 1753 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1244,7 +1791,7 @@ INSN_ENTRY(pushtoarraykwsplat)
         rb_ary_push(ary, hash);
     }
 }
-#   line 1248 "vm.inc"
+#   line 1795 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1286,7 +1833,7 @@ INSN_ENTRY(duparray)
     RUBY_DTRACE_CREATE_HOOK(ARRAY, RARRAY_LEN(ary));
     val = rb_ary_resurrect(ary);
 }
-#   line 1290 "vm.inc"
+#   line 1837 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1328,7 +1875,7 @@ INSN_ENTRY(duphash)
     RUBY_DTRACE_CREATE_HOOK(HASH, RHASH_SIZE(hash) << 1);
     val = rb_hash_resurrect(hash);
 }
-#   line 1332 "vm.inc"
+#   line 1879 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1367,11 +1914,11 @@ INSN_ENTRY(expandarray)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN expandarray
-#   line 511 "insns.def"
+#   line 512 "insns.def"
 {
     vm_expandarray(GET_CFP(), ary, num, (int)flag);
 }
-#   line 1375 "vm.inc"
+#   line 1922 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1403,11 +1950,11 @@ INSN_ENTRY(concatarray)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN concatarray
-#   line 524 "insns.def"
+#   line 525 "insns.def"
 {
     ary = vm_concat_array(ary1, ary2);
 }
-#   line 1411 "vm.inc"
+#   line 1958 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1444,11 +1991,11 @@ INSN_ENTRY(concattoarray)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN concattoarray
-#   line 538 "insns.def"
+#   line 539 "insns.def"
 {
     ary = vm_concat_to_array(ary1, ary2);
 }
-#   line 1452 "vm.inc"
+#   line 1999 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1485,12 +2032,12 @@ INSN_ENTRY(pushtoarray)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN pushtoarray
-#   line 549 "insns.def"
+#   line 550 "insns.def"
 {
     const VALUE *objp = STACK_ADDR_FROM_TOP(num);
     val = rb_ary_cat(*(objp-1), objp, num);
 }
-#   line 1494 "vm.inc"
+#   line 2041 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1528,11 +2075,11 @@ INSN_ENTRY(splatarray)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN splatarray
-#   line 561 "insns.def"
+#   line 562 "insns.def"
 {
     obj = vm_splat_array(flag, ary);
 }
-#   line 1536 "vm.inc"
+#   line 2083 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1578,7 +2125,7 @@ INSN_ENTRY(splatkw)
         obj = rb_to_hash_type(hash);
     }
 }
-#   line 1582 "vm.inc"
+#   line 2129 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1595,54 +2142,6 @@ INSN_ENTRY(splatkw)
 
     /* ### Leave the instruction. ### */
     END_INSN(splatkw);
-}
-
-/* insn newhash(num)(...)(val) */
-INSN_ENTRY(newhash)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(newhash);
-    DEBUG_ENTER_INSN("newhash");
-
-    /* ###  Declare and assign variables. ### */
-    rb_num_t num = (rb_num_t)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _newhash(num)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, num);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN newhash
-#   line 590 "insns.def"
-{
-    RUBY_DTRACE_CREATE_HOOK(HASH, num);
-
-    if (num) {
-        val = rb_hash_new_with_bulk_insert(num, STACK_ADDR_FROM_TOP(num));
-    }
-    else {
-        val = rb_hash_new_capa(0);
-    }
-}
-#   line 1633 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(newhash);
 }
 
 /* insn newrange(flag)(low, high)(val) */
@@ -1668,11 +2167,11 @@ INSN_ENTRY(newrange)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN newrange
-#   line 609 "insns.def"
+#   line 610 "insns.def"
 {
     val = rb_range_new(low, high, (int)flag);
 }
-#   line 1676 "vm.inc"
+#   line 2175 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1686,87 +2185,6 @@ INSN_ENTRY(newrange)
 
     /* ### Leave the instruction. ### */
     END_INSN(newrange);
-}
-
-/* insn pop()(val)() */
-INSN_ENTRY(pop)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(pop);
-    DEBUG_ENTER_INSN("pop");
-
-    /* ###  Declare and assign variables. ### */
-#   define INSN_ATTR(x) attr_ ## x ## _pop()
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN pop
-#   line 623 "insns.def"
-{
-    (void)val;
-    /* none */
-}
-#   line 1716 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(pop);
-}
-
-/* insn dup()(val)(val1, val2) */
-INSN_ENTRY(dup)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(dup);
-    DEBUG_ENTER_INSN("dup");
-
-    /* ###  Declare and assign variables. ### */
-#   define INSN_ATTR(x) attr_ ## x ## _dup()
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-    VALUE val1;
-    VALUE val2;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN dup
-#   line 634 "insns.def"
-{
-    val1 = val2 = val;
-}
-#   line 1754 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val2;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-    TOPN(1) = val1;
-    VM_ASSERT(!RB_TYPE_P(TOPN(1), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(1), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(dup);
 }
 
 /* insn dupn(n)(...)(...) */
@@ -1788,14 +2206,14 @@ INSN_ENTRY(dupn)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN dupn
-#   line 645 "insns.def"
+#   line 646 "insns.def"
 {
     void *dst = GET_SP();
     void *src = STACK_ADDR_FROM_TOP(n);
 
     MEMCPY(dst, src, VALUE, n);
 }
-#   line 1799 "vm.inc"
+#   line 2217 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1858,7 +2276,7 @@ INSN_ENTRY(opt_reverse)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_reverse
-#   line 669 "insns.def"
+#   line 670 "insns.def"
 {
     rb_num_t i;
     VALUE *sp = STACK_ADDR_FROM_TOP(n);
@@ -1870,7 +2288,7 @@ INSN_ENTRY(opt_reverse)
 	TOPN(i) = v0;
     }
 }
-#   line 1874 "vm.inc"
+#   line 2292 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1903,11 +2321,11 @@ INSN_ENTRY(topn)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN topn
-#   line 699 "insns.def"
+#   line 700 "insns.def"
 {
     val = TOPN(n);
 }
-#   line 1911 "vm.inc"
+#   line 2329 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -1944,11 +2362,11 @@ INSN_ENTRY(setn)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN setn
-#   line 710 "insns.def"
+#   line 711 "insns.def"
 {
     TOPN(n) = val;
 }
-#   line 1952 "vm.inc"
+#   line 2370 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2016,14 +2434,14 @@ INSN_ENTRY(defined)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN defined
-#   line 736 "insns.def"
+#   line 737 "insns.def"
 {
     val = Qnil;
     if (vm_defined(ec, GET_CFP(), op_type, obj, v)) {
         val = pushval;
     }
 }
-#   line 2027 "vm.inc"
+#   line 2445 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2064,14 +2482,14 @@ INSN_ENTRY(definedivar)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN definedivar
-#   line 751 "insns.def"
+#   line 752 "insns.def"
 {
     val = Qnil;
     if (!UNDEF_P(vm_getivar(GET_SELF(), id, GET_ISEQ(), ic, NULL, FALSE, Qundef))) {
         val = pushval;
     }
 }
-#   line 2075 "vm.inc"
+#   line 2493 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2110,11 +2528,11 @@ INSN_ENTRY(checkmatch)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN checkmatch
-#   line 771 "insns.def"
+#   line 772 "insns.def"
 {
     result = vm_check_match(ec, target, pattern, flag);
 }
-#   line 2118 "vm.inc"
+#   line 2536 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2153,11 +2571,11 @@ INSN_ENTRY(checkkeyword)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN checkkeyword
-#   line 781 "insns.def"
+#   line 782 "insns.def"
 {
     ret = vm_check_keyword(kw_bits_index, keyword_index, GET_EP());
 }
-#   line 2161 "vm.inc"
+#   line 2579 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2195,11 +2613,11 @@ INSN_ENTRY(checktype)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN checktype
-#   line 791 "insns.def"
+#   line 792 "insns.def"
 {
     ret = RBOOL(TYPE(val) == (int)type);
 }
-#   line 2203 "vm.inc"
+#   line 2621 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2213,109 +2631,6 @@ INSN_ENTRY(checktype)
 
     /* ### Leave the instruction. ### */
     END_INSN(checktype);
-}
-
-/* insn defineclass(id, class_iseq, flags)(cbase, super)(val) */
-INSN_ENTRY(defineclass)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(defineclass);
-    DEBUG_ENTER_INSN("defineclass");
-
-    /* ###  Declare and assign variables. ### */
-    ID id = (ID)GET_OPERAND(1);
-    ISEQ class_iseq = (ISEQ)GET_OPERAND(2);
-    rb_num_t flags = (rb_num_t)GET_OPERAND(3);
-#   define INSN_ATTR(x) attr_ ## x ## _defineclass(id, class_iseq, flags)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE cbase = TOPN(1);
-    VALUE super = TOPN(0);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    POPN(INSN_ATTR(popn));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, class_iseq);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 2, flags);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN defineclass
-#   line 807 "insns.def"
-{
-    VALUE klass = vm_find_or_create_class_by_id(id, flags, cbase, super);
-    const rb_box_t *box = rb_current_box();
-
-    rb_iseq_check(class_iseq);
-
-    rb_cref_t *cref = vm_cref_push(ec, klass, NULL, FALSE, FALSE);
-
-    if (VM_DEFINECLASS_DYNAMIC_CREF_P(flags)) {
-        CREF_DYNAMIC_SET(cref);
-    }
-
-    /* enter scope */
-    vm_push_frame(ec, class_iseq, VM_FRAME_MAGIC_CLASS | VM_ENV_FLAG_LOCAL, klass,
-                  GC_GUARDED_PTR(box),
-                  (VALUE)cref,
-                  ISEQ_BODY(class_iseq)->iseq_encoded, GET_SP(),
-                  ISEQ_BODY(class_iseq)->local_table_size,
-                  ISEQ_BODY(class_iseq)->stack_max);
-    RESTORE_REGS();
-    NEXT_INSN();
-}
-#   line 2270 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    PUSH(val);
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(defineclass);
-}
-
-/* insn definemethod(id, iseq)()() */
-INSN_ENTRY(definemethod)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(definemethod);
-    DEBUG_ENTER_INSN("definemethod");
-
-    /* ###  Declare and assign variables. ### */
-    ID id = (ID)GET_OPERAND(1);
-    ISEQ iseq = (ISEQ)GET_OPERAND(2);
-#   define INSN_ATTR(x) attr_ ## x ## _definemethod(id, iseq)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    POPN(INSN_ATTR(popn));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, id);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, iseq);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN definemethod
-#   line 835 "insns.def"
-{
-    vm_define_method(ec, Qnil, id, (VALUE)iseq, FALSE);
-}
-#   line 2310 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(definemethod);
 }
 
 /* insn definesmethod(id, iseq)(obj)() */
@@ -2342,11 +2657,11 @@ INSN_ENTRY(definesmethod)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN definesmethod
-#   line 844 "insns.def"
+#   line 845 "insns.def"
 {
     vm_define_method(ec, obj, id, (VALUE)iseq, TRUE);
 }
-#   line 2350 "vm.inc"
+#   line 2665 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2356,54 +2671,6 @@ INSN_ENTRY(definesmethod)
 
     /* ### Leave the instruction. ### */
     END_INSN(definesmethod);
-}
-
-/* insn send(cd, blockiseq)(...)(val) */
-INSN_ENTRY(send)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(send);
-    DEBUG_ENTER_INSN("send");
-
-    /* ###  Declare and assign variables. ### */
-    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
-    ISEQ blockiseq = (ISEQ)GET_OPERAND(2);
-#   define INSN_ATTR(x) attr_ ## x ## _send(cd, blockiseq)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    POPN(INSN_ATTR(popn));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, blockiseq);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN send
-#   line 861 "insns.def"
-{
-    VALUE bh = vm_caller_setup_arg_block(ec, GET_CFP(), cd->ci, blockiseq, false);
-    val = vm_sendish(ec, GET_CFP(), cd, bh, mexp_search_method);
-    JIT_EXEC(ec, val);
-
-    if (UNDEF_P(val)) {
-        RESTORE_REGS();
-        NEXT_INSN();
-    }
-}
-#   line 2397 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    PUSH(val);
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(send);
 }
 
 /* insn sendforward(cd, blockiseq)(...)(val) */
@@ -2430,18 +2697,20 @@ INSN_ENTRY(sendforward)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN sendforward
-#   line 880 "insns.def"
+#   line 881 "insns.def"
 {
     struct rb_forwarding_call_data adjusted_cd;
     struct rb_callinfo adjusted_ci;
 
     VALUE bh = vm_caller_setup_fwd_args(ec, GET_CFP(), cd, blockiseq, 0, &adjusted_cd, &adjusted_ci);
 
+    // A tailcall replaces this frame, so read the iseq before the call
+    const rb_iseq_t *caller_iseq = GET_ISEQ();
     val = vm_sendish(ec, GET_CFP(), &adjusted_cd.cd, bh, mexp_search_method);
     JIT_EXEC(ec, val);
 
     if (cd->cc != adjusted_cd.cd.cc && vm_cc_markable(adjusted_cd.cd.cc)) {
-        RB_OBJ_WRITE(GET_ISEQ(), &cd->cc, adjusted_cd.cd.cc);
+        RB_OBJ_WRITE(caller_iseq, &cd->cc, adjusted_cd.cd.cc);
     }
 
     if (UNDEF_P(val)) {
@@ -2449,7 +2718,7 @@ INSN_ENTRY(sendforward)
         NEXT_INSN();
     }
 }
-#   line 2453 "vm.inc"
+#   line 2722 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2460,52 +2729,6 @@ INSN_ENTRY(sendforward)
 
     /* ### Leave the instruction. ### */
     END_INSN(sendforward);
-}
-
-/* insn opt_send_without_block(cd)(...)(val) */
-INSN_ENTRY(opt_send_without_block)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(opt_send_without_block);
-    DEBUG_ENTER_INSN("opt_send_without_block");
-
-    /* ###  Declare and assign variables. ### */
-    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _opt_send_without_block(cd)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    POPN(INSN_ATTR(popn));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN opt_send_without_block
-#   line 909 "insns.def"
-{
-    VALUE bh = VM_BLOCK_HANDLER_NONE;
-    val = vm_sendish(ec, GET_CFP(), cd, bh, mexp_search_method);
-    JIT_EXEC(ec, val);
-
-    if (UNDEF_P(val)) {
-        RESTORE_REGS();
-        NEXT_INSN();
-    }
-}
-#   line 2499 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    PUSH(val);
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(opt_send_without_block);
 }
 
 /* insn opt_new(cd, dst)()() */
@@ -2530,17 +2753,41 @@ INSN_ENTRY(opt_new)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_new
-#   line 927 "insns.def"
+#   line 930 "insns.def"
 {
-    VALUE argc = vm_ci_argc(cd->ci);
+    int argc = vm_ci_argc(cd->ci);
     VALUE val = TOPN(argc);
 
     // The bookkeeping slot should be empty.
     RUBY_ASSERT(TOPN(argc + 1) == Qnil);
 
-    if (vm_method_cfunc_is(GET_CFP(), cd, val, rb_class_new_instance_pass_kw)) {
+    const struct rb_callable_method_entry_struct *cme = vm_search_method(GET_CFP(), cd, val);
+    bool is_cfunc = cfunc_p(cme);
+    if (is_cfunc && cfunc_equal(cme, rb_class_new_instance_pass_kw)) {
         RB_DEBUG_COUNTER_INC(opt_new_hit);
         val = rb_obj_alloc(val);
+        TOPN(argc) = val;
+        TOPN(argc + 1) = val;
+    }
+    else if (is_cfunc && cfunc_equal(cme, rb_hash_s_new)) {
+        RB_DEBUG_COUNTER_INC(opt_new_hit);
+
+        rb_len_t capa = 0;
+        VALUE capacity = vm_call_get_kwarg(reg_cfp, cd, idCapacity);
+        if (FIXNUM_P(capacity)) {
+            capa = NUM2LEN(capacity);
+        }
+        val = rb_hash_alloc_capa(val, capa);
+        TOPN(argc) = val;
+        TOPN(argc + 1) = val;
+    }
+    else if (is_cfunc && cfunc_equal(cme, rb_str_s_new)) {
+        VALUE capacity = Qundef, encoding = Qundef;
+        if (!(vm_ci_flag(cd->ci) & VM_CALL_ARGS_SIMPLE)) {
+            capacity = vm_call_get_kwarg(reg_cfp, cd, idCapacity);
+            encoding = vm_call_get_kwarg(reg_cfp, cd, idEncoding);
+        }
+        val = rb_str_alloc_enc_capa(val, encoding, capacity);
         TOPN(argc) = val;
         TOPN(argc + 1) = val;
     }
@@ -2549,7 +2796,7 @@ INSN_ENTRY(opt_new)
         JUMP(dst);
     }
 }
-#   line 2553 "vm.inc"
+#   line 2800 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2584,7 +2831,7 @@ INSN_ENTRY(objtostring)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN objtostring
-#   line 954 "insns.def"
+#   line 981 "insns.def"
 {
     val = vm_objtostring(GET_CFP(), recv, cd);
 
@@ -2592,7 +2839,7 @@ INSN_ENTRY(objtostring)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2596 "vm.inc"
+#   line 2843 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2631,7 +2878,7 @@ INSN_ENTRY(opt_ary_freeze)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_ary_freeze
-#   line 967 "insns.def"
+#   line 994 "insns.def"
 {
     val = vm_opt_ary_freeze(ary, BOP_FREEZE, idFreeze);
 
@@ -2641,7 +2888,7 @@ INSN_ENTRY(opt_ary_freeze)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2645 "vm.inc"
+#   line 2892 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2680,7 +2927,7 @@ INSN_ENTRY(opt_hash_freeze)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_hash_freeze
-#   line 982 "insns.def"
+#   line 1009 "insns.def"
 {
     val = vm_opt_hash_freeze(hash, BOP_FREEZE, idFreeze);
 
@@ -2690,7 +2937,7 @@ INSN_ENTRY(opt_hash_freeze)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2694 "vm.inc"
+#   line 2941 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2729,7 +2976,7 @@ INSN_ENTRY(opt_str_freeze)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_str_freeze
-#   line 997 "insns.def"
+#   line 1024 "insns.def"
 {
     val = vm_opt_str_freeze(str, BOP_FREEZE, idFreeze);
 
@@ -2738,7 +2985,7 @@ INSN_ENTRY(opt_str_freeze)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2742 "vm.inc"
+#   line 2989 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2776,7 +3023,7 @@ INSN_ENTRY(opt_nil_p)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_nil_p
-#   line 1013 "insns.def"
+#   line 1040 "insns.def"
 {
     val = vm_opt_nil_p(GET_CFP(), cd, recv);
 
@@ -2784,7 +3031,7 @@ INSN_ENTRY(opt_nil_p)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2788 "vm.inc"
+#   line 3035 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2823,7 +3070,7 @@ INSN_ENTRY(opt_str_uminus)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_str_uminus
-#   line 1026 "insns.def"
+#   line 1053 "insns.def"
 {
     val = vm_opt_str_freeze(str, BOP_UMINUS, idUMinus);
 
@@ -2832,7 +3079,7 @@ INSN_ENTRY(opt_str_uminus)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 2836 "vm.inc"
+#   line 3083 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2873,7 +3120,7 @@ INSN_ENTRY(opt_duparray_send)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_duparray_send
-#   line 1047 "insns.def"
+#   line 1074 "insns.def"
 {
     switch (method) {
       case idIncludeP:
@@ -2883,7 +3130,7 @@ INSN_ENTRY(opt_duparray_send)
         rb_bug("unreachable");
     }
 }
-#   line 2887 "vm.inc"
+#   line 3134 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2922,7 +3169,7 @@ INSN_ENTRY(opt_newarray_send)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_newarray_send
-#   line 1069 "insns.def"
+#   line 1096 "insns.def"
 {
     switch (method) {
       case VM_OPT_NEWARRAY_SEND_HASH:
@@ -2947,7 +3194,7 @@ INSN_ENTRY(opt_newarray_send)
         rb_bug("unreachable");
     }
 }
-#   line 2951 "vm.inc"
+#   line 3198 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -2987,7 +3234,7 @@ INSN_ENTRY(invokesuper)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN invokesuper
-#   line 1103 "insns.def"
+#   line 1130 "insns.def"
 {
     struct rb_callinfo adjusted_ci = VM_CI_ON_STACK(vm_ci_mid(cd->ci),
                                                    vm_ci_flag(cd->ci),
@@ -3000,12 +3247,14 @@ INSN_ENTRY(invokesuper)
     };
 
     VALUE bh = vm_caller_setup_arg_block(ec, GET_CFP(), adjusted_cd.ci, blockiseq, true);
+    // A tailcall replaces this frame, so read the iseq before the call
+    const rb_iseq_t *caller_iseq = GET_ISEQ();
     val = vm_sendish(ec, GET_CFP(), &adjusted_cd, bh, mexp_search_super);
     JIT_EXEC(ec, val);
 
     if (original_cc != adjusted_cd.cc && vm_cc_markable(adjusted_cd.cc)) {
         rbimpl_atomic_ptr_store((volatile void **)&cd->cc, (void *)adjusted_cd.cc, RBIMPL_ATOMIC_RELEASE);
-        RB_OBJ_WRITTEN(GET_ISEQ(), Qundef, adjusted_cd.cc);
+        RB_OBJ_WRITTEN(caller_iseq, Qundef, adjusted_cd.cc);
     }
 
     if (UNDEF_P(val)) {
@@ -3013,7 +3262,7 @@ INSN_ENTRY(invokesuper)
         NEXT_INSN();
     }
 }
-#   line 3017 "vm.inc"
+#   line 3266 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3050,18 +3299,20 @@ INSN_ENTRY(invokesuperforward)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN invokesuperforward
-#   line 1137 "insns.def"
+#   line 1166 "insns.def"
 {
     struct rb_forwarding_call_data adjusted_cd;
     struct rb_callinfo adjusted_ci;
 
     VALUE bh = vm_caller_setup_fwd_args(ec, GET_CFP(), cd, blockiseq, 1, &adjusted_cd, &adjusted_ci);
 
+    // A tailcall replaces this frame, so read the iseq before the call
+    const rb_iseq_t *caller_iseq = GET_ISEQ();
     val = vm_sendish(ec, GET_CFP(), &adjusted_cd.cd, bh, mexp_search_super);
     JIT_EXEC(ec, val);
 
     if (cd->cc != adjusted_cd.cd.cc && vm_cc_markable(adjusted_cd.cd.cc)) {
-        RB_OBJ_WRITE(GET_ISEQ(), &cd->cc, adjusted_cd.cd.cc);
+        RB_OBJ_WRITE(caller_iseq, &cd->cc, adjusted_cd.cd.cc);
     }
 
     if (UNDEF_P(val)) {
@@ -3069,7 +3320,7 @@ INSN_ENTRY(invokesuperforward)
         NEXT_INSN();
     }
 }
-#   line 3073 "vm.inc"
+#   line 3324 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3104,7 +3355,7 @@ INSN_ENTRY(invokeblock)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN invokeblock
-#   line 1166 "insns.def"
+#   line 1197 "insns.def"
 {
     VALUE bh = VM_BLOCK_HANDLER_NONE;
     val = vm_sendish(ec, GET_CFP(), cd, bh, mexp_search_invokeblock);
@@ -3115,7 +3366,7 @@ INSN_ENTRY(invokeblock)
         NEXT_INSN();
     }
 }
-#   line 3119 "vm.inc"
+#   line 3370 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3126,60 +3377,6 @@ INSN_ENTRY(invokeblock)
 
     /* ### Leave the instruction. ### */
     END_INSN(invokeblock);
-}
-
-/* insn leave()(val)(val) */
-INSN_ENTRY(leave)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(leave);
-    DEBUG_ENTER_INSN("leave");
-
-    /* ###  Declare and assign variables. ### */
-#   define INSN_ATTR(x) attr_ ## x ## _leave()
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    POPN(INSN_ATTR(popn));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN leave
-#   line 1188 "insns.def"
-{
-    if (OPT_CHECKED_RUN) {
-        const VALUE *const bp = vm_base_ptr(GET_CFP());
-        if (GET_SP() != bp) {
-            vm_stack_consistency_error(ec, GET_CFP(), bp);
-        }
-    }
-
-    if (vm_pop_frame(ec, GET_CFP(), GET_EP())) {
-#   if OPT_CALL_THREADED_CODE
-        rb_ec_thread_ptr(ec)->retval = val;
-        return 0;
-#   else
-        return val;
-#   endif
-    }
-    else {
-        RESTORE_REGS();
-    }
-}
-#   line 3173 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    PUSH(val);
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(leave);
 }
 
 /* insn throw(throw_state)(throwobj)(val) */
@@ -3204,13 +3401,13 @@ INSN_ENTRY(throw)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN throw
-#   line 1221 "insns.def"
+#   line 1252 "insns.def"
 {
     val = vm_throw(ec, GET_CFP(), throw_state, throwobj);
     THROW_EXCEPTION(val);
     /* unreachable */
 }
-#   line 3214 "vm.inc"
+#   line 3411 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3224,126 +3421,6 @@ INSN_ENTRY(throw)
 
     /* ### Leave the instruction. ### */
     END_INSN(throw);
-}
-
-/* insn jump(dst)()() */
-INSN_ENTRY(jump)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(jump);
-    DEBUG_ENTER_INSN("jump");
-
-    /* ###  Declare and assign variables. ### */
-    OFFSET dst = (OFFSET)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _jump(dst)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN jump
-#   line 1239 "insns.def"
-{
-    RUBY_VM_CHECK_INTS(ec);
-    JUMP(dst);
-}
-#   line 3255 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(jump);
-}
-
-/* insn branchif(dst)(val)() */
-INSN_ENTRY(branchif)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(branchif);
-    DEBUG_ENTER_INSN("branchif");
-
-    /* ###  Declare and assign variables. ### */
-    OFFSET dst = (OFFSET)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _branchif(dst)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN branchif
-#   line 1252 "insns.def"
-{
-    if (RTEST(val)) {
-        RUBY_VM_CHECK_INTS(ec);
-        JUMP(dst);
-    }
-}
-#   line 3296 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(branchif);
-}
-
-/* insn branchunless(dst)(val)() */
-INSN_ENTRY(branchunless)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(branchunless);
-    DEBUG_ENTER_INSN("branchunless");
-
-    /* ###  Declare and assign variables. ### */
-    OFFSET dst = (OFFSET)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _branchunless(dst)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE val = TOPN(0);
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, dst);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN branchunless
-#   line 1267 "insns.def"
-{
-    if (!RTEST(val)) {
-        RUBY_VM_CHECK_INTS(ec);
-        JUMP(dst);
-    }
-}
-#   line 3337 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(branchunless);
 }
 
 /* insn branchnil(dst)(val)() */
@@ -3367,14 +3444,14 @@ INSN_ENTRY(branchnil)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN branchnil
-#   line 1282 "insns.def"
+#   line 1313 "insns.def"
 {
     if (NIL_P(val)) {
         RUBY_VM_CHECK_INTS(ec);
         JUMP(dst);
     }
 }
-#   line 3378 "vm.inc"
+#   line 3455 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3407,11 +3484,11 @@ INSN_ENTRY(jump_without_ints)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN jump_without_ints
-#   line 1296 "insns.def"
+#   line 1327 "insns.def"
 {
     JUMP(dst);
 }
-#   line 3415 "vm.inc"
+#   line 3492 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3445,13 +3522,13 @@ INSN_ENTRY(branchif_without_ints)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN branchif_without_ints
-#   line 1307 "insns.def"
+#   line 1338 "insns.def"
 {
     if (RTEST(val)) {
         JUMP(dst);
     }
 }
-#   line 3455 "vm.inc"
+#   line 3532 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3485,13 +3562,13 @@ INSN_ENTRY(branchunless_without_ints)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN branchunless_without_ints
-#   line 1320 "insns.def"
+#   line 1351 "insns.def"
 {
     if (!RTEST(val)) {
         JUMP(dst);
     }
 }
-#   line 3495 "vm.inc"
+#   line 3572 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3525,13 +3602,13 @@ INSN_ENTRY(branchnil_without_ints)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN branchnil_without_ints
-#   line 1333 "insns.def"
+#   line 1364 "insns.def"
 {
     if (NIL_P(val)) {
         JUMP(dst);
     }
 }
-#   line 3535 "vm.inc"
+#   line 3612 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3544,7 +3621,7 @@ INSN_ENTRY(branchnil_without_ints)
     END_INSN(branchnil_without_ints);
 }
 
-/* insn once(iseq, ise)()(val) */
+/* insn once(iseq, once_storage)()(val) */
 INSN_ENTRY(once)
 {
     /* ###  Declare that we have just entered into an instruction. ### */
@@ -3553,8 +3630,8 @@ INSN_ENTRY(once)
 
     /* ###  Declare and assign variables. ### */
     ISEQ iseq = (ISEQ)GET_OPERAND(1);
-    ISE ise = (ISE)GET_OPERAND(2);
-#   define INSN_ATTR(x) attr_ ## x ## _once(iseq, ise)
+    VALUE once_storage = (VALUE)GET_OPERAND(2);
+#   define INSN_ATTR(x) attr_ ## x ## _once(iseq, once_storage)
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
     VALUE val;
 
@@ -3564,15 +3641,15 @@ INSN_ENTRY(once)
     SETUP_CANARY(leaf);
     COLLECT_USAGE_INSN(INSN_ATTR(bin));
     COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, iseq);
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, ise);
+    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 1, once_storage);
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN once
-#   line 1349 "insns.def"
+#   line 1380 "insns.def"
 {
-    val = vm_once_dispatch(ec, iseq, ise);
+    val = vm_once_dispatch(ec, iseq, once_storage);
 }
-#   line 3576 "vm.inc"
+#   line 3653 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3608,7 +3685,7 @@ INSN_ENTRY(opt_case_dispatch)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_case_dispatch
-#   line 1361 "insns.def"
+#   line 1392 "insns.def"
 {
     OFFSET dst = vm_case_dispatch(hash, else_offset, key);
 
@@ -3616,7 +3693,7 @@ INSN_ENTRY(opt_case_dispatch)
         JUMP(dst);
     }
 }
-#   line 3620 "vm.inc"
+#   line 3697 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3652,7 +3729,7 @@ INSN_ENTRY(opt_plus)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_plus
-#   line 1378 "insns.def"
+#   line 1409 "insns.def"
 {
     val = vm_opt_plus(recv, obj);
 
@@ -3660,7 +3737,7 @@ INSN_ENTRY(opt_plus)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3664 "vm.inc"
+#   line 3741 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3699,7 +3776,7 @@ INSN_ENTRY(opt_minus)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_minus
-#   line 1393 "insns.def"
+#   line 1424 "insns.def"
 {
     val = vm_opt_minus(recv, obj);
 
@@ -3707,7 +3784,7 @@ INSN_ENTRY(opt_minus)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3711 "vm.inc"
+#   line 3788 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3746,7 +3823,7 @@ INSN_ENTRY(opt_mult)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_mult
-#   line 1408 "insns.def"
+#   line 1439 "insns.def"
 {
     val = vm_opt_mult(recv, obj);
 
@@ -3754,7 +3831,7 @@ INSN_ENTRY(opt_mult)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3758 "vm.inc"
+#   line 3835 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3793,7 +3870,7 @@ INSN_ENTRY(opt_div)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_div
-#   line 1426 "insns.def"
+#   line 1457 "insns.def"
 {
     val = vm_opt_div(recv, obj);
 
@@ -3801,7 +3878,7 @@ INSN_ENTRY(opt_div)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3805 "vm.inc"
+#   line 3882 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3840,7 +3917,7 @@ INSN_ENTRY(opt_mod)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_mod
-#   line 1443 "insns.def"
+#   line 1474 "insns.def"
 {
     val = vm_opt_mod(recv, obj);
 
@@ -3848,7 +3925,7 @@ INSN_ENTRY(opt_mod)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3852 "vm.inc"
+#   line 3929 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3887,7 +3964,7 @@ INSN_ENTRY(opt_eq)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_eq
-#   line 1458 "insns.def"
+#   line 1489 "insns.def"
 {
     val = opt_equality(GET_CFP(), recv, obj, cd);
 
@@ -3895,7 +3972,7 @@ INSN_ENTRY(opt_eq)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3899 "vm.inc"
+#   line 3976 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3936,7 +4013,7 @@ INSN_ENTRY(opt_neq)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_neq
-#   line 1473 "insns.def"
+#   line 1504 "insns.def"
 {
     val = vm_opt_neq(GET_CFP(), cd, cd_eq, recv, obj);
 
@@ -3944,7 +4021,7 @@ INSN_ENTRY(opt_neq)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3948 "vm.inc"
+#   line 4025 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -3983,7 +4060,7 @@ INSN_ENTRY(opt_lt)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_lt
-#   line 1488 "insns.def"
+#   line 1519 "insns.def"
 {
     val = vm_opt_lt(recv, obj);
 
@@ -3991,7 +4068,7 @@ INSN_ENTRY(opt_lt)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 3995 "vm.inc"
+#   line 4072 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4030,7 +4107,7 @@ INSN_ENTRY(opt_le)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_le
-#   line 1503 "insns.def"
+#   line 1534 "insns.def"
 {
     val = vm_opt_le(recv, obj);
 
@@ -4038,7 +4115,7 @@ INSN_ENTRY(opt_le)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4042 "vm.inc"
+#   line 4119 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4077,7 +4154,7 @@ INSN_ENTRY(opt_gt)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_gt
-#   line 1518 "insns.def"
+#   line 1549 "insns.def"
 {
     val = vm_opt_gt(recv, obj);
 
@@ -4085,7 +4162,7 @@ INSN_ENTRY(opt_gt)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4089 "vm.inc"
+#   line 4166 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4124,7 +4201,7 @@ INSN_ENTRY(opt_ge)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_ge
-#   line 1533 "insns.def"
+#   line 1564 "insns.def"
 {
     val = vm_opt_ge(recv, obj);
 
@@ -4132,7 +4209,7 @@ INSN_ENTRY(opt_ge)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4136 "vm.inc"
+#   line 4213 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4171,7 +4248,7 @@ INSN_ENTRY(opt_ltlt)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_ltlt
-#   line 1552 "insns.def"
+#   line 1583 "insns.def"
 {
     val = vm_opt_ltlt(recv, obj);
 
@@ -4179,7 +4256,7 @@ INSN_ENTRY(opt_ltlt)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4183 "vm.inc"
+#   line 4260 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4218,7 +4295,7 @@ INSN_ENTRY(opt_and)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_and
-#   line 1567 "insns.def"
+#   line 1598 "insns.def"
 {
     val = vm_opt_and(recv, obj);
 
@@ -4226,7 +4303,7 @@ INSN_ENTRY(opt_and)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4230 "vm.inc"
+#   line 4307 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4265,7 +4342,7 @@ INSN_ENTRY(opt_or)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_or
-#   line 1582 "insns.def"
+#   line 1613 "insns.def"
 {
     val = vm_opt_or(recv, obj);
 
@@ -4273,7 +4350,7 @@ INSN_ENTRY(opt_or)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4277 "vm.inc"
+#   line 4354 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4287,53 +4364,6 @@ INSN_ENTRY(opt_or)
 
     /* ### Leave the instruction. ### */
     END_INSN(opt_or);
-}
-
-/* insn opt_aref(cd)(recv, obj)(val) */
-INSN_ENTRY(opt_aref)
-{
-    /* ###  Declare that we have just entered into an instruction. ### */
-    START_OF_ORIGINAL_INSN(opt_aref);
-    DEBUG_ENTER_INSN("opt_aref");
-
-    /* ###  Declare and assign variables. ### */
-    CALL_DATA cd = (CALL_DATA)GET_OPERAND(1);
-#   define INSN_ATTR(x) attr_ ## x ## _opt_aref(cd)
-    const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
-    VALUE recv = TOPN(1);
-    VALUE obj = TOPN(0);
-    VALUE val;
-
-    /* ### Instruction preambles. ### */
-    ADD_PC(INSN_ATTR(width));
-    SETUP_CANARY(leaf);
-    COLLECT_USAGE_INSN(INSN_ATTR(bin));
-    COLLECT_USAGE_OPERAND(INSN_ATTR(bin), 0, cd);
-
-    /* ### Here we do the instruction body. ### */
-#   define NAME_OF_CURRENT_INSN opt_aref
-#   line 1602 "insns.def"
-{
-    val = vm_opt_aref(recv, obj);
-
-    if (UNDEF_P(val)) {
-        CALL_SIMPLE_METHOD();
-    }
-}
-#   line 4324 "vm.inc"
-#   undef NAME_OF_CURRENT_INSN
-
-    /* ### Instruction trailers. ### */
-    CHECK_VM_STACK_OVERFLOW_FOR_INSN(VM_REG_CFP, INSN_ATTR(retn));
-    CHECK_CANARY(leaf, INSN_ATTR(bin));
-    INC_SP(INSN_ATTR(sp_inc));
-    TOPN(0) = val;
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_NONE));
-    VM_ASSERT(!RB_TYPE_P(TOPN(0), T_MOVED));
-#   undef INSN_ATTR
-
-    /* ### Leave the instruction. ### */
-    END_INSN(opt_aref);
 }
 
 /* insn opt_aset(cd)(recv, obj, set)(val) */
@@ -4360,7 +4390,7 @@ INSN_ENTRY(opt_aset)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_aset
-#   line 1620 "insns.def"
+#   line 1651 "insns.def"
 {
     val = vm_opt_aset(recv, obj, set);
 
@@ -4368,7 +4398,7 @@ INSN_ENTRY(opt_aset)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4372 "vm.inc"
+#   line 4402 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4406,7 +4436,7 @@ INSN_ENTRY(opt_length)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_length
-#   line 1635 "insns.def"
+#   line 1666 "insns.def"
 {
     val = vm_opt_length(recv, BOP_LENGTH);
 
@@ -4414,7 +4444,7 @@ INSN_ENTRY(opt_length)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4418 "vm.inc"
+#   line 4448 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4452,7 +4482,7 @@ INSN_ENTRY(opt_size)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_size
-#   line 1650 "insns.def"
+#   line 1681 "insns.def"
 {
     val = vm_opt_length(recv, BOP_SIZE);
 
@@ -4460,7 +4490,7 @@ INSN_ENTRY(opt_size)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4464 "vm.inc"
+#   line 4494 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4498,7 +4528,7 @@ INSN_ENTRY(opt_empty_p)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_empty_p
-#   line 1665 "insns.def"
+#   line 1696 "insns.def"
 {
     val = vm_opt_empty_p(recv);
 
@@ -4506,7 +4536,7 @@ INSN_ENTRY(opt_empty_p)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4510 "vm.inc"
+#   line 4540 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4544,7 +4574,7 @@ INSN_ENTRY(opt_succ)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_succ
-#   line 1680 "insns.def"
+#   line 1711 "insns.def"
 {
     val = vm_opt_succ(recv);
 
@@ -4552,7 +4582,7 @@ INSN_ENTRY(opt_succ)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4556 "vm.inc"
+#   line 4586 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4590,7 +4620,7 @@ INSN_ENTRY(opt_not)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_not
-#   line 1695 "insns.def"
+#   line 1726 "insns.def"
 {
     val = vm_opt_not(GET_CFP(), cd, recv);
 
@@ -4598,7 +4628,7 @@ INSN_ENTRY(opt_not)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4602 "vm.inc"
+#   line 4632 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4637,7 +4667,7 @@ INSN_ENTRY(opt_regexpmatch2)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_regexpmatch2
-#   line 1711 "insns.def"
+#   line 1742 "insns.def"
 {
     val = vm_opt_regexpmatch2(obj2, obj1);
 
@@ -4645,7 +4675,7 @@ INSN_ENTRY(opt_regexpmatch2)
         CALL_SIMPLE_METHOD();
     }
 }
-#   line 4649 "vm.inc"
+#   line 4679 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4682,11 +4712,11 @@ INSN_ENTRY(invokebuiltin)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN invokebuiltin
-#   line 1727 "insns.def"
+#   line 1758 "insns.def"
 {
     val = vm_invoke_builtin(ec, reg_cfp, bf, STACK_ADDR_FROM_TOP(bf->argc));
 }
-#   line 4690 "vm.inc"
+#   line 4720 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4725,11 +4755,11 @@ INSN_ENTRY(opt_invokebuiltin_delegate)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_invokebuiltin_delegate
-#   line 1738 "insns.def"
+#   line 1769 "insns.def"
 {
     val = vm_invoke_builtin_delegate(ec, reg_cfp, bf, (unsigned int)index);
 }
-#   line 4733 "vm.inc"
+#   line 4763 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4768,7 +4798,7 @@ INSN_ENTRY(opt_invokebuiltin_delegate_leave)
 
     /* ### Here we do the instruction body. ### */
 #   define NAME_OF_CURRENT_INSN opt_invokebuiltin_delegate_leave
-#   line 1749 "insns.def"
+#   line 1780 "insns.def"
 {
     val = vm_invoke_builtin_delegate(ec, reg_cfp, bf, (unsigned int)index);
 
@@ -4786,7 +4816,7 @@ INSN_ENTRY(opt_invokebuiltin_delegate_leave)
         RESTORE_REGS();
     }
 }
-#   line 4790 "vm.inc"
+#   line 4820 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4812,7 +4842,7 @@ INSN_ENTRY(getlocal_WC_0)
     /* ###  Declare and assign variables. ### */
 #line 10 "defs/opt_operand.def"
     const rb_num_t level = 0;
-#line 4816 "vm.inc"
+#line 4846 "vm.inc"
     lindex_t idx = (lindex_t)GET_OPERAND(1);
 #   define INSN_ATTR(x) attr_ ## x ## _getlocal_WC_0(idx)
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
@@ -4832,7 +4862,7 @@ INSN_ENTRY(getlocal_WC_0)
     RB_DEBUG_COUNTER_INC(lvar_get);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_get_dynamic, level > 0);
 }
-#   line 4836 "vm.inc"
+#   line 4866 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4858,7 +4888,7 @@ INSN_ENTRY(getlocal_WC_1)
     /* ###  Declare and assign variables. ### */
 #line 11 "defs/opt_operand.def"
     const rb_num_t level = 1;
-#line 4862 "vm.inc"
+#line 4892 "vm.inc"
     lindex_t idx = (lindex_t)GET_OPERAND(1);
 #   define INSN_ATTR(x) attr_ ## x ## _getlocal_WC_1(idx)
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
@@ -4878,7 +4908,7 @@ INSN_ENTRY(getlocal_WC_1)
     RB_DEBUG_COUNTER_INC(lvar_get);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_get_dynamic, level > 0);
 }
-#   line 4882 "vm.inc"
+#   line 4912 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4904,7 +4934,7 @@ INSN_ENTRY(setlocal_WC_0)
     /* ###  Declare and assign variables. ### */
 #line 12 "defs/opt_operand.def"
     const rb_num_t level = 0;
-#line 4908 "vm.inc"
+#line 4938 "vm.inc"
     lindex_t idx = (lindex_t)GET_OPERAND(1);
 #   define INSN_ATTR(x) attr_ ## x ## _setlocal_WC_0(idx)
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
@@ -4924,7 +4954,7 @@ INSN_ENTRY(setlocal_WC_0)
     RB_DEBUG_COUNTER_INC(lvar_set);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_set_dynamic, level > 0);
 }
-#   line 4928 "vm.inc"
+#   line 4958 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4947,7 +4977,7 @@ INSN_ENTRY(setlocal_WC_1)
     /* ###  Declare and assign variables. ### */
 #line 13 "defs/opt_operand.def"
     const rb_num_t level = 1;
-#line 4951 "vm.inc"
+#line 4981 "vm.inc"
     lindex_t idx = (lindex_t)GET_OPERAND(1);
 #   define INSN_ATTR(x) attr_ ## x ## _setlocal_WC_1(idx)
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
@@ -4967,7 +4997,7 @@ INSN_ENTRY(setlocal_WC_1)
     RB_DEBUG_COUNTER_INC(lvar_set);
     (void)RB_DEBUG_COUNTER_INC_IF(lvar_set_dynamic, level > 0);
 }
-#   line 4971 "vm.inc"
+#   line 5001 "vm.inc"
 #   undef NAME_OF_CURRENT_INSN
 
     /* ### Instruction trailers. ### */
@@ -4990,7 +5020,7 @@ INSN_ENTRY(putobject_INT2FIX_0_)
     /* ###  Declare and assign variables. ### */
 #line 15 "defs/opt_operand.def"
     const VALUE val = INT2FIX(0);
-#line 4994 "vm.inc"
+#line 5024 "vm.inc"
 #   define INSN_ATTR(x) attr_ ## x ## _putobject_INT2FIX_0_()
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
 
@@ -5020,7 +5050,7 @@ INSN_ENTRY(putobject_INT2FIX_1_)
     /* ###  Declare and assign variables. ### */
 #line 16 "defs/opt_operand.def"
     const VALUE val = INT2FIX(1);
-#line 5024 "vm.inc"
+#line 5054 "vm.inc"
 #   define INSN_ATTR(x) attr_ ## x ## _putobject_INT2FIX_1_()
     const bool MAYBE_UNUSED(leaf) = INSN_ATTR(leaf);
 
@@ -5039,6 +5069,30 @@ INSN_ENTRY(putobject_INT2FIX_1_)
     /* ### Leave the instruction. ### */
     END_INSN(putobject_INT2FIX_1_);
 }
+#if USE_ZJIT
+
+/* insn zjit_opt_send_without_block(...)(...)(...) */
+INSN_ENTRY(zjit_opt_send_without_block)
+{
+    START_OF_ORIGINAL_INSN(zjit_opt_send_without_block);
+    rb_zjit_profile_insn(BIN(opt_send_without_block), ec);
+    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
+    END_INSN(zjit_opt_send_without_block);
+}
+
+#endif
+#if USE_ZJIT
+
+/* insn zjit_opt_aref(...)(...)(...) */
+INSN_ENTRY(zjit_opt_aref)
+{
+    START_OF_ORIGINAL_INSN(zjit_opt_aref);
+    rb_zjit_profile_insn(BIN(opt_aref), ec);
+    DISPATCH_ORIGINAL_INSN(opt_aref);
+    END_INSN(zjit_opt_aref);
+}
+
+#endif
 #if USE_ZJIT
 
 /* insn zjit_getinstancevariable(...)(...)(...) */
@@ -5065,30 +5119,6 @@ INSN_ENTRY(zjit_setinstancevariable)
 #endif
 #if USE_ZJIT
 
-/* insn zjit_splatkw(...)(...)(...) */
-INSN_ENTRY(zjit_splatkw)
-{
-    START_OF_ORIGINAL_INSN(zjit_splatkw);
-    rb_zjit_profile_insn(BIN(splatkw), ec);
-    DISPATCH_ORIGINAL_INSN(splatkw);
-    END_INSN(zjit_splatkw);
-}
-
-#endif
-#if USE_ZJIT
-
-/* insn zjit_definedivar(...)(...)(...) */
-INSN_ENTRY(zjit_definedivar)
-{
-    START_OF_ORIGINAL_INSN(zjit_definedivar);
-    rb_zjit_profile_insn(BIN(definedivar), ec);
-    DISPATCH_ORIGINAL_INSN(definedivar);
-    END_INSN(zjit_definedivar);
-}
-
-#endif
-#if USE_ZJIT
-
 /* insn zjit_send(...)(...)(...) */
 INSN_ENTRY(zjit_send)
 {
@@ -5101,13 +5131,37 @@ INSN_ENTRY(zjit_send)
 #endif
 #if USE_ZJIT
 
-/* insn zjit_opt_send_without_block(...)(...)(...) */
-INSN_ENTRY(zjit_opt_send_without_block)
+/* insn zjit_expandarray(...)(...)(...) */
+INSN_ENTRY(zjit_expandarray)
 {
-    START_OF_ORIGINAL_INSN(zjit_opt_send_without_block);
-    rb_zjit_profile_insn(BIN(opt_send_without_block), ec);
-    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
-    END_INSN(zjit_opt_send_without_block);
+    START_OF_ORIGINAL_INSN(zjit_expandarray);
+    rb_zjit_profile_insn(BIN(expandarray), ec);
+    DISPATCH_ORIGINAL_INSN(expandarray);
+    END_INSN(zjit_expandarray);
+}
+
+#endif
+#if USE_ZJIT
+
+/* insn zjit_newrange(...)(...)(...) */
+INSN_ENTRY(zjit_newrange)
+{
+    START_OF_ORIGINAL_INSN(zjit_newrange);
+    rb_zjit_profile_insn(BIN(newrange), ec);
+    DISPATCH_ORIGINAL_INSN(newrange);
+    END_INSN(zjit_newrange);
+}
+
+#endif
+#if USE_ZJIT
+
+/* insn zjit_definedivar(...)(...)(...) */
+INSN_ENTRY(zjit_definedivar)
+{
+    START_OF_ORIGINAL_INSN(zjit_definedivar);
+    rb_zjit_profile_insn(BIN(definedivar), ec);
+    DISPATCH_ORIGINAL_INSN(definedivar);
+    END_INSN(zjit_definedivar);
 }
 
 #endif
@@ -5344,18 +5398,6 @@ INSN_ENTRY(zjit_opt_or)
 #endif
 #if USE_ZJIT
 
-/* insn zjit_opt_aref(...)(...)(...) */
-INSN_ENTRY(zjit_opt_aref)
-{
-    START_OF_ORIGINAL_INSN(zjit_opt_aref);
-    rb_zjit_profile_insn(BIN(opt_aref), ec);
-    DISPATCH_ORIGINAL_INSN(opt_aref);
-    END_INSN(zjit_opt_aref);
-}
-
-#endif
-#if USE_ZJIT
-
 /* insn zjit_opt_aset(...)(...)(...) */
 INSN_ENTRY(zjit_opt_aset)
 {
@@ -5439,6 +5481,249 @@ INSN_ENTRY(zjit_opt_regexpmatch2)
 
 #endif
 
+/* insn trace_getlocal_WC_0(...)(...)(...) */
+INSN_ENTRY(trace_getlocal_WC_0)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(getlocal_WC_0);
+    END_INSN(trace_getlocal_WC_0);
+}
+
+/* insn trace_getlocal_WC_1(...)(...)(...) */
+INSN_ENTRY(trace_getlocal_WC_1)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(getlocal_WC_1);
+    END_INSN(trace_getlocal_WC_1);
+}
+
+/* insn trace_setlocal_WC_0(...)(...)(...) */
+INSN_ENTRY(trace_setlocal_WC_0)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(setlocal_WC_0);
+    END_INSN(trace_setlocal_WC_0);
+}
+
+/* insn trace_setlocal_WC_1(...)(...)(...) */
+INSN_ENTRY(trace_setlocal_WC_1)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(setlocal_WC_1);
+    END_INSN(trace_setlocal_WC_1);
+}
+
+/* insn trace_putobject_INT2FIX_0_(...)(...)(...) */
+INSN_ENTRY(trace_putobject_INT2FIX_0_)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putobject_INT2FIX_0_);
+    END_INSN(trace_putobject_INT2FIX_0_);
+}
+
+/* insn trace_putobject_INT2FIX_1_(...)(...)(...) */
+INSN_ENTRY(trace_putobject_INT2FIX_1_)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putobject_INT2FIX_1_);
+    END_INSN(trace_putobject_INT2FIX_1_);
+}
+
+/* insn trace_opt_send_without_block(...)(...)(...) */
+INSN_ENTRY(trace_opt_send_without_block)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
+    END_INSN(trace_opt_send_without_block);
+}
+
+/* insn trace_putobject(...)(...)(...) */
+INSN_ENTRY(trace_putobject)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putobject);
+    END_INSN(trace_putobject);
+}
+
+/* insn trace_putself(...)(...)(...) */
+INSN_ENTRY(trace_putself)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putself);
+    END_INSN(trace_putself);
+}
+
+/* insn trace_pop(...)(...)(...) */
+INSN_ENTRY(trace_pop)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(pop);
+    END_INSN(trace_pop);
+}
+
+/* insn trace_leave(...)(...)(...) */
+INSN_ENTRY(trace_leave)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(leave);
+    END_INSN(trace_leave);
+}
+
+/* insn trace_opt_getconstant_path(...)(...)(...) */
+INSN_ENTRY(trace_opt_getconstant_path)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(opt_getconstant_path);
+    END_INSN(trace_opt_getconstant_path);
+}
+
+/* insn trace_dupchilledstring(...)(...)(...) */
+INSN_ENTRY(trace_dupchilledstring)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(dupchilledstring);
+    END_INSN(trace_dupchilledstring);
+}
+
+/* insn trace_dupstring(...)(...)(...) */
+INSN_ENTRY(trace_dupstring)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(dupstring);
+    END_INSN(trace_dupstring);
+}
+
+/* insn trace_putnil(...)(...)(...) */
+INSN_ENTRY(trace_putnil)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putnil);
+    END_INSN(trace_putnil);
+}
+
+/* insn trace_branchunless(...)(...)(...) */
+INSN_ENTRY(trace_branchunless)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(branchunless);
+    END_INSN(trace_branchunless);
+}
+
+/* insn trace_putspecialobject(...)(...)(...) */
+INSN_ENTRY(trace_putspecialobject)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(putspecialobject);
+    END_INSN(trace_putspecialobject);
+}
+
+/* insn trace_definemethod(...)(...)(...) */
+INSN_ENTRY(trace_definemethod)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(definemethod);
+    END_INSN(trace_definemethod);
+}
+
+/* insn trace_dup(...)(...)(...) */
+INSN_ENTRY(trace_dup)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(dup);
+    END_INSN(trace_dup);
+}
+
+/* insn trace_opt_aref(...)(...)(...) */
+INSN_ENTRY(trace_opt_aref)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
+    END_INSN(trace_opt_aref);
+}
+
+/* insn trace_defineclass(...)(...)(...) */
+INSN_ENTRY(trace_defineclass)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(defineclass);
+    END_INSN(trace_defineclass);
+}
+
+/* insn trace_branchif(...)(...)(...) */
+INSN_ENTRY(trace_branchif)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(branchif);
+    END_INSN(trace_branchif);
+}
+
+/* insn trace_getinstancevariable(...)(...)(...) */
+INSN_ENTRY(trace_getinstancevariable)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(getinstancevariable);
+    END_INSN(trace_getinstancevariable);
+}
+
+/* insn trace_jump(...)(...)(...) */
+INSN_ENTRY(trace_jump)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(jump);
+    END_INSN(trace_jump);
+}
+
+/* insn trace_setinstancevariable(...)(...)(...) */
+INSN_ENTRY(trace_setinstancevariable)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(setinstancevariable);
+    END_INSN(trace_setinstancevariable);
+}
+
+/* insn trace_send(...)(...)(...) */
+INSN_ENTRY(trace_send)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(send);
+    END_INSN(trace_send);
+}
+
+/* insn trace_newhash(...)(...)(...) */
+INSN_ENTRY(trace_newhash)
+{
+    vm_trace(ec, GET_CFP());
+    
+    DISPATCH_ORIGINAL_INSN(newhash);
+    END_INSN(trace_newhash);
+}
+
 /* insn trace_nop(...)(...)(...) */
 INSN_ENTRY(trace_nop)
 {
@@ -5511,24 +5796,6 @@ INSN_ENTRY(trace_setspecial)
     END_INSN(trace_setspecial);
 }
 
-/* insn trace_getinstancevariable(...)(...)(...) */
-INSN_ENTRY(trace_getinstancevariable)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(getinstancevariable);
-    END_INSN(trace_getinstancevariable);
-}
-
-/* insn trace_setinstancevariable(...)(...)(...) */
-INSN_ENTRY(trace_setinstancevariable)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(setinstancevariable);
-    END_INSN(trace_setinstancevariable);
-}
-
 /* insn trace_getclassvariable(...)(...)(...) */
 INSN_ENTRY(trace_getclassvariable)
 {
@@ -5545,15 +5812,6 @@ INSN_ENTRY(trace_setclassvariable)
     
     DISPATCH_ORIGINAL_INSN(setclassvariable);
     END_INSN(trace_setclassvariable);
-}
-
-/* insn trace_opt_getconstant_path(...)(...)(...) */
-INSN_ENTRY(trace_opt_getconstant_path)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(opt_getconstant_path);
-    END_INSN(trace_opt_getconstant_path);
 }
 
 /* insn trace_getconstant(...)(...)(...) */
@@ -5590,60 +5848,6 @@ INSN_ENTRY(trace_setglobal)
     
     DISPATCH_ORIGINAL_INSN(setglobal);
     END_INSN(trace_setglobal);
-}
-
-/* insn trace_putnil(...)(...)(...) */
-INSN_ENTRY(trace_putnil)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putnil);
-    END_INSN(trace_putnil);
-}
-
-/* insn trace_putself(...)(...)(...) */
-INSN_ENTRY(trace_putself)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putself);
-    END_INSN(trace_putself);
-}
-
-/* insn trace_putobject(...)(...)(...) */
-INSN_ENTRY(trace_putobject)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putobject);
-    END_INSN(trace_putobject);
-}
-
-/* insn trace_putspecialobject(...)(...)(...) */
-INSN_ENTRY(trace_putspecialobject)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putspecialobject);
-    END_INSN(trace_putspecialobject);
-}
-
-/* insn trace_dupstring(...)(...)(...) */
-INSN_ENTRY(trace_dupstring)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(dupstring);
-    END_INSN(trace_dupstring);
-}
-
-/* insn trace_dupchilledstring(...)(...)(...) */
-INSN_ENTRY(trace_dupchilledstring)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(dupchilledstring);
-    END_INSN(trace_dupchilledstring);
 }
 
 /* insn trace_concatstrings(...)(...)(...) */
@@ -5772,15 +5976,6 @@ INSN_ENTRY(trace_splatkw)
     END_INSN(trace_splatkw);
 }
 
-/* insn trace_newhash(...)(...)(...) */
-INSN_ENTRY(trace_newhash)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(newhash);
-    END_INSN(trace_newhash);
-}
-
 /* insn trace_newrange(...)(...)(...) */
 INSN_ENTRY(trace_newrange)
 {
@@ -5788,24 +5983,6 @@ INSN_ENTRY(trace_newrange)
     
     DISPATCH_ORIGINAL_INSN(newrange);
     END_INSN(trace_newrange);
-}
-
-/* insn trace_pop(...)(...)(...) */
-INSN_ENTRY(trace_pop)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(pop);
-    END_INSN(trace_pop);
-}
-
-/* insn trace_dup(...)(...)(...) */
-INSN_ENTRY(trace_dup)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(dup);
-    END_INSN(trace_dup);
 }
 
 /* insn trace_dupn(...)(...)(...) */
@@ -5907,24 +6084,6 @@ INSN_ENTRY(trace_checktype)
     END_INSN(trace_checktype);
 }
 
-/* insn trace_defineclass(...)(...)(...) */
-INSN_ENTRY(trace_defineclass)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(defineclass);
-    END_INSN(trace_defineclass);
-}
-
-/* insn trace_definemethod(...)(...)(...) */
-INSN_ENTRY(trace_definemethod)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(definemethod);
-    END_INSN(trace_definemethod);
-}
-
 /* insn trace_definesmethod(...)(...)(...) */
 INSN_ENTRY(trace_definesmethod)
 {
@@ -5934,15 +6093,6 @@ INSN_ENTRY(trace_definesmethod)
     END_INSN(trace_definesmethod);
 }
 
-/* insn trace_send(...)(...)(...) */
-INSN_ENTRY(trace_send)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(send);
-    END_INSN(trace_send);
-}
-
 /* insn trace_sendforward(...)(...)(...) */
 INSN_ENTRY(trace_sendforward)
 {
@@ -5950,15 +6100,6 @@ INSN_ENTRY(trace_sendforward)
     
     DISPATCH_ORIGINAL_INSN(sendforward);
     END_INSN(trace_sendforward);
-}
-
-/* insn trace_opt_send_without_block(...)(...)(...) */
-INSN_ENTRY(trace_opt_send_without_block)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
-    END_INSN(trace_opt_send_without_block);
 }
 
 /* insn trace_opt_new(...)(...)(...) */
@@ -6069,15 +6210,6 @@ INSN_ENTRY(trace_invokeblock)
     END_INSN(trace_invokeblock);
 }
 
-/* insn trace_leave(...)(...)(...) */
-INSN_ENTRY(trace_leave)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(leave);
-    END_INSN(trace_leave);
-}
-
 /* insn trace_throw(...)(...)(...) */
 INSN_ENTRY(trace_throw)
 {
@@ -6085,33 +6217,6 @@ INSN_ENTRY(trace_throw)
     
     DISPATCH_ORIGINAL_INSN(throw);
     END_INSN(trace_throw);
-}
-
-/* insn trace_jump(...)(...)(...) */
-INSN_ENTRY(trace_jump)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(jump);
-    END_INSN(trace_jump);
-}
-
-/* insn trace_branchif(...)(...)(...) */
-INSN_ENTRY(trace_branchif)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(branchif);
-    END_INSN(trace_branchif);
-}
-
-/* insn trace_branchunless(...)(...)(...) */
-INSN_ENTRY(trace_branchunless)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(branchunless);
-    END_INSN(trace_branchunless);
 }
 
 /* insn trace_branchnil(...)(...)(...) */
@@ -6303,15 +6408,6 @@ INSN_ENTRY(trace_opt_or)
     END_INSN(trace_opt_or);
 }
 
-/* insn trace_opt_aref(...)(...)(...) */
-INSN_ENTRY(trace_opt_aref)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(opt_send_without_block);
-    END_INSN(trace_opt_aref);
-}
-
 /* insn trace_opt_aset(...)(...)(...) */
 INSN_ENTRY(trace_opt_aset)
 {
@@ -6400,58 +6496,4 @@ INSN_ENTRY(trace_opt_invokebuiltin_delegate_leave)
     
     DISPATCH_ORIGINAL_INSN(opt_invokebuiltin_delegate_leave);
     END_INSN(trace_opt_invokebuiltin_delegate_leave);
-}
-
-/* insn trace_getlocal_WC_0(...)(...)(...) */
-INSN_ENTRY(trace_getlocal_WC_0)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(getlocal_WC_0);
-    END_INSN(trace_getlocal_WC_0);
-}
-
-/* insn trace_getlocal_WC_1(...)(...)(...) */
-INSN_ENTRY(trace_getlocal_WC_1)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(getlocal_WC_1);
-    END_INSN(trace_getlocal_WC_1);
-}
-
-/* insn trace_setlocal_WC_0(...)(...)(...) */
-INSN_ENTRY(trace_setlocal_WC_0)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(setlocal_WC_0);
-    END_INSN(trace_setlocal_WC_0);
-}
-
-/* insn trace_setlocal_WC_1(...)(...)(...) */
-INSN_ENTRY(trace_setlocal_WC_1)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(setlocal_WC_1);
-    END_INSN(trace_setlocal_WC_1);
-}
-
-/* insn trace_putobject_INT2FIX_0_(...)(...)(...) */
-INSN_ENTRY(trace_putobject_INT2FIX_0_)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putobject_INT2FIX_0_);
-    END_INSN(trace_putobject_INT2FIX_0_);
-}
-
-/* insn trace_putobject_INT2FIX_1_(...)(...)(...) */
-INSN_ENTRY(trace_putobject_INT2FIX_1_)
-{
-    vm_trace(ec, GET_CFP());
-    
-    DISPATCH_ORIGINAL_INSN(putobject_INT2FIX_1_);
-    END_INSN(trace_putobject_INT2FIX_1_);
 }

@@ -502,6 +502,19 @@ class TestGemCommandsPushCommand < Gem::TestCase
     assert_attestation_multipart '{"attestation":"a"},{"attestation":"b"}'
   end
 
+  def test_execute_attestation_non_ascii
+    @response = "Successfully registered gem: freewill (1.0.0)"
+    @fetcher.data["#{Gem.host}/api/v1/gems"] = HTTPResponseFactory.create(body: @response, code: 200, msg: "OK")
+
+    File.write("#{@path}.sigstore.json", '{"checkpoint":"— rekor.sigstore.dev"}')
+    @cmd.options[:args] = [@path]
+    @cmd.options[:attestations] = ["#{@path}.sigstore.json"]
+
+    @cmd.execute
+
+    assert_attestation_multipart Gem.read_binary("#{@path}.sigstore.json")
+  end
+
   def test_execute_attestation_auto
     omit if RUBY_ENGINE == "jruby"
 
@@ -1144,7 +1157,6 @@ class TestGemCommandsPushCommand < Gem::TestCase
   end
 
   def test_with_webauthn_enabled_failure
-    pend "Flaky on TruffleRuby" if RUBY_ENGINE == "truffleruby"
     response_success = "Successfully registered gem: freewill (1.0.0)"
     server = Gem::MockTCPServer.new
     error = Gem::WebauthnVerificationError.new("Something went wrong")
@@ -1163,7 +1175,8 @@ class TestGemCommandsPushCommand < Gem::TestCase
     end
     assert_equal 1, error.exit_code
 
-    assert_match @fetcher.last_request["Authorization"], Gem.configuration.rubygems_api_key
+    webauthn_verification_request = @fetcher.requests.find {|req| req.path == "/api/v1/webauthn_verification" }
+    assert_match webauthn_verification_request["Authorization"], Gem.configuration.rubygems_api_key
     assert_match "You have enabled multi-factor authentication. Please visit the following URL " \
       "to authenticate via security device. If you can't verify using WebAuthn but have OTP enabled, " \
       "you can re-run the gem signin command with the `--otp [your_code]` option.", @ui.output

@@ -179,6 +179,12 @@ class JSONResumageParserTest < Test::Unit::TestCase
     assert_resumed_parsing('"te\\u2028st"')
     assert_resumed_parsing(JSON.generate("te\u2028st"))
     assert_resumed_parsing(JSON.generate("te \u2028 st"))
+
+    parser = JSON::ResumableParser.new
+    parser << '"\u12"'
+    assert_raise JSON::ParserError do
+      parser.parse
+    end
   end
 
   def test_parse_byte_by_byte_numbers
@@ -663,11 +669,10 @@ class JSONResumageParserTest < Test::Unit::TestCase
 
   def test_spill_frames_stack
     json = '[' * 1000 + ']' * 1000
-    expected = JSON.parse(json, max_nesting: 1000)
     @parser = new_parser(max_nesting: 1000)
     @parser << json
     assert @parser.parse
-    assert_equal expected, @parser.value
+    assert_equal json, JSON.generate(@parser.value, max_nesting: 1000)
   end
 
   def test_buffer_shrink
@@ -709,6 +714,12 @@ class JSONResumageParserTest < Test::Unit::TestCase
     error = assert_parse_error("\n\n[plop\nfoo", "unexpected character: 'plop'")
     assert_equal 0, error.line
     assert_equal 0, error.column
+  end
+
+  def test_prevent_double_initialize
+    assert_raise TypeError do
+      @parser.send(:initialize)
+    end
   end
 
   private

@@ -72,47 +72,73 @@ return rb_int_zero_p(self);
 #line 73 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_340(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_352(struct rb_execution_context_struct *ec, const VALUE self)
 {
-MAYBE_UNUSED(const VALUE) to = ec->cfp->ep[-4];
-#line 340 "numeric.rb"
-return SIZED_ENUMERATOR(self, 1, &to, int_downto_size);
+MAYBE_UNUSED(const VALUE) to = ec->cfp->ep[-5];
+#line 352 "numeric.rb"
+return SIZED_ENUMERATOR(self, 1, &to, int_upto_size);
 #line 81 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_375(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_358(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 375 "numeric.rb"
+MAYBE_UNUSED(const VALUE) from = ec->cfp->ep[-4];
+MAYBE_UNUSED(const VALUE) to = ec->cfp->ep[-5];
+#line 358 "numeric.rb"
+ rb_cmperr_reason(from, to, "comparator returned nil");
+#line 90 "numeric.rbinc"
+}
+
+static VALUE builtin_inline_class_376(struct rb_execution_context_struct *ec, const VALUE self)
+{
+MAYBE_UNUSED(const VALUE) to = ec->cfp->ep[-5];
+#line 376 "numeric.rb"
+return SIZED_ENUMERATOR(self, 1, &to, int_downto_size);
+#line 98 "numeric.rbinc"
+}
+
+static VALUE builtin_inline_class_382(struct rb_execution_context_struct *ec, const VALUE self)
+{
+MAYBE_UNUSED(const VALUE) from = ec->cfp->ep[-4];
+MAYBE_UNUSED(const VALUE) to = ec->cfp->ep[-5];
+#line 382 "numeric.rb"
+ rb_cmperr_reason(from, to, "comparator returned nil");
+#line 107 "numeric.rbinc"
+}
+
+static VALUE builtin_inline_class_414(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 414 "numeric.rb"
 return rb_float_abs(self);
-#line 88 "numeric.rbinc"
+#line 114 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_391(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_430(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 391 "numeric.rb"
+#line 430 "numeric.rb"
 return rb_float_uminus(self);
-#line 95 "numeric.rbinc"
+#line 121 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_400(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_439(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 400 "numeric.rb"
+#line 439 "numeric.rb"
 return RBOOL(FLOAT_ZERO_P(self));
-#line 102 "numeric.rbinc"
+#line 128 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_409(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_448(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 409 "numeric.rb"
+#line 448 "numeric.rb"
 return RBOOL(RFLOAT_VALUE(self) > 0.0);
-#line 109 "numeric.rbinc"
+#line 135 "numeric.rbinc"
 }
 
-static VALUE builtin_inline_class_418(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_457(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 418 "numeric.rb"
+#line 457 "numeric.rb"
 return RBOOL(RFLOAT_VALUE(self) < 0.0);
-#line 116 "numeric.rbinc"
+#line 142 "numeric.rbinc"
 }
 
 void Init_builtin_numeric(void)
@@ -128,13 +154,16 @@ void Init_builtin_numeric(void)
     RB_BUILTIN_FUNCTION(6, _bi241, builtin_inline_class_241, 0),
     RB_BUILTIN_FUNCTION(7, _bi258, builtin_inline_class_258, 0),
     RB_BUILTIN_FUNCTION(8, _bi290, builtin_inline_class_290, 0),
-    RB_BUILTIN_FUNCTION(9, rb_builtin_basic_definition_p, rb_builtin_basic_definition_p, 1),
-    RB_BUILTIN_FUNCTION(10, _bi340, builtin_inline_class_340, 0),
-    RB_BUILTIN_FUNCTION(11, _bi375, builtin_inline_class_375, 0),
-    RB_BUILTIN_FUNCTION(12, _bi391, builtin_inline_class_391, 0),
-    RB_BUILTIN_FUNCTION(13, _bi400, builtin_inline_class_400, 0),
-    RB_BUILTIN_FUNCTION(14, _bi409, builtin_inline_class_409, 0),
-    RB_BUILTIN_FUNCTION(15, _bi418, builtin_inline_class_418, 0),
+    RB_BUILTIN_FUNCTION(9, _bi352, builtin_inline_class_352, 0),
+    RB_BUILTIN_FUNCTION(10, _bi358, builtin_inline_class_358, 0),
+    RB_BUILTIN_FUNCTION(11, rb_builtin_basic_definition_p, rb_builtin_basic_definition_p, 1),
+    RB_BUILTIN_FUNCTION(12, _bi376, builtin_inline_class_376, 0),
+    RB_BUILTIN_FUNCTION(13, _bi382, builtin_inline_class_382, 0),
+    RB_BUILTIN_FUNCTION(14, _bi414, builtin_inline_class_414, 0),
+    RB_BUILTIN_FUNCTION(15, _bi430, builtin_inline_class_430, 0),
+    RB_BUILTIN_FUNCTION(16, _bi439, builtin_inline_class_439, 0),
+    RB_BUILTIN_FUNCTION(17, _bi448, builtin_inline_class_448, 0),
+    RB_BUILTIN_FUNCTION(18, _bi457, builtin_inline_class_457, 0),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -152,13 +181,16 @@ COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_241);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_258);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_290);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_352);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_358);
   if (0) rb_builtin_function_check_arity1(rb_builtin_basic_definition_p);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_340);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_375);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_391);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_400);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_409);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_418);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_376);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_382);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_414);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_430);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_439);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_448);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_457);
 COMPILER_WARNING_POP
 
   // load

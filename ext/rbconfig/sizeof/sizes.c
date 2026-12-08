@@ -48,8 +48,8 @@ Init_sizeof(void)
 #if defined(SIZEOF___INT64) && SIZEOF___INT64 != 0
     DEFINE(__int64, __INT64);
 #endif
-#ifdef HAVE_TYPE___INT128
-    DEFINE_SIZE(__int128);
+#if defined(SIZEOF___INT128) && SIZEOF___INT128 != 0
+    DEFINE(__int128, __INT128);
 #endif
 #if defined(SIZEOF_OFF_T) && SIZEOF_OFF_T != 0
     DEFINE(off_t, OFF_T);
@@ -69,14 +69,34 @@ Init_sizeof(void)
 #if defined(SIZEOF_CLOCK_T) && SIZEOF_CLOCK_T != 0
     DEFINE(clock_t, CLOCK_T);
 #endif
+#if defined HAVE_TYPE_PID_T
+    DEFINE_SIZE(pid_t);
+#elif defined rb_pid_t
+    DEFINE_SIZE(rb_pid_t);
+#endif
+#if defined HAVE_TYPE_UID_T
+    DEFINE_SIZE(uid_t);
+#elif defined rb_uid_t
+    DEFINE_SIZE(rb_uid_t);
+#endif
+#if defined HAVE_TYPE_GID_T
+    DEFINE_SIZE(gid_t);
+#elif defined rb_gid_t
+    DEFINE_SIZE(rb_gid_t);
+#endif
+#if defined(SIZEOF_DEV_T) && SIZEOF_DEV_T != 0
+    DEFINE(dev_t, DEV_T);
+#endif
+#if defined HAVE_TYPE_MODE_T
+    DEFINE_SIZE(mode_t);
+#elif defined rb_mode_t
+    DEFINE_SIZE(rb_mode_t);
+#endif
 #if defined(SIZEOF_SIZE_T) && SIZEOF_SIZE_T != 0
     DEFINE(size_t, SIZE_T);
 #endif
 #if defined(SIZEOF_PTRDIFF_T) && SIZEOF_PTRDIFF_T != 0
     DEFINE(ptrdiff_t, PTRDIFF_T);
-#endif
-#if defined(SIZEOF_DEV_T) && SIZEOF_DEV_T != 0
-    DEFINE(dev_t, DEV_T);
 #endif
 #if defined(SIZEOF_INT8_T) && SIZEOF_INT8_T != 0
     DEFINE(int8_t, INT8_T);
@@ -182,9 +202,6 @@ Init_sizeof(void)
 #endif
 #ifdef HAVE_TYPE_LONG_DOUBLE__IMAGINARY
     DEFINE_SIZE(long double _Imaginary);
-#endif
-#ifdef HAVE_TYPE___INT128
-    DEFINE_SIZE(__int128);
 #endif
 #ifdef HAVE_TYPE___FLOAT128
     DEFINE_SIZE(__float128);
