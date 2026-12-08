@@ -1,3 +1,9 @@
+ruby4.1 (4.1.0~preview2-0nkmi1~dist) unstable; urgency=medium
+
+  * 4.1.0-preview2
+
+ -- Sorah Fukumori <her@sorah.jp>  Tue, 08 Dec 2026 16:17:55 +0900
+
 ruby4.1 (4.1.0~preview1-0nkmi2~dist) unstable; urgency=medium
 
   * Build-depend on libcrypt-dev; resolute's libc6-dev no longer pulls
