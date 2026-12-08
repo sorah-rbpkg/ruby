@@ -106,6 +106,7 @@ pub extern "C" fn rb_zjit_root_update_references() {
     // rb_execution_context_update only updates JITFrames currently on the stack,
     // but JITFrames not on the stack also need their iseq pointers updated
     // because the JIT code will reuse them on the next call.
+    // SAFETY: Only pointers to mutable memory from allocator(s) make it into the list.
     for &jit_frame in ZJITState::get_jit_frames().iter() {
         unsafe { &mut *jit_frame }.update_references();
     }
@@ -245,7 +246,7 @@ pub extern "C" fn rb_zjit_mark_all_executable() {
 #[unsafe(no_mangle)]
 pub extern "C" fn rb_zjit_root_mark() {
     // Mark iseq pointers in all JITFrames. JITFrames that are currently on the
-    // stack are also marked via rb_execution_context_mark, but JITFrames not on
+    // stack are also marked via rb_execution_context_mark_ctx, but JITFrames not on
     // the stack still need their iseqs kept alive because JIT code will reuse them.
     if !ZJITState::has_instance() {
         return;

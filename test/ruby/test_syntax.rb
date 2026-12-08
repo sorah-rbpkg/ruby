@@ -1333,6 +1333,8 @@ eom
         a
       end
     end;
+
+    assert_syntax_error("a\n&&=\n1", /operator/)
   end
 
   def test_fluent_or
@@ -1356,6 +1358,8 @@ eom
         a
       end
     end;
+
+    assert_syntax_error("a\n||=\n1", /operator/)
   end
 
   def test_safe_call_in_massign_lhs
@@ -1533,17 +1537,14 @@ eom
   end
 
   def test_invalid_symbol_in_hash_memory_leak
-    assert_no_memory_leak([], "#{<<-'begin;'}", "#{<<-'end;'}", rss: true)
+    assert_no_memory_leak([], "#{<<-'begin;'}", "#{<<-'end;'}", rss: true, samples: 2..1_000)
       str = '{"\xC3": 1}'.force_encoding("UTF-8")
-      code = proc do
+    begin;
+      1_000.times do
         eval(str)
         raise "unreachable"
       rescue SyntaxError
       end
-
-      1_000.times(&code)
-    begin;
-      1_000_000.times(&code)
     end;
   end
 
@@ -1713,6 +1714,28 @@ eom
         break
       end
     end;
+  end
+
+  def test_retry_after_class
+    all_assertions_foreach(nil, *"#{<<~"{#"}#{<<~'};'}".lines) do |code|
+      {#
+        class << self; end
+        class TmpC; end
+        module TmpM; end
+        def tmp_x; ensure; end
+      };
+      assert_valid_syntax("#{<<~"begin#"}\n#{<<~"end;"}")
+      begin#
+        n = 0
+        begin
+          n += 1
+          raise if n == 1
+        rescue
+          #{code}
+          retry
+        end
+      end;
+    end
   end
 
   def test_syntax_error_at_newline
@@ -1906,9 +1929,27 @@ eom
     assert_valid_syntax('while def foo a = tap do end; end; break; end')
   end
 
+  def test_redo_in_modifier_loop_body_before_endless_method_condition
+    assert_valid_syntax('(redo) while (def f = 1)', parser: :*)
+    assert_syntax_error('def f; redo; end', /Invalid redo/, parser: :*)
+  end
+
   def test_classdef_in_cond
     assert_valid_syntax('while class Foo; tap do end; end; break; end')
     assert_valid_syntax('while class Foo a = tap do end; end; break; end')
+  end
+
+  def test_lambda_in_cond
+    assert_valid_syntax('while -> do tap do end end; break; end', parser: :*)
+    assert_valid_syntax('until -> do tap do end end do end', parser: :*)
+    assert_valid_syntax('for x in -> do tap do end end do end', parser: :*)
+    assert_valid_syntax('while -> a = -> do tap do end end do end; break; end', parser: :*)
+  end
+
+  def test_numbered_parameter_after_nested_block_using_it
+    assert_syntax_error("tap { it; it = it; (m do end) ? it : _2 }",
+                        /numbered parameters are not allowed when 'it' is already used/,
+                        parser: :*)
   end
 
   def test_while_until_conditional_bug_22002
@@ -1957,8 +1998,10 @@ eom
     assert_valid_syntax('a.b (;),(),()', bug19281)
   end
 
-  def test_command_do_block_call_with_empty_args_brace_block
-    assert_valid_syntax('cmd 1, 2 do end.m() { blk_body }')
+  def test_command_do_block_call_with_paren_args_brace_block
+    assert_valid_syntax('cmd 1, 2 do end.m() { blk_body }', parser: :*)
+    assert_valid_syntax('build 10 do end.transform () {}', parser: :*)
+    assert_valid_syntax('build 10 do end.transform (1) {}', parser: :*)
   end
 
   def test_numbered_parameter
@@ -2008,6 +2051,9 @@ eom
     assert_valid_syntax("proc {def foo(_);end;_1}")
     assert_valid_syntax("p { [_1 **2] }")
     assert_valid_syntax("proc {_1;def foo();end;_1}")
+
+    assert_syntax_error('m do _9; ->{ /(?<_1>)/ =~ g } end', /_1 is reserved for numbered parameter/)
+    assert_syntax_error('->{ _9; ->(a, (b, _9)) do end }', /_9 is reserved for numbered parameter/)
   end
 
   def test_it
@@ -2471,16 +2517,15 @@ eom
   end
 
   def test_argument_forwarding_with_super_memory_leak
-    assert_no_memory_leak([], "#{<<-'begin;'}", "#{<<-'end;'}", rss: true)
+    assert_no_memory_leak([], "#{<<-'begin;'}", "#{<<-'end;'}", rss: true, samples: 2..100)
       code = proc do
         eval("def foo(...) super(...) {}; end")
         raise "unreachable"
       rescue SyntaxError
       end
 
-      1_000.times(&code)
     begin;
-      100_000.times(&code)
+      1_000.times(&code)
     end;
   end
 

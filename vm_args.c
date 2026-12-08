@@ -68,10 +68,9 @@ args_extend(struct args_info *args, const int min_argc)
             rb_ary_push(args->rest, Qnil);
         }
     }
-    else {
-        for (i=args->argc; i<min_argc; i++) {
-            args->argv[args->argc++] = Qnil;
-        }
+    else if (args->argc < min_argc) {
+        vm_fill_nil(args->argv + args->argc, min_argc - args->argc);
+        args->argc = min_argc;
     }
 }
 
@@ -247,7 +246,6 @@ args_setup_opt_parameters(struct args_info *args, int opt_max, VALUE *locals)
         i = opt_max;
     }
     else {
-        int j;
         i = args->argc;
         args->argc = 0;
 
@@ -261,9 +259,7 @@ args_setup_opt_parameters(struct args_info *args, int opt_max, VALUE *locals)
         }
 
         /* initialize by nil */
-        for (j=i; j<opt_max; j++) {
-            locals[j] = Qnil;
-        }
+        vm_fill_nil(locals + i, opt_max - i);
     }
 
     return i;
@@ -351,6 +347,21 @@ args_setup_kw_parameters_not_found(const VALUE *default_values, VALUE *locals, i
     }
 }
 
+/* Extends cfp->sp over the keyword locals so the GC marks them. The fast
+ * paths in vm_insnhelper.c call args_setup_kw_parameters with the locals
+ * above cfp->sp, and more than VM_KW_SPECIFIED_BITS_MAX keywords allocate
+ * a set while passed values are only referenced from the locals. */
+static void
+args_setup_kw_extend_sp(rb_execution_context_t *const ec, VALUE *const end)
+{
+    VALUE *sp = ec->cfp->sp;
+    if (sp >= end) return;
+
+    CHECK_VM_STACK_OVERFLOW0(ec->cfp, sp, end - sp);
+    vm_fill_nil(sp, end - sp);
+    ec->cfp->sp = end;
+}
+
 static void
 args_setup_kw_parameters(rb_execution_context_t *const ec, const rb_iseq_t *const iseq, const rb_callable_method_entry_t *cme,
                          VALUE *const passed_values, const int passed_keyword_len, const VALUE *const passed_keywords,
@@ -364,6 +375,12 @@ args_setup_kw_parameters(rb_execution_context_t *const ec, const rb_iseq_t *cons
     int i, di, found = 0;
     int unspecified_bits = 0;
     VALUE unspecified_bits_value = Qnil;
+    VALUE *orig_sp = NULL;
+
+    if (UNLIKELY(key_num > VM_KW_SPECIFIED_BITS_MAX)) {
+        orig_sp = ec->cfp->sp;
+        args_setup_kw_extend_sp(ec, locals + key_num + 1);
+    }
 
     for (i=0; i<req_key_num; i++) {
         ID key = acceptable_keywords[i];
@@ -403,6 +420,7 @@ args_setup_kw_parameters(rb_execution_context_t *const ec, const rb_iseq_t *cons
         unspecified_bits_value = INT2FIX(unspecified_bits);
     }
     locals[key_num] = unspecified_bits_value;
+    if (orig_sp) ec->cfp->sp = orig_sp;
 }
 
 static void
@@ -612,14 +630,11 @@ setup_parameters_complex(rb_execution_context_t * const ec, const rb_iseq_t * co
      * ^ locals                             ^ sp
      */
     if ((unsigned int)calling->argc < ISEQ_BODY(iseq)->param.size) {
-        /* Ensure the nil-fill below and the SP extension do not run into the
-         * control frame region, clobbering frames before the stack overflow
-         * check in vm_push_frame has a chance to raise SystemStackError. */
-        CHECK_VM_STACK_OVERFLOW0(ec->cfp, locals + calling->argc,
-                                 ISEQ_BODY(iseq)->param.size - calling->argc);
+        vm_fill_nil(locals + calling->argc, ISEQ_BODY(iseq)->param.size - calling->argc);
+        i = ISEQ_BODY(iseq)->param.size;
     }
-    for (i=calling->argc; i<ISEQ_BODY(iseq)->param.size; i++) {
-        locals[i] = Qnil;
+    else {
+        i = calling->argc;
     }
     ec->cfp->sp = &locals[i];
 
@@ -894,7 +909,7 @@ setup_parameters_complex(rb_execution_context_t * const ec, const rb_iseq_t * co
     }
 
     if (ISEQ_BODY(iseq)->param.flags.has_post) {
-        args_setup_post_parameters(args, ISEQ_BODY(iseq)->param.post_num, locals + ISEQ_BODY(iseq)->param.post_start);
+        args_setup_post_parameters(args, ISEQ_BODY(iseq)->param.post_num, locals + rb_iseq_param_post_start(ISEQ_BODY(iseq)));
     }
 
     if (ISEQ_BODY(iseq)->param.flags.has_opt) {
@@ -904,17 +919,18 @@ setup_parameters_complex(rb_execution_context_t * const ec, const rb_iseq_t * co
 
     if (ISEQ_BODY(iseq)->param.flags.has_rest) {
         if (UNLIKELY(ISEQ_BODY(iseq)->param.flags.anon_rest && args->argc == 0 && !args->rest && !ISEQ_BODY(iseq)->param.flags.has_post)) {
-           *(locals + ISEQ_BODY(iseq)->param.rest_start) = args->rest = rb_cArray_empty_frozen;
-           args->rest_index = 0;
+            *(locals + rb_iseq_param_rest_start(ISEQ_BODY(iseq))) = args->rest = rb_cArray_empty_frozen;
+            args->rest_index = 0;
         }
         else {
-            args_setup_rest_parameter(args, locals + ISEQ_BODY(iseq)->param.rest_start);
-            VALUE ary = *(locals + ISEQ_BODY(iseq)->param.rest_start);
-            VALUE index = RARRAY_LEN(ary) - 1;
+            args_setup_rest_parameter(args, locals + rb_iseq_param_rest_start(ISEQ_BODY(iseq)));
+            VALUE ary = *(locals + rb_iseq_param_rest_start(ISEQ_BODY(iseq)));
+            rb_len_t index = RARRAY_LEN(ary);
             if (splat_flagged_keyword_hash &&
                 !ISEQ_BODY(iseq)->param.flags.ruby2_keywords &&
                 !ISEQ_BODY(iseq)->param.flags.has_kw &&
                 !ISEQ_BODY(iseq)->param.flags.has_kwrest &&
+                index-- > 0 &&
                 RARRAY_AREF(ary, index) == splat_flagged_keyword_hash) {
                 ((struct RHash *)rest_last)->basic.flags &= ~RHASH_PASS_AS_KEYWORDS;
                 RARRAY_ASET(ary, index, rest_last);
@@ -1135,7 +1151,10 @@ vm_caller_setup_arg_block(const rb_execution_context_t *ec, rb_control_frame_t *
             const rb_cref_t *cref = vm_env_cref(reg_cfp->ep);
             if (cref && !NIL_P(cref->refinements)) {
                 VALUE ref = cref->refinements;
-                VALUE func = rb_hash_lookup(ref, block_code);
+                /* the table caches funcs only for the Ractor that owns it: a func
+                 * stored from another Ractor lives in that Ractor's objspace, whose
+                 * GC does not see the table's reference to it */
+                VALUE func = rb_gc_obj_foreign_p(ref) ? Qnil : rb_hash_lookup(ref, block_code);
                 if (NIL_P(func)) {
                     /* TODO: limit cached funcs */
                     VALUE callback_arg = rb_ary_hidden_new(2);
@@ -1144,7 +1163,7 @@ vm_caller_setup_arg_block(const rb_execution_context_t *ec, rb_control_frame_t *
                     OBJ_FREEZE(callback_arg);
                     func = rb_func_lambda_new(refine_sym_proc_call, callback_arg, 1, UNLIMITED_ARGUMENTS);
                     /* the table is frozen when it belongs to a Proc#refined memo; skip the cache then */
-                    if (!OBJ_FROZEN(ref)) {
+                    if (!OBJ_FROZEN(ref) && !rb_gc_obj_foreign_p(ref)) {
                         rb_hash_aset(ref, block_code, func);
                     }
                 }
@@ -1212,8 +1231,8 @@ vm_caller_setup_fwd_args(const rb_execution_context_t *ec, rb_control_frame_t *r
 
     *adjusted_ci = VM_CI_ON_STACK(
             site_mid,
-            ((caller_flag & ~(VM_CALL_ARGS_SIMPLE | VM_CALL_FCALL)) |
-             (site_flag & (VM_CALL_FCALL | VM_CALL_FORWARDING))),
+            ((caller_flag & ~(VM_CALL_ARGS_SIMPLE | VM_CALL_FCALL | VM_CALL_SUPER | VM_CALL_TAILCALL)) |
+                (site_flag & (VM_CALL_FCALL | VM_CALL_FORWARDING | VM_CALL_SUPER))),
             site_argc + caller_argc,
             kw
             );

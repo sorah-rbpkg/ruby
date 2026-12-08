@@ -293,6 +293,9 @@ struct rb_fiber_struct {
 
     struct coroutine_context context;
     struct fiber_pool_stack stack;
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+    unsigned int valgrind_stack_id;
+#endif
 };
 
 static struct fiber_pool shared_fiber_pool = {NULL, NULL, 0, 0, 0, 0};
@@ -1002,7 +1005,7 @@ fiber_pool_stack_free(struct fiber_pool_stack * stack)
     // In addition, it's actually slightly desirable to not do anything here,
     // but that results in higher memory usage.
 
-    rb_vm_map_reusable_lazy(base, size, advice);
+    rb_vm_map_reusable_lazy(base, size, advice, NULL);
 
 #if defined(COROUTINE_SANITIZE_ADDRESS)
     __asan_poison_memory_region(fiber_pool_stack_poison_base(stack), fiber_pool_stack_poison_size(stack));
@@ -1132,6 +1135,10 @@ fiber_initialize_coroutine(rb_fiber_t *fiber, size_t * vm_stack_size)
     *vm_stack_size = fiber_pool->vm_stack_size;
 
     coroutine_initialize(&fiber->context, fiber_entry, fiber_pool_stack_base(&fiber->stack), fiber->stack.available);
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+    char *machine_stack = fiber_pool_stack_base(&fiber->stack);
+    fiber->valgrind_stack_id = VALGRIND_STACK_REGISTER(machine_stack, machine_stack + fiber->stack.available - 1);
+#endif
 
     // The stack for this execution context is the one we allocated:
     sec->machine.stack_start = fiber->stack.current;
@@ -1155,6 +1162,9 @@ fiber_stack_release(rb_fiber_t * fiber)
     if (fiber->stack.base) {
         struct fiber_pool * fiber_pool = fiber->stack.pool;
 
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+        VALGRIND_STACK_DEREGISTER(fiber->valgrind_stack_id);
+#endif
         fiber_pool_lock(fiber_pool);
         {
             fiber_pool_stack_release(&fiber->stack);
@@ -1268,42 +1278,48 @@ cont_compact(void *ptr)
 }
 
 static void
-cont_mark(void *ptr)
+cont_mark_ctx(const struct rb_gc_mark_ctx *ctx, rb_context_t *cont)
 {
-    rb_context_t *cont = ptr;
-
     RUBY_MARK_ENTER("cont");
     if (cont->self) {
-        rb_gc_mark_movable(cont->self);
+        rb_gc_mark_movable_ctx(ctx, cont->self);
     }
-    rb_gc_mark_movable(cont->value);
+    rb_gc_mark_movable_ctx(ctx, cont->value);
 
-    rb_execution_context_mark(&cont->saved_ec);
-    rb_gc_mark(cont_thread_value(cont));
+    rb_execution_context_mark_ctx(ctx, &cont->saved_ec);
+    rb_gc_mark_ctx(ctx, cont_thread_value(cont));
 
     if (cont->saved_vm_stack.ptr) {
 #ifdef CAPTURE_JUST_VALID_VM_STACK
-        rb_gc_mark_locations(cont->saved_vm_stack.ptr,
-                             cont->saved_vm_stack.ptr + cont->saved_vm_stack.slen + cont->saved_vm_stack.clen);
+        rb_gc_mark_locations_ctx(ctx, cont->saved_vm_stack.ptr,
+                                 cont->saved_vm_stack.ptr + cont->saved_vm_stack.slen + cont->saved_vm_stack.clen);
 #else
-        rb_gc_mark_locations(cont->saved_vm_stack.ptr,
-                             cont->saved_vm_stack.ptr, cont->saved_ec.stack_size);
+        rb_gc_mark_locations_ctx(ctx, cont->saved_vm_stack.ptr,
+                                 cont->saved_vm_stack.ptr, cont->saved_ec.stack_size);
 #endif
     }
 
     if (cont->machine.stack) {
         if (cont->type == CONTINUATION_CONTEXT) {
             /* cont */
-            rb_gc_mark_locations(cont->machine.stack,
-                                 cont->machine.stack + cont->machine.stack_size);
+            rb_gc_mark_locations_ctx(ctx, cont->machine.stack,
+                                     cont->machine.stack + cont->machine.stack_size);
         }
         else {
-            /* fiber machine context is marked as part of rb_execution_context_mark, no need to
-             * do anything here. */
+            /* fiber machine context is marked as part of rb_execution_context_mark_ctx, no need
+             * to do anything here. */
         }
     }
 
     RUBY_MARK_LEAVE("cont");
+}
+
+static void
+cont_mark(void *ptr)
+{
+    const struct rb_gc_mark_ctx ctx = rb_gc_current_mark_ctx();
+
+    cont_mark_ctx(&ctx, (rb_context_t *)ptr);
 }
 
 #if 0
@@ -1382,9 +1398,9 @@ rb_fiber_update_self(rb_fiber_t *fiber)
 }
 
 void
-rb_fiber_mark_self(const rb_fiber_t *fiber)
+rb_fiber_mark_self(const struct rb_gc_mark_ctx *ctx, const rb_fiber_t *fiber)
 {
-    rb_gc_mark_movable(fiber->cont.self);
+    rb_gc_mark_movable_ctx(ctx, fiber->cont.self);
 }
 
 static void
@@ -1403,11 +1419,13 @@ static void
 fiber_mark(void *ptr)
 {
     rb_fiber_t *fiber = ptr;
+    const struct rb_gc_mark_ctx ctx = rb_gc_current_mark_ctx();
+
     RUBY_MARK_ENTER("cont");
     fiber_verify(fiber);
-    rb_gc_mark_movable(fiber->first_proc);
-    if (fiber->prev) rb_fiber_mark_self(fiber->prev);
-    cont_mark(&fiber->cont);
+    rb_gc_mark_movable_ctx(&ctx, fiber->first_proc);
+    if (fiber->prev) rb_fiber_mark_self(&ctx, fiber->prev);
+    cont_mark_ctx(&ctx, &fiber->cont);
     RUBY_MARK_LEAVE("cont");
 }
 
@@ -1498,14 +1516,14 @@ cont_save_machine_stack(rb_thread_t *th, rb_context_t *cont)
 }
 
 static void
-cont_handle_weak_references(void *ptr)
+cont_handle_weak_references(void *ptr, void *objspace)
 {
     rb_context_t *cont = ptr;
 
     if (!cont) return;
 
-    if (!rb_gc_handle_weak_references_alive_p(cont->saved_ec.gen_fields_cache.obj) ||
-            !rb_gc_handle_weak_references_alive_p(cont->saved_ec.gen_fields_cache.fields_obj)) {
+    if (!rb_gc_handle_weak_references_alive_p(objspace, cont->saved_ec.gen_fields_cache.obj) ||
+            !rb_gc_handle_weak_references_alive_p(objspace, cont->saved_ec.gen_fields_cache.fields_obj)) {
         cont->saved_ec.gen_fields_cache.obj = Qundef;
         cont->saved_ec.gen_fields_cache.fields_obj = Qundef;
     }
@@ -1901,7 +1919,7 @@ fiber_setcontext(rb_fiber_t *new_fiber, rb_fiber_t *old_fiber)
         }
     }
 
-    /* these values are used in rb_gc_mark_machine_context to mark the fiber's stack. */
+    /* these values are used in rb_gc_mark_machine_context_ctx to mark the fiber's stack. */
     old_fiber->cont.saved_ec.machine.stack_start = th->ec->machine.stack_start;
     old_fiber->cont.saved_ec.machine.stack_end = FIBER_TERMINATED_P(old_fiber) ? NULL : th->ec->machine.stack_end;
 
@@ -2259,14 +2277,14 @@ rb_cont_call(int argc, VALUE *argv, VALUE contval)
  */
 
 static void
-fiber_handle_weak_references(void *ptr)
+fiber_handle_weak_references(void *ptr, void *objspace)
 {
     rb_fiber_t *fiber = ptr;
 
     if (!fiber) return;
 
-    if (!rb_gc_handle_weak_references_alive_p(fiber->cont.saved_ec.gen_fields_cache.obj) ||
-            !rb_gc_handle_weak_references_alive_p(fiber->cont.saved_ec.gen_fields_cache.fields_obj)) {
+    if (!rb_gc_handle_weak_references_alive_p(objspace, fiber->cont.saved_ec.gen_fields_cache.obj) ||
+            !rb_gc_handle_weak_references_alive_p(objspace, fiber->cont.saved_ec.gen_fields_cache.fields_obj)) {
         fiber->cont.saved_ec.gen_fields_cache.obj = Qundef;
         fiber->cont.saved_ec.gen_fields_cache.fields_obj = Qundef;
     }

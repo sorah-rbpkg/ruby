@@ -145,6 +145,110 @@ ossl_bin2hex(const unsigned char *in, char *out, size_t inlen)
     }
 }
 
+struct nogvl_args {
+    void *(*func)(void *);
+    void *data1;
+    rb_unblock_function_t *ubf;
+    void *data2;
+};
+
+static VALUE
+nogvl_i(VALUE args_)
+{
+    struct nogvl_args *args = (struct nogvl_args *)args_;
+    return (VALUE)rb_thread_call_without_gvl(args->func, args->data1,
+                                             args->ubf, args->data2);
+}
+
+void *
+ossl_nogvl(void *(*func)(void *), void *data1,
+           rb_unblock_function_t *ubf, void *data2, int *state)
+{
+    struct nogvl_args args = { func, data1, ubf, data2 };
+    return (void *)rb_protect(nogvl_i, (VALUE)&args, state);
+}
+
+static ID id_cb_state;
+
+int
+ossl_cb_state_get(void)
+{
+    VALUE val = rb_thread_local_aref(rb_thread_current(), id_cb_state);
+    return FIXNUM_P(val) ? FIX2INT(val) : 0;
+}
+
+static VALUE
+cb_state_set_i(VALUE vstate)
+{
+    rb_thread_local_aset(rb_thread_current(), id_cb_state, vstate);
+    return Qnil;
+}
+
+void
+ossl_cb_state_set(int state)
+{
+    int s;
+    rb_protect(cb_state_set_i, state ? INT2FIX(state) : Qnil, &s);
+    if (s) {
+        /* Thread frozen or malloc failure? As a last resort */
+        rb_set_errinfo(Qnil);
+    }
+}
+
+void
+ossl_cb_state_begin(void)
+{
+    if (ossl_cb_state_get()) {
+        rb_raise(rb_eRuntimeError,
+                 "BUG: ossl_cb_state_begin() called while jump is pending");
+    }
+}
+
+int
+ossl_cb_state_end(void)
+{
+    int state = ossl_cb_state_get();
+    if (state)
+        ossl_cb_state_set(0);
+    return state;
+}
+
+struct suppress_args {
+    VALUE (*func)(VALUE args);
+    VALUE args;
+};
+
+static VALUE
+do_nothing(VALUE unused)
+{
+    return Qnil;
+}
+
+static VALUE
+suppress_i(VALUE args_)
+{
+    struct suppress_args *p = (struct suppress_args *)args_;
+    int state;
+    rb_set_errinfo(Qnil);
+    rb_protect(p->func, p->args, &state);
+    /* Ignoring result and exception, if any */
+    return Qnil;
+}
+
+void
+ossl_suppress(VALUE (*func)(VALUE args), VALUE args)
+{
+    struct suppress_args p = { func, args };
+    if (ossl_cb_state_get()) {
+        int state = ossl_cb_state_end();
+        rb_ensure(do_nothing, Qnil, suppress_i, (VALUE)&p);
+        ossl_cb_state_begin();
+        ossl_cb_state_set(state);
+        return;
+    }
+    rb_ensure(do_nothing, Qnil, suppress_i, (VALUE)&p);
+}
+
 /*
  * our default PEM callback
  */
@@ -275,7 +379,7 @@ ossl_to_der_if_possible(VALUE obj)
  */
 static ID id_i_errors;
 
-static void collect_errors_into(VALUE ary);
+static VALUE collect_errors_into(VALUE ary);
 
 VALUE
 ossl_make_error(VALUE exc, VALUE str)
@@ -326,46 +430,130 @@ ossl_raise(VALUE exc, const char *fmt, ...)
     rb_exc_raise(ossl_make_error(exc, err));
 }
 
-static void
+static VALUE
 collect_errors_into(VALUE ary)
 {
-    if (dOSSL == Qtrue || !NIL_P(ary)) {
-        unsigned long e;
-        const char *file, *data, *func, *lib, *reason;
-        int line, flags;
+    unsigned long e;
+    const char *file, *data, *func, *lib, *reason;
+    int line, flags;
 
 #ifdef HAVE_ERR_GET_ERROR_ALL
-        while ((e = ERR_get_error_all(&file, &line, &func, &data, &flags))) {
+    while ((e = ERR_get_error_all(&file, &line, &func, &data, &flags))) {
 #else
-        while ((e = ERR_get_error_line_data(&file, &line, &data, &flags))) {
-            func = ERR_func_error_string(e);
+    while ((e = ERR_get_error_line_data(&file, &line, &data, &flags))) {
+        func = ERR_func_error_string(e);
 #endif
-            lib = ERR_lib_error_string(e);
-            reason = ERR_reason_error_string(e);
+        lib = ERR_lib_error_string(e);
+        reason = ERR_reason_error_string(e);
 
-            VALUE str = rb_sprintf("error:%08lX:%s:%s:%s", e, lib ? lib : "",
-                                   func ? func : "", reason ? reason : "");
-            if (flags & ERR_TXT_STRING) {
-                if (!data)
-                    data = "(null)";
-                rb_str_catf(str, " (%s)", data);
-            }
-
-            if (dOSSL == Qtrue)
-                rb_warn("error on stack: %"PRIsVALUE, str);
-            if (!NIL_P(ary))
-                rb_ary_push(ary, str);
+        VALUE str = rb_sprintf("error:%08lX:%s:%s:%s", e, lib ? lib : "",
+                               func ? func : "", reason ? reason : "");
+        if (flags & ERR_TXT_STRING) {
+            if (!data)
+                data = "(null)";
+            rb_str_catf(str, " (%s)", data);
         }
+
+        if (dOSSL == Qtrue)
+            rb_warn("error on stack: %"PRIsVALUE, str);
+        if (!NIL_P(ary))
+            rb_ary_push(ary, str);
     }
-    else {
-        ERR_clear_error();
-    }
+    return Qnil;
 }
 
 void
 ossl_clear_error(void)
 {
-    collect_errors_into(Qnil);
+    if (dOSSL == Qtrue)
+        ossl_suppress(collect_errors_into, Qnil);
+    ERR_clear_error();
+}
+
+void
+ossl_err_state_save(struct ossl_err_state *state)
+{
+#ifdef HAVE_OSSL_ERR_STATE_NEW
+    if (!ERR_peek_error()) {
+        state->err_state = NULL;
+        return;
+    }
+    state->err_state = OSSL_ERR_STATE_new();
+    if (!state->err_state) {
+        ERR_clear_error();
+        return;
+    }
+    OSSL_ERR_STATE_save(state->err_state);
+#else
+    size_t capa = sizeof(state->entries) / sizeof(state->entries[0]);
+    for (state->len = 0; state->len < capa; state->len++) {
+        struct ossl_err_state_entry *e = &state->entries[state->len];
+        const char *file, *data;
+        int flags;
+
+# ifdef HAVE_ERR_GET_ERROR_ALL
+        /*
+         * OpenSSL 3.x. file and func are dynamically allocated and owned by
+         * ERR_STATE, even after the entry is removed by ERR_get_error_all().
+         * See also https://github.com/openssl/openssl/pull/14213
+         */
+        const char *func;
+        e->code = ERR_get_error_all(&file, &e->line, &func, &data, &flags);
+        if (!e->code)
+            break;
+        e->file = OPENSSL_strdup(file);
+        e->func = OPENSSL_strdup(func);
+# else
+        /* OpenSSL 1.1.1, LibreSSL, and AWS-LC. file should be a C literal */
+        e->code = ERR_get_error_line_data(&file, &e->line, &data, &flags);
+        if (!e->code)
+            break;
+        e->file = (char *)file;
+        e->func = NULL;
+# endif
+        e->data = flags & ERR_TXT_STRING ? OPENSSL_strdup(data) : NULL;
+    }
+    /*
+     * As of writing (OpenSSL 3.1, LibreSSL 4.4, AWS-LC 5.15), the thread-local
+     * error queue can hold at most 16 entries, so the error queue should
+     * already be empty at this point. But clearing it here just in case.
+     */
+    if (ERR_peek_error())
+        ERR_clear_error();
+#endif
+}
+
+void
+ossl_err_state_restore(struct ossl_err_state *state)
+{
+    if (ERR_peek_error())
+        ERR_clear_error();
+
+#ifdef HAVE_OSSL_ERR_STATE_NEW
+    if (state->err_state) {
+        OSSL_ERR_STATE_restore(state->err_state);
+        OSSL_ERR_STATE_free(state->err_state);
+        state->err_state = NULL;
+    }
+#else
+    for (size_t i = 0; i < state->len; i++) {
+        struct ossl_err_state_entry *e = &state->entries[i];
+
+# ifdef HAVE_ERR_GET_ERROR_ALL
+        ERR_new();
+        ERR_set_debug(e->file, e->line, e->func);
+        ERR_set_error(ERR_GET_LIB(e->code), ERR_GET_REASON(e->code), NULL);
+        OPENSSL_free(e->file);
+        OPENSSL_free(e->func);
+# else
+        ERR_put_error(ERR_GET_LIB(e->code), ERR_GET_FUNC(e->code),
+                      ERR_GET_REASON(e->code), e->file, e->line);
+# endif
+        if (e->data)
+            ERR_set_error_data(e->data, ERR_TXT_MALLOCED | ERR_TXT_STRING);
+    }
+    state->len = 0;
+#endif
 }
 
 /*
@@ -1155,6 +1343,7 @@ Init_openssl(void)
      */
     ossl_s_to_der = rb_intern("to_der");
     id_i_errors = rb_intern("@errors");
+    id_cb_state = rb_intern("__ossl_cb_state__");
 
     /*
      * Init components

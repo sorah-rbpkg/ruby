@@ -1,4 +1,6 @@
 #include "prism.h"
+#include "prism_compile.h"
+#include "internal/string.h"
 #include "ruby/version.h"
 
 #include <fcntl.h>
@@ -72,11 +74,7 @@ typedef struct {
     APPEND_LIST((seq1), (seq2))
 
 #define PUSH_SYNTHETIC_PUTNIL(seq, iseq) \
-    do { \
-        int lineno = ISEQ_COMPILE_DATA(iseq)->last_line; \
-        if (lineno == 0) lineno = FIX2INT(rb_iseq_first_lineno(iseq)); \
-        ADD_SYNTHETIC_INSN(seq, lineno, -1, putnil); \
-    } while (0)
+    ADD_SYNTHETIC_INSN(seq, iseq_synthetic_lineno(iseq), -1, putnil)
 
 /******************************************************************************/
 /* These functions compile getlocal/setlocal instructions but operate on      */
@@ -271,27 +269,22 @@ pm_location_line_number_cached(const pm_location_t *location, pm_scope_node_t *s
 static VALUE
 parse_integer_value(const pm_integer_t *integer)
 {
+    uint32_t length;
+    const uint32_t *words = pm_integer_words(integer, &length);
+
     VALUE result;
 
-    if (integer->values == NULL) {
-        result = UINT2NUM(integer->value);
+    // An integer whose words are inline fits in an unsigned long long, so it
+    // converts directly unless it is negative and too large to negate.
+    if (length <= 2 && !integer->negative) {
+        result = ULL2NUM(pm_integer_uint64_value(integer));
+    }
+    else if (length <= 2 && pm_integer_uint64_value(integer) <= LLONG_MAX) {
+        result = LL2NUM(-(long long) pm_integer_uint64_value(integer));
     }
     else {
-        // The pm_integer_t stores values as an array of uint32_t in
-        // least-significant-word-first order (base 2^32). We can convert
-        // directly to a Ruby Integer using rb_integer_unpack, avoiding the
-        // overhead of constructing a hex string and calling rb_funcall.
-        result = rb_integer_unpack(
-            integer->values,
-            integer->length,
-            sizeof(uint32_t),
-            0,
-            INTEGER_PACK_LSWORD_FIRST | INTEGER_PACK_NATIVE_BYTE_ORDER
-        );
-    }
-
-    if (integer->negative) {
-        result = rb_int_uminus(result);
+        int flags = INTEGER_PACK_LSWORD_FIRST | INTEGER_PACK_NATIVE_BYTE_ORDER | (integer->negative ? INTEGER_PACK_NEGATIVE : 0);
+        result = rb_integer_unpack(words, length, sizeof(uint32_t), 0, flags);
     }
 
     if (!SPECIAL_CONST_P(result)) {
@@ -334,7 +327,6 @@ parse_rational(const pm_rational_node_t *node)
 {
     VALUE numerator = parse_integer_value(&node->numerator);
     VALUE denominator = parse_integer_value(&node->denominator);
-
     return rb_ractor_make_shareable(rb_rational_new(numerator, denominator));
 }
 
@@ -492,7 +484,7 @@ pm_static_literal_concat(rb_iseq_t *iseq, const pm_node_list_t *nodes, pm_scope_
 {
     VALUE current = Qnil;
 
-    for (size_t index = 0; index < nodes->size; index++) {
+    for (uint32_t index = 0; index < nodes->size; index++) {
         const pm_node_t *part = nodes->nodes[index];
         VALUE string;
 
@@ -663,14 +655,14 @@ static int
 pm_interpolated_node_compile(rb_iseq_t *iseq, const pm_node_list_t *parts, const pm_node_location_t *node_location, LINK_ANCHOR *const ret, bool popped, pm_scope_node_t *scope_node, rb_encoding *implicit_regexp_encoding, rb_encoding *explicit_regexp_encoding, bool mutable_result, bool frozen_result)
 {
     int stack_size = 0;
-    size_t parts_size = parts->size;
+    uint32_t parts_size = parts->size;
     bool interpolated = false;
 
     if (parts_size > 0) {
         VALUE current_string = Qnil;
         pm_node_location_t current_location = *node_location;
 
-        for (size_t index = 0; index < parts_size; index++) {
+        for (uint32_t index = 0; index < parts_size; index++) {
             const pm_node_t *part = parts->nodes[index];
 
             if (PM_NODE_TYPE_P(part, PM_STRING_NODE)) {
@@ -738,8 +730,19 @@ pm_interpolated_node_compile(rb_iseq_t *iseq, const pm_node_list_t *parts, const
                             encoding = scope_node->encoding;
                         }
 
-                        if (parts_size == 1) {
+                        // concatstrings takes the encoding of its result from
+                        // its first operand, so a string starting with an
+                        // interpolation needs a leading empty string to start
+                        // from the source encoding. toregexp only needs one
+                        // when the interpolation is the sole part, where it
+                        // carries the encoding from the regexp's flags.
+                        if (index == 0 && (implicit_regexp_encoding == NULL || parts_size == 1)) {
                             current_string = rb_enc_str_new(NULL, 0, encoding);
+
+                            // The line event lands on the first instruction,
+                            // so this string takes the line of the code it
+                            // precedes rather than that of a heredoc opener.
+                            current_location = PM_NODE_START_LOCATION(part);
                         }
                     }
 
@@ -838,7 +841,7 @@ pm_static_literal_value(rb_iseq_t *iseq, const pm_node_t *node, pm_scope_node_t 
         const pm_node_list_t *elements = &cast->elements;
 
         VALUE value = rb_ary_hidden_new(elements->size);
-        for (size_t index = 0; index < elements->size; index++) {
+        for (uint32_t index = 0; index < elements->size; index++) {
             rb_ary_push(value, pm_static_literal_value(iseq, elements->nodes[index], scope_node));
         }
 
@@ -854,7 +857,7 @@ pm_static_literal_value(rb_iseq_t *iseq, const pm_node_t *node, pm_scope_node_t 
         const pm_node_list_t *elements = &cast->elements;
 
         VALUE array = rb_ary_hidden_new(elements->size * 2);
-        for (size_t index = 0; index < elements->size; index++) {
+        for (uint32_t index = 0; index < elements->size; index++) {
             RUBY_ASSERT(PM_NODE_TYPE_P(elements->nodes[index], PM_ASSOC_NODE));
             const pm_assoc_node_t *cast = (const pm_assoc_node_t *) elements->nodes[index];
             VALUE pair[2] = { pm_static_literal_value(iseq, cast->key, scope_node), pm_static_literal_value(iseq, cast->value, scope_node) };
@@ -906,7 +909,7 @@ pm_static_literal_value(rb_iseq_t *iseq, const pm_node_t *node, pm_scope_node_t 
       case PM_SOURCE_ENCODING_NODE:
         return rb_enc_from_encoding(scope_node->encoding);
       case PM_SOURCE_LINE_NODE:
-        return INT2FIX(pm_node_line_number_cached(node, scope_node));
+        return INT2NUM(pm_node_line_number_cached(node, scope_node));
       case PM_STRING_NODE: {
         const pm_string_node_t *cast = (const pm_string_node_t *) node;
         return parse_static_literal_string(iseq, scope_node, node, &cast->unescaped);
@@ -1247,6 +1250,7 @@ pm_compile_loop(rb_iseq_t *iseq, const pm_node_location_t *node_location, pm_nod
         PUSH_INSNL(ret, location, jump, next_label);
     }
 
+    adjust_label->sp_from_jump = 1;
     PUSH_LABEL(ret, adjust_label);
     PUSH_INSN(ret, location, putnil);
     PUSH_LABEL(ret, next_catch_label);
@@ -1329,15 +1333,17 @@ pm_lookup_local_index(rb_iseq_t *iseq, const pm_scope_node_t *scope_node, pm_con
 
 // This returns the CRuby ID which maps to the pm_constant_id_t
 //
-// Constant_ids in prism are indexes of the constants in prism's constant pool.
-// We add a constants mapping on the scope_node which is a mapping from
-// these constant_id indexes to the CRuby IDs that they represent.
+// We add a constants mapping on the scope_node which holds one CRuby ID per
+// constant in prism's constant pool, filled in pool order. pm_constant_id_index
+// maps a constant_id to its position in that mapping.
 // This helper method allows easy access to those IDs
 static inline ID
 pm_constant_id_lookup(const pm_scope_node_t *scope_node, pm_constant_id_t constant_id)
 {
-    RUBY_ASSERT(constant_id >= 1 && constant_id <= pm_parser_constants_size(scope_node->parser));
-    return scope_node->constants[constant_id - 1];
+    RUBY_ASSERT(constant_id != 0);
+    size_t index = pm_constant_id_index(constant_id);
+    RUBY_ASSERT(index < pm_parser_constants_size(scope_node->parser));
+    return scope_node->constants[index];
 }
 
 static rb_iseq_t *
@@ -1346,7 +1352,7 @@ pm_new_child_iseq(rb_iseq_t *iseq, pm_scope_node_t *node, VALUE name, const rb_i
     debugs("[new_child_iseq]> ---------------------------------------\n");
     int isolated_depth = ISEQ_COMPILE_DATA(iseq)->isolated_depth;
     rb_iseq_t *ret_iseq = pm_iseq_build(node, name,
-            rb_iseq_path(iseq), rb_iseq_realpath(iseq),
+            ISEQ_BODY(iseq)->location.pathobj, rb_iseq_realpath(iseq),
             line_no, parent,
             isolated_depth ? isolated_depth + 1 : 0,
             type, ISEQ_COMPILE_DATA(iseq)->option);
@@ -1492,6 +1498,7 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
             PUSH_SEQ(ret, anchor);                                                                \
             PUSH_INSN1(ret, location, newhash, INT2FIX(stack_length));                            \
             first_chunk = false;                                                                  \
+            owned_hash = true;                                                                    \
         }                                                                                         \
         else {                                                                                    \
             PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));       \
@@ -1509,7 +1516,7 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
         stack_length = 0;                                                                         \
     }
 
-    for (size_t index = 0; index < elements->size; index++) {
+    for (uint32_t index = 0; index < elements->size; index++) {
         const pm_node_t *element = elements->nodes[index];
 
         switch (PM_NODE_TYPE(element)) {
@@ -1523,7 +1530,7 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
                 )
             ) {
                 // Count the elements that are statically-known.
-                size_t count = 1;
+                uint32_t count = 1;
                 while (index + count < elements->size && PM_NODE_FLAG_P(elements->nodes[index + count], PM_NODE_FLAG_STATIC_LITERAL)) count++;
 
                 bool first_element = first_chunk && stack_length == 0;
@@ -1534,7 +1541,7 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
                     VALUE ary = rb_ary_hidden_new(count);
 
                     // Create a hidden hash.
-                    for (size_t tmp_end = index + count; index < tmp_end; index++) {
+                    for (uint32_t tmp_end = index + count; index < tmp_end; index++) {
                         const pm_assoc_node_t *assoc = (const pm_assoc_node_t *) elements->nodes[index];
 
                         VALUE elem[2] = {
@@ -1568,7 +1575,13 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
                         PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
                         PUSH_INSN(ret, location, swap);
                         PUSH_INSN1(ret, location, putobject, hash);
-                        PUSH_SEND(ret, location, id_core_hash_merge_kwd, INT2FIX(2));
+                        if (owned_hash) {
+                            PUSH_SEND(ret, location, id_core_hash_merge_bang_kwd, INT2FIX(2));
+                        }
+                        else {
+                            PUSH_SEND(ret, location, id_core_hash_merge_kwd, INT2FIX(2));
+                            owned_hash = true;
+                        }
                     }
 
                     break;
@@ -1608,61 +1621,60 @@ pm_compile_hash_elements(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
             bool last_element = index == elements->size - 1;
             bool only_element = first_element && last_element;
 
-            if (only_element) {
-                if (argument) {
-                    if (empty_hash) {
-                        // **{} appears at the only keyword argument in method call
-                        // We can substitute it for `**nil`.
-                        PUSH_INSN(ret, location, putnil);
-                    }
-                    else {
-                        // ** is the only element.
-                        // Since we're in a method call, we can use it directly.
-                        // This will be not be flagged as mutable.
-                        if (shareability == 0) {
-                            PM_COMPILE_NOT_POPPED(element);
-                        }
-                        else {
-                            pm_compile_shareable_constant_value(iseq, element, shareability, path, ret, scope_node, false);
-                        }
-                    }
+            if (only_element && argument) {
+                if (empty_hash) {
+                    // **{} appears at the only keyword argument in method call
+                    // We can substitute it for `**nil`.
+                    PUSH_INSN(ret, location, putnil);
                 }
                 else {
-                    // {**something}
-                    // We can simply call `core_hash_coerce(something)` to ensure it is coerced
-                    // into a mutable Hash.
-                    PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+                    // ** is the only element.
+                    // Since we're in a method call, we can use it directly.
+                    // This will be not be flagged as mutable.
                     if (shareability == 0) {
                         PM_COMPILE_NOT_POPPED(element);
                     }
                     else {
                         pm_compile_shareable_constant_value(iseq, element, shareability, path, ret, scope_node, false);
                     }
-                    PUSH_SEND(ret, location, id_core_hash_coerce, INT2FIX(1));
                 }
             }
-            else {
-                if (!first_element) {
-                    PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+            else if (empty_hash && first_element) {
+                PUSH_INSN1(ret, location, newhash, INT2FIX(0));
+                owned_hash = true;
+            }
+            else if (!empty_hash || !owned_hash) {
+                // Each splat is converted as soon as it is evaluated. A leading
+                // splat is merged into a new hash so that the result never
+                // takes on the class, default, or comparison mode of the
+                // splatted object.
+                PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+                if (first_element) {
+                    PUSH_INSN1(ret, location, newhash, INT2FIX(0));
+                }
+                else {
                     PUSH_INSN(ret, location, swap);
                 }
 
-                if (shareability == 0) {
+                if (empty_hash) {
+                    // Only a shared literal reaches here with an empty splat,
+                    // and merging nil copies it.
+                    PUSH_INSN(ret, location, putnil);
+                }
+                else if (shareability == 0) {
                     PM_COMPILE_NOT_POPPED(element);
                 }
                 else {
                     pm_compile_shareable_constant_value(iseq, element, shareability, path, ret, scope_node, false);
                 }
 
-                if (!first_element) {
-                    if (owned_hash) {
-                        PUSH_SEND(ret, location, id_core_hash_merge_bang_kwd, INT2FIX(2));
-                    }
-                    else {
-                        PUSH_SEND(ret, location, id_core_hash_merge_kwd, INT2FIX(2));
-                        owned_hash = true;
-                    }
+                if (first_element || owned_hash) {
+                    PUSH_SEND(ret, location, id_core_hash_merge_bang_kwd, INT2FIX(2));
                 }
+                else {
+                    PUSH_SEND(ret, location, id_core_hash_merge_kwd, INT2FIX(2));
+                }
+                owned_hash = true;
             }
 
             first_chunk = false;
@@ -1747,8 +1759,8 @@ pm_setup_args_core(const pm_arguments_node_t *arguments_node, const pm_node_t *b
                         VALUE stored_indices = rb_hash_new();
                         VALUE keyword_indices = rb_ary_new_capa(elements->size);
 
-                        size_t size = 0;
-                        for (size_t element_index = 0; element_index < elements->size; element_index++) {
+                        uint32_t size = 0;
+                        for (uint32_t element_index = 0; element_index < elements->size; element_index++) {
                             const pm_assoc_node_t *assoc = (const pm_assoc_node_t *) elements->nodes[element_index];
 
                             // Retrieve the stored index from the hash for this
@@ -1784,8 +1796,8 @@ pm_setup_args_core(const pm_arguments_node_t *arguments_node, const pm_node_t *b
                         (*kw_arg)->references = 0;
                         (*kw_arg)->keyword_len = (int) size;
 
-                        size_t keyword_index = 0;
-                        for (size_t element_index = 0; element_index < elements->size; element_index++) {
+                        uint32_t keyword_index = 0;
+                        for (uint32_t element_index = 0; element_index < elements->size; element_index++) {
                             const pm_assoc_node_t *assoc = (const pm_assoc_node_t *) elements->nodes[element_index];
                             bool popped = true;
 
@@ -1805,7 +1817,7 @@ pm_setup_args_core(const pm_arguments_node_t *arguments_node, const pm_node_t *b
                         orig_argc++;
                         *flags |= VM_CALL_KW_SPLAT;
 
-                        size_t size = elements->size;
+                        uint32_t size = elements->size;
                         if (size > 1) {
                             // A new hash will be created for the keyword
                             // arguments in this case, so mark the method as
@@ -1813,7 +1825,7 @@ pm_setup_args_core(const pm_arguments_node_t *arguments_node, const pm_node_t *b
                             *flags |= VM_CALL_KW_SPLAT_MUT;
                         }
 
-                        for (size_t element_index = 0; element_index < size; element_index++) {
+                        for (uint32_t element_index = 0; element_index < size; element_index++) {
                             const pm_assoc_node_t *assoc = (const pm_assoc_node_t *) elements->nodes[element_index];
                             PM_COMPILE_NOT_POPPED(assoc->key);
                             PM_COMPILE_NOT_POPPED(assoc->value);
@@ -2024,7 +2036,7 @@ pm_setup_args_dup_rest_p(const pm_node_t *node)
         return pm_setup_args_dup_rest_p(((const pm_implicit_node_t *) node)->value);
       case PM_ARRAY_NODE: {
         const pm_array_node_t *cast = (const pm_array_node_t *) node;
-        for (size_t index = 0; index < cast->elements.size; index++) {
+        for (uint32_t index = 0; index < cast->elements.size; index++) {
             if (pm_setup_args_dup_rest_p(cast->elements.nodes[index])) {
                 return true;
             }
@@ -2045,7 +2057,7 @@ pm_setup_args(const pm_arguments_node_t *arguments_node, const pm_node_t *block,
     int dup_rest = SPLATARRAY_TRUE;
 
     const pm_node_list_t *arguments;
-    size_t arguments_size;
+    uint32_t arguments_size;
 
     // Calls like foo(1, *f, **hash) that use splat and kwsplat could be
     // eligible for eliding duping the rest array (dup_reset=false).
@@ -2064,7 +2076,7 @@ pm_setup_args(const pm_arguments_node_t *arguments_node, const pm_node_t *block,
         const pm_keyword_hash_node_t *keyword_hash = (const pm_keyword_hash_node_t *) arguments->nodes[arguments_size - 1];
         const pm_node_list_t *elements = &keyword_hash->elements;
 
-        for (size_t index = 0; dup_rest == SPLATARRAY_FALSE && index < elements->size; index++) {
+        for (uint32_t index = 0; dup_rest == SPLATARRAY_FALSE && index < elements->size; index++) {
             const pm_node_t *element = elements->nodes[index];
 
             switch (PM_NODE_TYPE(element)) {
@@ -2672,9 +2684,9 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
         // optionally have a name attached.
         const pm_array_pattern_node_t *cast = (const pm_array_pattern_node_t *) node;
 
-        const size_t requireds_size = cast->requireds.size;
-        const size_t posts_size = cast->posts.size;
-        const size_t minimum_size = requireds_size + posts_size;
+        const uint32_t requireds_size = cast->requireds.size;
+        const uint32_t posts_size = cast->posts.size;
+        const uint32_t minimum_size = requireds_size + posts_size;
 
         bool rest_named = false;
         bool use_rest_size = false;
@@ -2711,7 +2723,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
         }
         PUSH_INSNL(ret, location, branchunless, match_failed_label);
 
-        for (size_t index = 0; index < requireds_size; index++) {
+        for (uint32_t index = 0; index < requireds_size; index++) {
             const pm_node_t *required = cast->requireds.nodes[index];
             PUSH_INSN(ret, location, dup);
             PUSH_INSN1(ret, location, putobject, INT2FIX(index));
@@ -2741,7 +2753,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
             }
         }
 
-        for (size_t index = 0; index < posts_size; index++) {
+        for (uint32_t index = 0; index < posts_size; index++) {
             const pm_node_t *post = cast->posts.nodes[index];
             PUSH_INSN(ret, location, dup);
 
@@ -2794,7 +2806,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
         // There can be any number of requireds in the middle. The splats on
         // both sides can optionally have names attached.
         const pm_find_pattern_node_t *cast = (const pm_find_pattern_node_t *) node;
-        const size_t size = cast->requireds.size;
+        const uint32_t size = cast->requireds.size;
 
         LABEL *match_failed_label = NEW_LABEL(location.line);
         LABEL *type_error_label = NEW_LABEL(location.line);
@@ -2836,7 +2848,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
             PUSH_SEND(ret, location, idLE, INT2FIX(1));
             PUSH_INSNL(ret, location, branchunless, find_failed_label);
 
-            for (size_t index = 0; index < size; index++) {
+            for (uint32_t index = 0; index < size; index++) {
                 PUSH_INSN1(ret, location, topn, INT2FIX(3));
                 PUSH_INSN1(ret, location, topn, INT2FIX(1));
 
@@ -2949,7 +2961,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
         if (has_keys && !has_rest) {
             keys = rb_ary_new_capa(cast->elements.size);
 
-            for (size_t index = 0; index < cast->elements.size; index++) {
+            for (uint32_t index = 0; index < cast->elements.size; index++) {
                 const pm_node_t *element = cast->elements.nodes[index];
                 RUBY_ASSERT(PM_NODE_TYPE_P(element, PM_ASSOC_NODE));
 
@@ -3000,7 +3012,7 @@ pm_compile_pattern(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_node_t
         if (has_keys) {
             DECL_ANCHOR(match_values);
 
-            for (size_t index = 0; index < cast->elements.size; index++) {
+            for (uint32_t index = 0; index < cast->elements.size; index++) {
                 const pm_node_t *element = cast->elements.nodes[index];
                 RUBY_ASSERT(PM_NODE_TYPE_P(element, PM_ASSOC_NODE));
 
@@ -3386,6 +3398,7 @@ pm_scope_node_init(const pm_node_t *node, pm_scope_node_t *scope, pm_scope_node_
         scope->body = (pm_node_t *) cast->statements;
         break;
       }
+      case PM_INTERPOLATED_MATCH_LAST_LINE_NODE:
       case PM_INTERPOLATED_REGULAR_EXPRESSION_NODE: {
         RUBY_ASSERT(node->flags & PM_REGULAR_EXPRESSION_FLAGS_ONCE);
         scope->body = (pm_node_t *) node;
@@ -3610,8 +3623,7 @@ pm_compile_builtin_mandatory_only_method(rb_iseq_t *iseq, pm_scope_node_t *scope
         .body = (pm_node_t *) if_node->statements,
         .locals = {
             .ids = def_node->locals.ids,
-            .size = parameters_node->requireds.size,
-            .capacity = def_node->locals.capacity
+            .size = parameters_node->requireds.size
         }
     };
 
@@ -3629,7 +3641,7 @@ pm_compile_builtin_mandatory_only_method(rb_iseq_t *iseq, pm_scope_node_t *scope
         ISEQ_TYPE_METHOD,
         ISEQ_COMPILE_DATA(iseq)->option
     );
-    RB_OBJ_WRITE(iseq, &ISEQ_BODY(iseq)->mandatory_only_iseq, (VALUE)mandatory_only_iseq);
+    rb_iseq_mandatory_only_iseq_set(iseq, mandatory_only_iseq);
 
     pm_scope_node_destroy(&next_scope_node);
     return COMPILE_OK;
@@ -3668,6 +3680,16 @@ retry:;
         else if (strcmp("arg!", builtin_func) == 0) {
             return pm_compile_builtin_arg(iseq, ret, scope_node, arguments, node_location, popped);
         }
+        else if (strcmp("unset!", builtin_func) == 0) {
+            if (arguments != NULL) {
+                COMPILE_ERROR(iseq, node_location->line, "unset!: no argument expected");
+                return COMPILE_NG;
+            }
+            if (!popped) {
+                PUSH_INSN1(ret, *node_location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_UNSET));
+            }
+            return COMPILE_OK;
+        }
         else if (strcmp("mandatory_only?", builtin_func) == 0) {
             if (popped) {
                 rb_bug("mandatory_only? should be in if condition");
@@ -3678,18 +3700,6 @@ retry:;
 
             PUSH_INSN1(ret, *node_location, putobject, Qfalse);
             return pm_compile_builtin_mandatory_only_method(iseq, scope_node, call_node, node_location);
-        }
-        else if (strcmp("local_self!", builtin_func) == 0) {
-            // Push the local named "self" (e.g. the `self:` keyword parameter
-            // of Ractor.shareable_proc) onto the stack.
-            pm_constant_id_t self_id = pm_parser_constant_find(scope_node->parser, (const uint8_t *) "self", 4);
-            if (self_id == 0) {
-                COMPILE_ERROR(iseq, node_location->line, "local_self! called but 'self' not found in local table");
-                return COMPILE_NG;
-            }
-            pm_local_index_t self_index = pm_lookup_local_index(iseq, scope_node, self_id, /*start_depth=*/0);
-            PUSH_GETLOCAL(ret, *node_location, self_index.index, self_index.level);
-            return COMPILE_OK;
         }
         else if (1) {
             rb_bug("can't find builtin function:%s", builtin_func);
@@ -3896,7 +3906,7 @@ pm_compile_call(rb_iseq_t *iseq, const pm_call_node_t *call_node, LINK_ANCHOR *c
         PUSH_INSN2(ret, location, opt_new, ci, not_basic_new);
         LABEL_REF(not_basic_new);
         // optimized path
-        PUSH_SEND_R(ret, location, rb_intern("initialize"), INT2FIX(orig_argc), block_iseq, INT2FIX(flags | VM_CALL_FCALL), kw_arg);
+        PUSH_SEND_R(ret, location, rb_intern("initialize"), INT2FIX(orig_argc), block_iseq, INT2FIX(flags | VM_CALL_FCALL | VM_CALL_IGNORE_REFINEMENTS), kw_arg);
         PUSH_INSNL(ret, location, jump, not_basic_new_finish);
 
         PUSH_LABEL(ret, not_basic_new);
@@ -4433,7 +4443,7 @@ pm_compile_defined_expr0(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
             lfinish[1] = NEW_LABEL(location.line);
         }
 
-        for (size_t index = 0; index < cast->elements.size; index++) {
+        for (uint32_t index = 0; index < cast->elements.size; index++) {
             pm_compile_defined_expr0(iseq, cast->elements.nodes[index], node_location, ret, popped, scope_node, true, lfinish, false);
             PUSH_INSNL(ret, location, branchunless, lfinish[1]);
         }
@@ -4460,7 +4470,7 @@ pm_compile_defined_expr0(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
             lfinish[1] = NEW_LABEL(location.line);
         }
 
-        for (size_t index = 0; index < elements->size; index++) {
+        for (uint32_t index = 0; index < elements->size; index++) {
             pm_compile_defined_expr0(iseq, elements->nodes[index], node_location, ret, popped, scope_node, true, lfinish, false);
             PUSH_INSNL(ret, location, branchunless, lfinish[1]);
         }
@@ -4567,7 +4577,7 @@ pm_compile_defined_expr0(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_l
         //            ^^^^^^^
         const pm_arguments_node_t *cast = (const pm_arguments_node_t *) node;
 
-        for (size_t index = 0; index < cast->arguments.size; index++) {
+        for (uint32_t index = 0; index < cast->arguments.size; index++) {
             pm_compile_defined_expr0(iseq, cast->arguments.nodes[index], node_location, ret, popped, scope_node, in_condition, lfinish, false);
             PUSH_INSNL(ret, location, branchunless, lfinish[1]);
         }
@@ -4800,7 +4810,7 @@ pm_insert_local_special(pm_constant_id_t special_id, ID local_name, int local_in
 static int
 pm_compile_destructured_param_locals(const pm_multi_target_node_t *node, pm_index_lookup_table_t *index_lookup_table, rb_ast_id_table_t *local_table_for_iseq, pm_scope_node_t *scope_node, int local_index)
 {
-    for (size_t index = 0; index < node->lefts.size; index++) {
+    for (uint32_t index = 0; index < node->lefts.size; index++) {
         const pm_node_t *left = node->lefts.nodes[index];
 
         if (PM_NODE_TYPE_P(left, PM_REQUIRED_PARAMETER_NODE)) {
@@ -4828,7 +4838,7 @@ pm_compile_destructured_param_locals(const pm_multi_target_node_t *node, pm_inde
         }
     }
 
-    for (size_t index = 0; index < node->rights.size; index++) {
+    for (uint32_t index = 0; index < node->rights.size; index++) {
         const pm_node_t *right = node->rights.nodes[index];
 
         if (PM_NODE_TYPE_P(right, PM_REQUIRED_PARAMETER_NODE)) {
@@ -4876,7 +4886,7 @@ pm_compile_destructured_param_writes(rb_iseq_t *iseq, const pm_multi_target_node
     int flag = (has_rest || has_rights) ? 1 : 0;
     PUSH_INSN2(ret, location, expandarray, INT2FIX(node->lefts.size), INT2FIX(flag));
 
-    for (size_t index = 0; index < node->lefts.size; index++) {
+    for (uint32_t index = 0; index < node->lefts.size; index++) {
         const pm_node_t *left = node->lefts.nodes[index];
 
         if (PM_NODE_TYPE_P(left, PM_REQUIRED_PARAMETER_NODE)) {
@@ -4904,7 +4914,7 @@ pm_compile_destructured_param_writes(rb_iseq_t *iseq, const pm_multi_target_node
             PUSH_INSN2(ret, location, expandarray, INT2FIX(node->rights.size), INT2FIX(2));
         }
 
-        for (size_t index = 0; index < node->rights.size; index++) {
+        for (uint32_t index = 0; index < node->rights.size; index++) {
             const pm_node_t *right = node->rights.nodes[index];
 
             if (PM_NODE_TYPE_P(right, PM_REQUIRED_PARAMETER_NODE)) {
@@ -5359,7 +5369,7 @@ pm_compile_multi_target_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR
     size_t splat_position = (has_rest || has_posts) ? 1 : 0;
 
     // Next, we'll iterate through all of the leading targets.
-    for (size_t index = 0; index < lefts->size; index++) {
+    for (uint32_t index = 0; index < lefts->size; index++) {
         const pm_node_t *target = lefts->nodes[index];
         state->position = lefts->size - index + splat_position + base_position;
         pm_compile_target_node(iseq, target, parents, writes, cleanup, scope_node, state);
@@ -5383,7 +5393,7 @@ pm_compile_multi_target_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR
             PUSH_INSN2(writes, location, expandarray, INT2FIX(rights->size), INT2FIX(2));
         }
 
-        for (size_t index = 0; index < rights->size; index++) {
+        for (uint32_t index = 0; index < rights->size; index++) {
             const pm_node_t *target = rights->nodes[index];
             state->position = rights->size - index + base_position;
             pm_compile_target_node(iseq, target, parents, writes, cleanup, scope_node, state);
@@ -5440,7 +5450,9 @@ pm_compile_for_node_index(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *c
         DECL_ANCHOR(writes);
         DECL_ANCHOR(cleanup);
 
-        pm_compile_target_node(iseq, node, ret, writes, cleanup, scope_node, NULL);
+        pm_multi_target_state_t state = { 0 };
+        state.position = 1;
+        pm_compile_target_node(iseq, node, ret, writes, cleanup, scope_node, &state);
 
         LABEL *not_single = NEW_LABEL(location.line);
         LABEL *not_ary = NEW_LABEL(location.line);
@@ -5479,6 +5491,8 @@ pm_compile_for_node_index(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *c
 
         PUSH_SEQ(ret, writes);
         PUSH_SEQ(ret, cleanup);
+
+        pm_multi_target_state_update(&state);
         break;
       }
       default:
@@ -5638,9 +5652,8 @@ pm_compile_constant_read(rb_iseq_t *iseq, VALUE name, const pm_location_t *name_
 
     if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache) {
         ISEQ_BODY(iseq)->ic_size++;
-        VALUE segments = rb_ary_new_from_args(1, name);
-        RB_OBJ_SET_SHAREABLE(segments);
-        PUSH_INSN1(ret, location, opt_getconstant_path, segments);
+        ID id = SYM2ID(name);
+        PUSH_INSN1(ret, location, opt_getconstant_path, (VALUE)rb_const_path_from_ids(false, &id, 1));
     }
     else {
         PUSH_INSN(ret, location, putnil);
@@ -5650,40 +5663,44 @@ pm_compile_constant_read(rb_iseq_t *iseq, VALUE name, const pm_location_t *name_
 }
 
 /**
- * Returns a Ruby array of the parts of the constant path node if it is constant
- * reads all of the way down. If it isn't, then Qnil is returned.
+ * Returns the constant path of the node if it is constant reads all of the
+ * way down. If it isn't, then 0 is returned.
  */
-static VALUE
-pm_constant_path_parts(const pm_node_t *node, const pm_scope_node_t *scope_node)
+static rb_const_path_t
+pm_parse_constant_path(const pm_node_t *node, const pm_scope_node_t *scope_node)
 {
-    VALUE parts = rb_ary_new();
-
-    while (true) {
-        switch (PM_NODE_TYPE(node)) {
-          case PM_CONSTANT_READ_NODE: {
-            const pm_constant_read_node_t *cast = (const pm_constant_read_node_t *) node;
-            VALUE name = ID2SYM(pm_constant_id_lookup(scope_node, cast->name));
-
-            rb_ary_unshift(parts, name);
-            return parts;
-          }
-          case PM_CONSTANT_PATH_NODE: {
-            const pm_constant_path_node_t *cast = (const pm_constant_path_node_t *) node;
-            VALUE name = ID2SYM(pm_constant_id_lookup(scope_node, cast->name));
-
-            rb_ary_unshift(parts, name);
-            if (cast->parent == NULL) {
-                rb_ary_unshift(parts, ID2SYM(idNULL));
-                return parts;
-            }
-
-            node = cast->parent;
+    size_t size = 1;
+    bool absolute = false;
+    const pm_node_t *n = node;
+    while (PM_NODE_TYPE_P(n, PM_CONSTANT_PATH_NODE)) {
+        const pm_node_t *parent = ((const pm_constant_path_node_t *) n)->parent;
+        if (parent == NULL) {
+            absolute = true;
             break;
-          }
-          default:
-            return Qnil;
+        }
+        n = parent;
+        size++;
+    }
+    if (!absolute && !PM_NODE_TYPE_P(n, PM_CONSTANT_READ_NODE)) {
+        return 0;
+    }
+
+    VALUE buf_v = 0;
+    ID *ids = ALLOCV_N(ID, buf_v, size);
+    n = node;
+    for (size_t i = size; i > 0; i--) {
+        if (PM_NODE_TYPE_P(n, PM_CONSTANT_READ_NODE)) {
+            ids[i - 1] = pm_constant_id_lookup(scope_node, ((const pm_constant_read_node_t *) n)->name);
+        }
+        else {
+            const pm_constant_path_node_t *cast = (const pm_constant_path_node_t *) n;
+            ids[i - 1] = pm_constant_id_lookup(scope_node, cast->name);
+            n = cast->parent;
         }
     }
+    rb_const_path_t const_path = rb_const_path_from_ids(absolute, ids, size);
+    ALLOCV_END(buf_v);
+    return const_path;
 }
 
 /**
@@ -5753,7 +5770,7 @@ pm_compile_shareable_constant_literal(rb_iseq_t *iseq, const pm_node_t *node, pm
         const pm_array_node_t *cast = (const pm_array_node_t *) node;
         VALUE result = rb_ary_new_capa(cast->elements.size);
 
-        for (size_t index = 0; index < cast->elements.size; index++) {
+        for (uint32_t index = 0; index < cast->elements.size; index++) {
             VALUE element = pm_compile_shareable_constant_literal(iseq, cast->elements.nodes[index], scope_node);
             if (element == Qundef) return Qundef;
 
@@ -5766,7 +5783,7 @@ pm_compile_shareable_constant_literal(rb_iseq_t *iseq, const pm_node_t *node, pm
         const pm_hash_node_t *cast = (const pm_hash_node_t *) node;
         VALUE result = rb_hash_alloc_fixed_size(rb_cHash, cast->elements.size);
 
-        for (size_t index = 0; index < cast->elements.size; index++) {
+        for (uint32_t index = 0; index < cast->elements.size; index++) {
             const pm_node_t *element = cast->elements.nodes[index];
             if (!PM_NODE_TYPE_P(element, PM_ASSOC_NODE)) return Qundef;
 
@@ -5811,7 +5828,7 @@ pm_compile_shareable_constant_value(rb_iseq_t *iseq, const pm_node_t *node, cons
             PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
         }
 
-        for (size_t index = 0; index < cast->elements.size; index++) {
+        for (uint32_t index = 0; index < cast->elements.size; index++) {
             pm_compile_shareable_constant_value(iseq, cast->elements.nodes[index], shareability, path, ret, scope_node, false);
         }
 
@@ -5916,7 +5933,7 @@ pm_compile_constant_and_write_node(rb_iseq_t *iseq, const pm_constant_and_write_
     if (!popped) PUSH_INSN(ret, location, pop);
 
     if (shareability != 0) {
-        pm_compile_shareable_constant_value(iseq, node->value, shareability, name, ret, scope_node, true);
+        pm_compile_shareable_constant_value(iseq, node->value, shareability, rb_sym2str(name), ret, scope_node, true);
     }
     else {
         PM_COMPILE_NOT_POPPED(node->value);
@@ -5953,7 +5970,7 @@ pm_compile_constant_or_write_node(rb_iseq_t *iseq, const pm_constant_or_write_no
     PUSH_LABEL(ret, set_label);
 
     if (shareability != 0) {
-        pm_compile_shareable_constant_value(iseq, node->value, shareability, name, ret, scope_node, true);
+        pm_compile_shareable_constant_value(iseq, node->value, shareability, rb_sym2str(name), ret, scope_node, true);
     }
     else {
         PM_COMPILE_NOT_POPPED(node->value);
@@ -5980,7 +5997,7 @@ pm_compile_constant_operator_write_node(rb_iseq_t *iseq, const pm_constant_opera
     pm_compile_constant_read(iseq, name, &node->name_loc, location.node_id, ret, scope_node);
 
     if (shareability != 0) {
-        pm_compile_shareable_constant_value(iseq, node->value, shareability, name, ret, scope_node, true);
+        pm_compile_shareable_constant_value(iseq, node->value, shareability, rb_sym2str(name), ret, scope_node, true);
     }
     else {
         PM_COMPILE_NOT_POPPED(node->value);
@@ -6234,7 +6251,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     pm_node_list_t *block_locals = NULL;
     bool trailing_comma = false;
 
-    if (PM_NODE_TYPE_P(scope_node->ast_node, PM_CLASS_NODE) || PM_NODE_TYPE_P(scope_node->ast_node, PM_MODULE_NODE)) {
+    if (body->type == ISEQ_TYPE_CLASS) {
         PUSH_TRACE(ret, RUBY_EVENT_CLASS);
     }
 
@@ -6307,7 +6324,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (requireds_list) {
-        for (size_t i = 0; i < requireds_list->size; i++) {
+        for (uint32_t i = 0; i < requireds_list->size; i++) {
             // For each MultiTargetNode, we're going to have one
             // additional anonymous local not represented in the locals table
             // We want to account for this in our table size
@@ -6334,7 +6351,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // ex: def underscore_parameters(_, _ = 1, _ = 2); _; end
     //                                  ^^^^^^^^^^^^
     if (optionals_list && optionals_list->size) {
-        for (size_t i = 0; i < optionals_list->size; i++) {
+        for (uint32_t i = 0; i < optionals_list->size; i++) {
             pm_node_t * node = optionals_list->nodes[i];
             if (PM_NODE_FLAG_P(node, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 table_size++;
@@ -6385,7 +6402,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (posts_list) {
-        for (size_t i = 0; i < posts_list->size; i++) {
+        for (uint32_t i = 0; i < posts_list->size; i++) {
             // For each MultiTargetNode, we're going to have one
             // additional anonymous local not represented in the locals table
             // We want to account for this in our table size
@@ -6397,7 +6414,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (keywords_list && keywords_list->size) {
-        for (size_t i = 0; i < keywords_list->size; i++) {
+        for (uint32_t i = 0; i < keywords_list->size; i++) {
             pm_node_t *keyword_parameter_node = keywords_list->nodes[i];
             if (PM_NODE_FLAG_P(keyword_parameter_node, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 table_size++;
@@ -6448,7 +6465,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // def foo(a, (b, *c, d), e = 1, *f, g, (h, *i, j), k:, l: 1, **m, &n)
     //         ^^^^^^^^^^^^^
     if (requireds_list && requireds_list->size) {
-        for (size_t i = 0; i < requireds_list->size; i++, local_index++) {
+        for (uint32_t i = 0; i < requireds_list->size; i++, local_index++) {
             ID local;
 
             // For each MultiTargetNode, we're going to have one additional
@@ -6498,7 +6515,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
         body->param.opt_num = (int) optionals_list->size;
         body->param.flags.has_opt = true;
 
-        for (size_t i = 0; i < optionals_list->size; i++, local_index++) {
+        for (uint32_t i = 0; i < optionals_list->size; i++, local_index++) {
             pm_node_t * node = optionals_list->nodes[i];
             pm_constant_id_t name = ((const pm_optional_parameter_node_t *) node)->name;
 
@@ -6515,13 +6532,11 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // def foo(a, (b, *c, d), e = 1, *f, g, (h, *i, j), k:, l: 1, **m, &n)
     //                               ^^
     if (parameters_node && parameters_node->rest) {
-        body->param.rest_start = local_index;
-
         // If there's a trailing comma, we'll have an implicit rest node,
         // and we don't want it to impact the rest variables on param
         if (!(PM_NODE_TYPE_P(parameters_node->rest, PM_IMPLICIT_REST_NODE))) {
+            RUBY_ASSERT(rb_iseq_param_rest_start(body) == (int)local_index);
             body->param.flags.has_rest = true;
-            RUBY_ASSERT(body->param.rest_start != -1);
 
             pm_constant_id_t name = ((const pm_rest_parameter_node_t *) parameters_node->rest)->name;
 
@@ -6550,11 +6565,11 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // def foo(a, (b, *c, d), e = 1, *f, g, (h, *i, j), k:, l: 1, **m, &n)
     //                                   ^^^^^^^^^^^^^
     if (posts_list && posts_list->size) {
+        RUBY_ASSERT(rb_iseq_param_post_start(body) == (int)local_index);
         body->param.post_num = (int) posts_list->size;
-        body->param.post_start = local_index;
         body->param.flags.has_post = true;
 
-        for (size_t i = 0; i < posts_list->size; i++, local_index++) {
+        for (uint32_t i = 0; i < posts_list->size; i++, local_index++) {
             ID local;
 
             // For each MultiTargetNode, we're going to have one additional
@@ -6605,7 +6620,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
         const VALUE default_values = rb_ary_hidden_new(1);
         const VALUE complex_mark = rb_str_tmp_new(0);
 
-        for (size_t i = 0; i < keywords_list->size; i++) {
+        for (uint32_t i = 0; i < keywords_list->size; i++) {
             pm_node_t *keyword_parameter_node = keywords_list->nodes[i];
             pm_constant_id_t name;
 
@@ -6626,7 +6641,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
             }
         }
 
-        for (size_t i = 0; i < keywords_list->size; i++) {
+        for (uint32_t i = 0; i < keywords_list->size; i++) {
             pm_node_t *keyword_parameter_node = keywords_list->nodes[i];
             pm_constant_id_t name;
 
@@ -6728,7 +6743,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
                 //         ^^^
                 if (!ISEQ_BODY(iseq)->param.flags.forwardable) {
                     // Add the anonymous *
-                    body->param.rest_start = local_index;
+                    RUBY_ASSERT(rb_iseq_param_rest_start(body) == (int)local_index);
                     body->param.flags.has_rest = true;
                     body->param.flags.anon_rest = true;
                     pm_insert_local_special(PM_CONSTANT_MULT, idMULT, local_index++, &index_lookup_table, local_table_for_iseq);
@@ -6808,7 +6823,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // Go through requireds again to set the multis
 
     if (requireds_list && requireds_list->size) {
-        for (size_t i = 0; i < requireds_list->size; i++) {
+        for (uint32_t i = 0; i < requireds_list->size; i++) {
             // For each MultiTargetNode, we're going to have one
             // additional anonymous local not represented in the locals table
             // We want to account for this in our table size
@@ -6822,7 +6837,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
 
     // Go through posts again to set the multis
     if (posts_list && posts_list->size) {
-        for (size_t i = 0; i < posts_list->size; i++) {
+        for (uint32_t i = 0; i < posts_list->size; i++) {
             // For each MultiTargetNode, we're going to have one
             // additional anonymous local not represented in the locals table
             // We want to account for this in our table size
@@ -6840,7 +6855,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
             body->param.lead_num++;
         }
         else {
-            body->param.rest_start = local_index;
+            RUBY_ASSERT(rb_iseq_param_rest_start(body) == (int)local_index);
             body->param.flags.has_rest = true;
         }
 
@@ -6878,7 +6893,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     // lambda { |x; y| y }
     //              ^
     if (block_locals && block_locals->size) {
-        for (size_t i = 0; i < block_locals->size; i++, local_index++) {
+        for (uint32_t i = 0; i < block_locals->size; i++, local_index++) {
             pm_constant_id_t constant_id = ((const pm_block_local_variable_node_t *) block_locals->nodes[i])->name;
             pm_insert_local_index(constant_id, local_index, &index_lookup_table, local_table_for_iseq, scope_node);
         }
@@ -6937,7 +6952,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
         // a pointer to the label it should fill out?  We already
         // have a list of labels allocated above so it seems wasteful
         // to do the copies.
-        for (size_t i = 0; i < optionals_list->size; i++) {
+        for (uint32_t i = 0; i < optionals_list->size; i++) {
             label = NEW_LABEL(location.line);
             opt_table[i] = label;
             PUSH_LABEL(ret, label);
@@ -6954,8 +6969,8 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (keywords_list && keywords_list->size) {
-        size_t optional_index = 0;
-        for (size_t i = 0; i < keywords_list->size; i++) {
+        uint32_t optional_index = 0;
+        for (uint32_t i = 0; i < keywords_list->size; i++) {
             pm_node_t *keyword_parameter_node = keywords_list->nodes[i];
             pm_constant_id_t name;
 
@@ -6993,7 +7008,7 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (requireds_list && requireds_list->size) {
-        for (size_t i = 0; i < requireds_list->size; i++) {
+        for (uint32_t i = 0; i < requireds_list->size; i++) {
             // For each MultiTargetNode, we're going to have one additional
             // anonymous local not represented in the locals table. We want
             // to account for this in our table size.
@@ -7007,14 +7022,14 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
     }
 
     if (posts_list && posts_list->size) {
-        for (size_t i = 0; i < posts_list->size; i++) {
+        for (uint32_t i = 0; i < posts_list->size; i++) {
             // For each MultiTargetNode, we're going to have one additional
             // anonymous local not represented in the locals table. We want
             // to account for this in our table size.
             const pm_node_t *post = posts_list->nodes[i];
 
             if (PM_NODE_TYPE_P(post, PM_MULTI_TARGET_NODE)) {
-                PUSH_GETLOCAL(ret, location, table_size - body->param.post_start - (int) i, 0);
+                PUSH_GETLOCAL(ret, location, table_size - rb_iseq_param_post_start(body) - (int)i, 0);
                 pm_compile_destructured_param_writes(iseq, (const pm_multi_target_node_t *) post, ret, scope_node);
             }
         }
@@ -7022,28 +7037,31 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
 
     switch (body->type) {
       case ISEQ_TYPE_PLAIN: {
-        RUBY_ASSERT(PM_NODE_TYPE_P(scope_node->ast_node, PM_INTERPOLATED_REGULAR_EXPRESSION_NODE));
-
-        const pm_interpolated_regular_expression_node_t *cast = (const pm_interpolated_regular_expression_node_t *) scope_node->ast_node;
-        pm_compile_regexp_dynamic(iseq, (const pm_node_t *) cast, &cast->parts, &location, ret, popped, scope_node);
-
+        const pm_node_t *node = scope_node->ast_node;
+        const pm_node_list_t *parts;
+        if (PM_NODE_TYPE_P(node, PM_INTERPOLATED_REGULAR_EXPRESSION_NODE)) {
+            parts = &((const pm_interpolated_regular_expression_node_t *) node)->parts;
+        }
+        else {
+            RUBY_ASSERT(PM_NODE_TYPE_P(node, PM_INTERPOLATED_MATCH_LAST_LINE_NODE));
+            parts = &((const pm_interpolated_match_last_line_node_t *) node)->parts;
+        }
+        pm_compile_regexp_dynamic(iseq, node, parts, &location, ret, popped, scope_node);
         break;
       }
       case ISEQ_TYPE_BLOCK: {
+        // A for-loop target is assigned during block argument setup, before
+        // the body's redo and next labels are in scope and before B_CALL.
+        if (PM_NODE_TYPE_P(scope_node->ast_node, PM_FOR_NODE)) {
+            pm_compile_for_node_index(iseq, ((const pm_for_node_t *) scope_node->ast_node)->index, ret, scope_node);
+        }
+
         LABEL *start = ISEQ_COMPILE_DATA(iseq)->start_label = NEW_LABEL(0);
         LABEL *end = ISEQ_COMPILE_DATA(iseq)->end_label = NEW_LABEL(0);
         const pm_node_location_t block_location = { .line = body->location.first_lineno, .node_id = scope_node->ast_node->node_id };
 
         start->rescued = LABEL_RESCUE_BEG;
         end->rescued = LABEL_RESCUE_END;
-
-        // For nodes automatically assign the iteration variable to whatever
-        // index variable. We need to handle that write here because it has
-        // to happen in the context of the block. Note that this happens
-        // before the B_CALL tracepoint event.
-        if (PM_NODE_TYPE_P(scope_node->ast_node, PM_FOR_NODE)) {
-            pm_compile_for_node_index(iseq, ((const pm_for_node_t *) scope_node->ast_node)->index, ret, scope_node);
-        }
 
         PUSH_TRACE(ret, RUBY_EVENT_B_CALL);
         PUSH_INSN(ret, block_location, nop);
@@ -7089,15 +7107,16 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
         break;
       }
       case ISEQ_TYPE_ENSURE: {
-        const pm_node_location_t statements_location = (scope_node->body != NULL ? PM_NODE_START_LOCATION(scope_node->body) : location);
         iseq_set_exception_local_table(iseq);
 
         if (scope_node->body != NULL) {
             PM_COMPILE_POPPED((const pm_node_t *) scope_node->body);
         }
 
-        PUSH_GETLOCAL(ret, statements_location, 1, 0);
-        PUSH_INSN1(ret, statements_location, throw, INT2FIX(0));
+        // The scope node starts at the ensure statements, not at the ensure
+        // keyword like its body, so the rethrow can't precede first_lineno.
+        PUSH_GETLOCAL(ret, location, 1, 0);
+        PUSH_INSN1(ret, location, throw, INT2FIX(0));
         return;
       }
       case ISEQ_TYPE_METHOD: {
@@ -7151,14 +7170,14 @@ pm_compile_scope_node(rb_iseq_t *iseq, pm_scope_node_t *scope_node, const pm_nod
         break;
     }
 
-    if (PM_NODE_TYPE_P(scope_node->ast_node, PM_CLASS_NODE) || PM_NODE_TYPE_P(scope_node->ast_node, PM_MODULE_NODE)) {
+    if (body->type == ISEQ_TYPE_CLASS) {
         const pm_node_location_t end_location = PM_NODE_END_LOCATION(scope_node->ast_node);
         PUSH_TRACE(ret, RUBY_EVENT_END);
         ISEQ_COMPILE_DATA(iseq)->last_line = end_location.line;
     }
 
     if (!PM_NODE_TYPE_P(scope_node->ast_node, PM_ENSURE_NODE)) {
-        const pm_node_location_t location = { .line = ISEQ_COMPILE_DATA(iseq)->last_line, .node_id = scope_node->ast_node->node_id };
+        const pm_node_location_t location = { .line = iseq_synthetic_lineno(iseq), .node_id = scope_node->ast_node->node_id };
         PUSH_INSN(ret, location, leave);
     }
 }
@@ -7327,7 +7346,7 @@ pm_compile_array_node(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_list
         new_array_size = 0;                                                             \
     }
 
-    for (size_t index = 0; index < elements->size; index++) {
+    for (uint32_t index = 0; index < elements->size; index++) {
         const pm_node_t *element = elements->nodes[index];
 
         if (PM_NODE_TYPE_P(element, PM_SPLAT_NODE)) {
@@ -7380,7 +7399,7 @@ pm_compile_array_node(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_list
             // hash onto the array. If it's all keyword splats, then we
             // can use the very specialized pushtoarraykwsplat
             // instruction to check if it's empty before we push it.
-            size_t splats = 0;
+            uint32_t splats = 0;
             while (splats < keyword_hash->elements.size && PM_NODE_TYPE_P(keyword_hash->elements.nodes[splats], PM_ASSOC_SPLAT_NODE)) splats++;
 
             if (keyword_hash->elements.size == splats) {
@@ -7399,14 +7418,14 @@ pm_compile_array_node(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_list
             // If we have a static literal, then there's the potential
             // to group a bunch of them together with a literal array
             // and then concat them together.
-            size_t right_index = index + 1;
+            uint32_t right_index = index + 1;
             while (
                 right_index < elements->size &&
                 PM_NODE_FLAG_P(elements->nodes[right_index], PM_NODE_FLAG_STATIC_LITERAL) &&
                 !PM_CONTAINER_P(elements->nodes[right_index])
             ) right_index++;
 
-            size_t tmp_array_size = right_index - index;
+            uint32_t tmp_array_size = right_index - index;
             if (tmp_array_size >= min_tmp_array_size) {
                 VALUE tmp_array = rb_ary_hidden_new(tmp_array_size);
 
@@ -7714,7 +7733,7 @@ pm_compile_case_node(rb_iseq_t *iseq, const pm_case_node_t *cast, const pm_node_
         // Loop through each clauses in the case node and compile each of
         // the conditions within them into cond_seq. If they match, they
         // should jump into their respective bodies in body_seq.
-        for (size_t clause_index = 0; clause_index < conditions->size; clause_index++) {
+        for (uint32_t clause_index = 0; clause_index < conditions->size; clause_index++) {
             const pm_when_node_t *clause = (const pm_when_node_t *) conditions->nodes[clause_index];
             const pm_node_list_t *conditions = &clause->conditions;
 
@@ -7740,7 +7759,7 @@ pm_compile_case_node(rb_iseq_t *iseq, const pm_case_node_t *cast, const pm_node_
             // Compile each of the conditions for the when clause into the
             // cond_seq. Each one should have a unique condition and should
             // jump to the subsequent one if it doesn't match.
-            for (size_t condition_index = 0; condition_index < conditions->size; condition_index++) {
+            for (uint32_t condition_index = 0; condition_index < conditions->size; condition_index++) {
                 const pm_node_t *condition = conditions->nodes[condition_index];
 
                 if (PM_NODE_TYPE_P(condition, PM_SPLAT_NODE)) {
@@ -7820,7 +7839,7 @@ pm_compile_case_node(rb_iseq_t *iseq, const pm_case_node_t *cast, const pm_node_
         // Note that none of the code in the loop below should be adding
         // anything to ret, as we're going to be laying out the entire case
         // node instructions later.
-        for (size_t clause_index = 0; clause_index < conditions->size; clause_index++) {
+        for (uint32_t clause_index = 0; clause_index < conditions->size; clause_index++) {
             const pm_when_node_t *clause = (const pm_when_node_t *) conditions->nodes[clause_index];
             pm_node_location_t clause_location = PM_NODE_START_LOCATION((const pm_node_t *) clause);
 
@@ -7830,7 +7849,7 @@ pm_compile_case_node(rb_iseq_t *iseq, const pm_case_node_t *cast, const pm_node_
             // Compile each of the conditions for the when clause into the
             // cond_seq. Each one should have a unique comparison that then
             // jumps into the body if it matches.
-            for (size_t condition_index = 0; condition_index < conditions->size; condition_index++) {
+            for (uint32_t condition_index = 0; condition_index < conditions->size; condition_index++) {
                 const pm_node_t *condition = conditions->nodes[condition_index];
                 const pm_node_location_t condition_location = PM_NODE_START_LOCATION(condition);
 
@@ -7992,7 +8011,7 @@ pm_compile_case_match_node(rb_iseq_t *iseq, const pm_case_match_node_t *node, co
     // the body_seq anchor and its pattern into the cond_seq anchor. We'll
     // make sure the pattern knows how to jump correctly into the body if it
     // finds a match.
-    for (size_t index = 0; index < node->conditions.size; index++) {
+    for (uint32_t index = 0; index < node->conditions.size; index++) {
         const pm_node_t *condition = node->conditions.nodes[index];
         RUBY_ASSERT(PM_NODE_TYPE_P(condition, PM_IN_NODE));
 
@@ -8161,18 +8180,18 @@ pm_compile_forwarding_super_node(rb_iseq_t *iseq, const pm_forwarding_super_node
 
     if (local_body->param.flags.has_rest) {
         /* rest argument */
-        int idx = local_body->local_table_size - local_body->param.rest_start;
+        int idx = local_body->local_table_size - rb_iseq_param_rest_start(local_body);
         PUSH_GETLOCAL(args, *location, idx, depth);
         PUSH_INSN1(args, *location, splatarray, Qfalse);
 
-        argc = local_body->param.rest_start + 1;
+        argc = rb_iseq_param_rest_start(local_body) + 1;
         flag |= VM_CALL_ARGS_SPLAT;
     }
 
     if (local_body->param.flags.has_post) {
         /* post arguments */
         int post_len = local_body->param.post_num;
-        int post_start = local_body->param.post_start;
+        int post_start = rb_iseq_param_post_start(local_body);
 
         int j = 0;
         for (; j < post_len; j++) {
@@ -8195,31 +8214,32 @@ pm_compile_forwarding_super_node(rb_iseq_t *iseq, const pm_forwarding_super_node
         int local_size = local_body->local_table_size;
         argc++;
 
-        PUSH_INSN1(args, *location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
-
+        // The keyword rest local may have been reassigned to any object, so
+        // it is never merged into in place. hash_merge_ptr converts it with
+        // to_hash (nil being empty) and copies it into a hash allocated at its
+        // final size.
         if (local_body->param.flags.has_kwrest) {
             int idx = local_body->local_table_size - local_keyword->rest_start;
-            PUSH_GETLOCAL(args, *location, idx, depth);
             RUBY_ASSERT(local_keyword->num > 0);
-            PUSH_SEND(args, *location, rb_intern("dup"), INT2FIX(0));
+            PUSH_INSN1(args, *location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+            PUSH_GETLOCAL(args, *location, idx, depth);
         }
-        else {
-            PUSH_INSN1(args, *location, newhash, INT2FIX(0));
-        }
+
         int i = 0;
         for (; i < local_keyword->num; ++i) {
             ID id = local_keyword->table[i];
             int idx = local_size - get_local_var_idx(local_iseq, id);
 
-            {
-                VALUE operand = ID2SYM(id);
-                PUSH_INSN1(args, *location, putobject, operand);
-            }
-
+            PUSH_INSN1(args, *location, putobject, ID2SYM(id));
             PUSH_GETLOCAL(args, *location, idx, depth);
         }
 
-        PUSH_SEND(args, *location, id_core_hash_merge_ptr, INT2FIX(i * 2 + 1));
+        if (local_body->param.flags.has_kwrest) {
+            PUSH_SEND(args, *location, id_core_hash_merge_ptr, INT2FIX(i * 2 + 1));
+        }
+        else {
+            PUSH_INSN1(args, *location, newhash, INT2FIX(i * 2));
+        }
         flag |= VM_CALL_KW_SPLAT| VM_CALL_KW_SPLAT_MUT;
     }
     else if (local_body->param.flags.has_kwrest) {
@@ -8314,7 +8334,7 @@ pm_compile_match_write_node(rb_iseq_t *iseq, const pm_match_write_node_t *node, 
 
     // If there's only a single local variable target, we can skip some of
     // the bookkeeping, so we'll put a special branch here.
-    size_t targets_count = node->targets.size;
+    uint32_t targets_count = node->targets.size;
 
     if (targets_count == 1) {
         const pm_node_t *target = node->targets.nodes[0];
@@ -8339,14 +8359,14 @@ pm_compile_match_write_node(rb_iseq_t *iseq, const pm_match_write_node_t *node, 
 
     // Otherwise there is more than one local variable target, so we'll need
     // to do some bookkeeping.
-    for (size_t targets_index = 0; targets_index < targets_count; targets_index++) {
+    for (uint32_t targets_index = 0; targets_index < targets_count; targets_index++) {
         const pm_node_t *target = node->targets.nodes[targets_index];
         RUBY_ASSERT(PM_NODE_TYPE_P(target, PM_LOCAL_VARIABLE_TARGET_NODE));
 
         const pm_local_variable_target_node_t *local_target = (const pm_local_variable_target_node_t *) target;
         pm_local_index_t index = pm_lookup_local_index(iseq, scope_node, local_target->name, local_target->depth);
 
-        if (((size_t) targets_index) < (targets_count - 1)) {
+        if (targets_index < targets_count - 1) {
             PUSH_INSN(ret, *location, dup);
         }
 
@@ -8567,7 +8587,7 @@ pm_compile_rescue_node(rb_iseq_t *iseq, const pm_rescue_node_t *node, const pm_n
     const pm_node_list_t *exceptions = &node->exceptions;
 
     if (exceptions->size > 0) {
-        for (size_t index = 0; index < exceptions->size; index++) {
+        for (uint32_t index = 0; index < exceptions->size; index++) {
             PUSH_GETLOCAL(ret, *location, LVAR_ERRINFO, 0);
             PM_COMPILE(exceptions->nodes[index]);
             int checkmatch_flags = VM_CHECKMATCH_TYPE_RESCUE;
@@ -8671,7 +8691,8 @@ pm_compile_return_node(rb_iseq_t *iseq, const pm_return_node_t *node, const pm_n
         break;
     }
 
-    if (type == ISEQ_TYPE_METHOD) {
+    bool direct_return = can_inline_return(iseq, type);
+    if (direct_return) {
         splabel = NEW_LABEL(0);
         PUSH_LABEL(ret, splabel);
         PUSH_ADJUST(ret, *location, 0);
@@ -8684,7 +8705,7 @@ pm_compile_return_node(rb_iseq_t *iseq, const pm_return_node_t *node, const pm_n
         PUSH_INSN(ret, *location, putnil);
     }
 
-    if (type == ISEQ_TYPE_METHOD && can_add_ensure_iseq(iseq)) {
+    if (direct_return) {
         pm_add_ensure_iseq(ret, iseq, 1, scope_node);
         PUSH_TRACE(ret, RUBY_EVENT_RETURN);
         PUSH_INSN(ret, *location, leave);
@@ -8790,6 +8811,53 @@ pm_compile_yield_node(rb_iseq_t *iseq, const pm_yield_node_t *node, const pm_nod
     }
 
     if (level > 0) access_outer_variables(iseq, level, rb_intern("yield"), true);
+}
+
+static void
+pm_compile_regexp_once(rb_iseq_t *iseq, const pm_node_t *node, const pm_node_location_t *node_location, LINK_ANCHOR *const ret, pm_scope_node_t *scope_node)
+{
+    const rb_iseq_t *prevblock = ISEQ_COMPILE_DATA(iseq)->current_block;
+    const rb_iseq_t *block_iseq = NULL;
+    pm_scope_node_t next_scope_node;
+    pm_scope_node_init(node, &next_scope_node, scope_node);
+
+    block_iseq = NEW_CHILD_ISEQ(&next_scope_node, make_name_for_block(iseq), ISEQ_TYPE_PLAIN, node_location->line);
+    pm_scope_node_destroy(&next_scope_node);
+
+    ISEQ_COMPILE_DATA(iseq)->current_block = block_iseq;
+    VALUE once_storage = rb_imemo_once_storage_new();
+    PUSH_INSN2(ret, *node_location, once, block_iseq, once_storage);
+    RB_OBJ_WRITTEN(iseq, Qundef, once_storage);
+    ISEQ_COMPILE_DATA(iseq)->current_block = prevblock;
+}
+
+static inline VALUE
+pm_label(const char *prefix, size_t prefix_len, ID name)
+{
+    VALUE name_str = rb_id2str(name);
+    rb_len_t name_len = RSTRING_LEN(name_str);
+    size_t len = prefix_len + 1 + name_len;
+    char *str = alloca(len);
+    const char *start = str;
+
+    memcpy(str, prefix, prefix_len);
+    str += prefix_len;
+    memcpy(str, RSTRING_PTR(name_str), name_len);
+    str += name_len;
+    *str = '>';
+    return rb_enc_interned_str(start, len, rb_str_enc_get(name_str));
+}
+
+static VALUE
+pm_class_label(ID class_id)
+{
+    return pm_label("<class:", strlen("<class:"), class_id);
+}
+
+static VALUE
+pm_module_label(ID module_id)
+{
+    return pm_label("<module:", strlen("<module:"), module_id);
 }
 
 /**
@@ -9022,7 +9090,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         const pm_class_node_t *cast = (const pm_class_node_t *) node;
 
         ID class_id = pm_constant_id_lookup(scope_node, cast->name);
-        VALUE class_name = rb_str_freeze(rb_sprintf("<class:%"PRIsVALUE">", rb_id2str(class_id)));
+        VALUE class_name = pm_class_label(class_id);
 
         pm_scope_node_t next_scope_node;
         pm_scope_node_init((const pm_node_t *) cast, &next_scope_node, scope_node);
@@ -9148,12 +9216,11 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
       case PM_CONSTANT_PATH_NODE: {
         // Foo::Bar
         // ^^^^^^^^
-        VALUE parts;
+        rb_const_path_t const_path;
 
-        if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache && ((parts = pm_constant_path_parts(node, scope_node)) != Qnil)) {
+        if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache && ((const_path = pm_parse_constant_path(node, scope_node)) != 0)) {
             ISEQ_BODY(iseq)->ic_size++;
-            RB_OBJ_SET_SHAREABLE(parts);
-            PUSH_INSN1(ret, location, opt_getconstant_path, parts);
+            PUSH_INSN1(ret, location, opt_getconstant_path, (VALUE)const_path);
         }
         else {
             DECL_ANCHOR(prefix);
@@ -9532,7 +9599,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
                 // If this hash is popped, then we can iterate through each
                 // element and compile it. The result of each compilation will
                 // only include the side effects of the element itself.
-                for (size_t index = 0; index < elements->size; index++) {
+                for (uint32_t index = 0; index < elements->size; index++) {
                     PM_COMPILE_POPPED(elements->nodes[index]);
                 }
             }
@@ -9705,14 +9772,15 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
       case PM_INTERPOLATED_MATCH_LAST_LINE_NODE: {
         // if /foo #{bar}/ then end
         //    ^^^^^^^^^^^^
-        if (PM_NODE_FLAG_P(node, PM_NODE_FLAG_STATIC_LITERAL)) {
-            if (!popped) {
-                VALUE regexp = pm_static_literal_value(iseq, node, scope_node);
-                PUSH_INSN1(ret, location, putobject, regexp);
-            }
+        if (PM_NODE_FLAG_P(node, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
+            pm_compile_regexp_once(iseq, node, &location, ret, scope_node);
+        }
+        else if (PM_NODE_FLAG_P(node, PM_NODE_FLAG_STATIC_LITERAL)) {
+            VALUE regexp = pm_static_literal_value(iseq, node, scope_node);
+            PUSH_INSN1(ret, location, putobject, regexp);
         }
         else {
-            pm_compile_regexp_dynamic(iseq, node, &((const pm_interpolated_match_last_line_node_t *) node)->parts, &location, ret, popped, scope_node);
+            pm_compile_regexp_dynamic(iseq, node, &((const pm_interpolated_match_last_line_node_t *) node)->parts, &location, ret, false, scope_node);
         }
 
         PUSH_INSN1(ret, location, getglobal, rb_id2sym(idLASTLINE));
@@ -9725,20 +9793,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         // /foo #{bar}/
         // ^^^^^^^^^^^^
         if (PM_NODE_FLAG_P(node, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
-            const rb_iseq_t *prevblock = ISEQ_COMPILE_DATA(iseq)->current_block;
-            const rb_iseq_t *block_iseq = NULL;
-            int ise_index = ISEQ_BODY(iseq)->ise_size++;
-
-            pm_scope_node_t next_scope_node;
-            pm_scope_node_init(node, &next_scope_node, scope_node);
-
-            block_iseq = NEW_CHILD_ISEQ(&next_scope_node, make_name_for_block(iseq), ISEQ_TYPE_PLAIN, location.line);
-            pm_scope_node_destroy(&next_scope_node);
-
-            ISEQ_COMPILE_DATA(iseq)->current_block = block_iseq;
-            PUSH_INSN2(ret, location, once, block_iseq, INT2FIX(ise_index));
-            ISEQ_COMPILE_DATA(iseq)->current_block = prevblock;
-
+            pm_compile_regexp_once(iseq, node, &location, ret, scope_node);
             if (popped) PUSH_INSN(ret, location, pop);
             return;
         }
@@ -9845,7 +9900,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         const pm_node_list_t *elements = &cast->elements;
 
         bool has_splat = false;
-        for (size_t index = 0; index < elements->size; index++) {
+        for (uint32_t index = 0; index < elements->size; index++) {
             if (PM_NODE_TYPE_P(elements->nodes[index], PM_ASSOC_SPLAT_NODE)) {
                 has_splat = true;
                 break;
@@ -10059,7 +10114,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         const pm_module_node_t *cast = (const pm_module_node_t *) node;
 
         ID module_id = pm_constant_id_lookup(scope_node, cast->name);
-        VALUE module_name = rb_str_freeze(rb_sprintf("<module:%"PRIsVALUE">", rb_id2str(module_id)));
+        VALUE module_name = pm_module_label(module_id);
 
         pm_scope_node_t next_scope_node;
         pm_scope_node_init((const pm_node_t *) cast, &next_scope_node, scope_node);
@@ -10206,33 +10261,28 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         LINK_ANCHOR *outer_pre = scope_node->pre_execution_anchor;
         RUBY_ASSERT(outer_pre != NULL);
 
-        // BEGIN{} nodes can be nested, so here we're going to do the same thing
-        // that we did for the top-level compilation where we create two
-        // anchors and then join them in the correct order into the resulting
-        // anchor.
-        DECL_ANCHOR(inner_pre);
-        scope_node->pre_execution_anchor = inner_pre;
-
-        DECL_ANCHOR(inner_body);
-
         if (cast->statements != NULL) {
             const pm_node_list_t *body = &cast->statements->body;
+            LINK_ANCHOR *body_anchor = outer_pre;
+            DECL_ANCHOR(inner_body);
 
-            for (size_t index = 0; index < body->size; index++) {
-                pm_compile_node(iseq, body->nodes[index], inner_body, true, scope_node);
+            // Nested BEGIN blocks run before the rest of this BEGIN body.
+            if (PM_NODE_FLAG_P(cast->statements, PM_STATEMENTS_FLAGS_CONTAINS_PRE_EXECUTION)) {
+                body_anchor = inner_body;
+            }
+
+            for (uint32_t index = 0; index < body->size; index++) {
+                pm_compile_node(iseq, body->nodes[index], body_anchor, true, scope_node);
+            }
+
+            if (body_anchor == inner_body) {
+                PUSH_SEQ(outer_pre, inner_body);
             }
         }
 
         if (!popped) {
-            PUSH_INSN(inner_body, location, putnil);
+            PUSH_INSN(outer_pre, location, putnil);
         }
-
-        // Now that everything has been compiled, join both anchors together
-        // into the correct outer pre execution anchor, and reset the value so
-        // that subsequent BEGIN{} nodes can be compiled correctly.
-        PUSH_SEQ(outer_pre, inner_pre);
-        PUSH_SEQ(outer_pre, inner_body);
-        scope_node->pre_execution_anchor = outer_pre;
 
         return;
       }
@@ -10249,9 +10299,10 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
 
         ISEQ_COMPILE_DATA(iseq)->current_block = child_iseq;
 
-        int is_index = ISEQ_BODY(iseq)->ise_size++;
-        PUSH_INSN2(ret, location, once, child_iseq, INT2FIX(is_index));
+        VALUE once_storage = rb_imemo_once_storage_new();
+        PUSH_INSN2(ret, location, once, child_iseq, once_storage);
         RB_OBJ_WRITTEN(iseq, Qundef, (VALUE) child_iseq);
+        RB_OBJ_WRITTEN(iseq, Qundef, once_storage);
         if (popped) PUSH_INSN(ret, location, pop);
 
         ISEQ_COMPILE_DATA(iseq)->current_block = prevblock;
@@ -10339,7 +10390,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
             &rescue_scope_node,
             rb_str_concat(rb_str_new2("rescue in "), ISEQ_BODY(iseq)->location.label),
             ISEQ_TYPE_RESCUE,
-            pm_node_line_number_cached(cast->rescue_expression, scope_node)
+            location.line
         );
 
         pm_scope_node_destroy(&rescue_scope_node);
@@ -10514,6 +10565,10 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         if (cast->expression) {
             PM_COMPILE(cast->expression);
         }
+        else if (!popped) {
+            pm_local_index_t index = pm_lookup_local_index(iseq, scope_node, PM_CONSTANT_MULT, 0);
+            PUSH_GETLOCAL(ret, location, index.index, index.level);
+        }
 
         if (!popped) {
             PUSH_INSN1(ret, location, splatarray, Qtrue);
@@ -10526,7 +10581,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         const pm_node_list_t *body = &cast->body;
 
         if (body->size > 0) {
-            for (size_t index = 0; index < body->size - 1; index++) {
+            for (uint32_t index = 0; index < body->size - 1; index++) {
                 PM_COMPILE_POPPED(body->nodes[index]);
             }
             PM_COMPILE(body->nodes[body->size - 1]);
@@ -10584,7 +10639,7 @@ pm_compile_node(rb_iseq_t *iseq, const pm_node_t *node, LINK_ANCHOR *const ret, 
         const pm_undef_node_t *cast = (const pm_undef_node_t *) node;
         const pm_node_list_t *names = &cast->names;
 
-        for (size_t index = 0; index < names->size; index++) {
+        for (uint32_t index = 0; index < names->size; index++) {
             PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
             PUSH_INSN1(ret, location, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_CBASE));
 
@@ -10743,6 +10798,8 @@ pm_parse_result_free(pm_parse_result_t *result)
     pm_arena_free(result->arena);
     if (result->source) pm_source_free(result->source);
     pm_options_free(result->options);
+    if (result->frozen_filepath) rb_str_tmp_frozen_release(result->filepath, result->frozen_filepath);
+    if (result->frozen_source) rb_str_tmp_frozen_release(result->source_string, result->frozen_source);
 }
 
 /**
@@ -10795,44 +10852,29 @@ pm_parse_process_error(const pm_parse_result_t *result)
             error = rb_exc_new_str(rb_eLoadError, message);
             rb_ivar_set(error, rb_intern_const("@path"), Qnil);
             break;
+        case PM_ERROR_LEVEL_STACK:
+            error = rb_exc_new_str(rb_eSysStackError, message);
+            break;
+        case PM_ERROR_LEVEL_ENCODING_COMPATIBILITY:
+            error = rb_exc_new_str(rb_eEncCompatError, message);
+            break;
     }
 
     return error;
 }
 
-/** Context for interning constants via callback. */
-typedef struct {
-    ID *constants;
-    rb_encoding *encoding;
-    size_t index;
-} pm_intern_constants_ctx_t;
-
-static void
-pm_intern_constants_callback(const pm_constant_t *constant, void *data)
+/**
+ * Returns the source hash of the source that was parsed, as stored on
+ * instruction sequences. A source hash of 0 means that there is no source hash,
+ * so the checksum is remapped to another value in that case.
+ * Prism::Source#checksum is compared against this value in ast.rb, which
+ * applies the same remapping.
+ */
+static uint64_t
+pm_source_hash(const pm_parser_t *parser)
 {
-    pm_intern_constants_ctx_t *ctx = (pm_intern_constants_ctx_t *) data;
-    ctx->constants[ctx->index++] = rb_intern3((const char *) pm_constant_start(constant), pm_constant_length(constant), ctx->encoding);
-}
-
-/** Context for emitting warnings via callback. */
-typedef struct {
-    const pm_parser_t *parser;
-    rb_encoding *encoding;
-    const char *filepath;
-} pm_warning_emit_ctx_t;
-
-static void
-pm_warning_emit_callback(const pm_diagnostic_t *diagnostic, void *data) {
-    pm_warning_emit_ctx_t *ctx = (pm_warning_emit_ctx_t *) data;
-    pm_location_t loc = pm_diagnostic_location(diagnostic);
-    int line = pm_location_line_number(ctx->parser, &loc);
-
-    if (pm_diagnostic_warning_level(diagnostic) == PM_WARNING_LEVEL_VERBOSE) {
-        rb_enc_compile_warning(ctx->encoding, ctx->filepath, line, "%s", pm_diagnostic_message(diagnostic));
-    }
-    else {
-        rb_enc_compile_warn(ctx->encoding, ctx->filepath, line, "%s", pm_diagnostic_message(diagnostic));
-    }
+    uint64_t checksum = pm_parser_checksum(parser);
+    return checksum == 0 ? 1 : checksum;
 }
 
 /**
@@ -10840,32 +10882,6 @@ pm_warning_emit_callback(const pm_diagnostic_t *diagnostic, void *data) {
  * It returns an error if one should be raised. It is assumed that the parse
  * result object is zeroed out.
  */
-/**
- * Compute the hash of the source code that was parsed. The data section after
- * an __END__ marker is not part of the code, so the hash covers the source
- * only up to the end of the __END__ line, which also matches the range that
- * parse.y hashes.
- */
-static uint64_t
-pm_source_hash(const pm_parser_t *parser)
-{
-    const uint8_t *start = pm_parser_start(parser);
-    const uint8_t *end = pm_parser_end(parser);
-    const pm_location_t *data_loc = pm_parser_data_loc(parser);
-
-    if (data_loc->length != 0) {
-        const uint8_t *cursor = start + data_loc->start;
-        while (cursor < end && *cursor != '\n') cursor++;
-        if (cursor < end) cursor++;
-        end = cursor;
-    }
-
-    rb_source_hash_state_t state;
-    rb_source_hash_init(&state);
-    rb_source_hash_update(&state, start, (size_t) (end - start));
-    return rb_source_hash_finalize(&state);
-}
-
 static VALUE
 pm_parse_process(pm_parse_result_t *result, pm_node_t *node, VALUE *script_lines)
 {
@@ -10881,8 +10897,9 @@ pm_parse_process(pm_parse_result_t *result, pm_node_t *node, VALUE *script_lines
     scope_node->filepath_encoding = filepath_encoding;
 
     const char *encoding_name = pm_parser_encoding_name(parser);
-    scope_node->encoding = rb_enc_find(encoding_name);
-    if (!scope_node->encoding) rb_bug("Encoding not found %s!", encoding_name);
+    rb_encoding *encoding = rb_enc_find(encoding_name);
+    if (!encoding) rb_bug("Encoding not found %s!", encoding_name);
+    scope_node->encoding = encoding;
 
     scope_node->coverage_enabled = coverage_enabled;
 
@@ -10893,21 +10910,31 @@ pm_parse_process(pm_parse_result_t *result, pm_node_t *node, VALUE *script_lines
         *script_lines = rb_ary_new_capa(line_offsets->size);
 
         for (size_t index = 0; index < line_offsets->size; index++) {
-            size_t offset = line_offsets->offsets[index];
-            size_t length = index == line_offsets->size - 1 ? ((size_t) (pm_parser_end(parser) - (pm_parser_start(parser) + offset))) : (line_offsets->offsets[index + 1] - offset);
-            rb_ary_push(*script_lines, rb_enc_str_new((const char *) pm_parser_start(parser) + offset, length, scope_node->encoding));
+            uint32_t offset = line_offsets->offsets[index];
+            uint32_t length = index == line_offsets->size - 1 ? ((uint32_t) (pm_parser_end(parser) - (pm_parser_start(parser) + offset))) : (line_offsets->offsets[index + 1] - offset);
+            rb_ary_push(*script_lines, rb_enc_str_new((const char *) pm_parser_start(parser) + offset, length, encoding));
         }
 
         scope_node->script_lines = script_lines;
     }
 
-    // Emit all of the various warnings from the parse.
-    pm_warning_emit_ctx_t warning_ctx = {
-        .parser = parser,
-        .encoding = scope_node->encoding,
-        .filepath = (const char *) pm_string_source(pm_parser_filepath(parser))
-    };
-    pm_parser_warnings_each(parser, pm_warning_emit_callback, &warning_ctx);
+    const char *filepath = (const char *) pm_string_source(pm_parser_filepath(parser));
+
+    for (
+        const pm_diagnostic_t *diagnostic = pm_parser_warnings_first(parser);
+        diagnostic != NULL;
+        diagnostic = pm_diagnostic_next(diagnostic)
+    ) {
+        pm_location_t loc = pm_diagnostic_location(diagnostic);
+        int line = pm_location_line_number(parser, &loc);
+
+        if (pm_diagnostic_warning_level(diagnostic) == PM_WARNING_LEVEL_VERBOSE) {
+            rb_enc_compile_warning(encoding, filepath, line, "%s", pm_diagnostic_message(diagnostic));
+        }
+        else {
+            rb_enc_compile_warn(encoding, filepath, line, "%s", pm_diagnostic_message(diagnostic));
+        }
+    }
 
     // If there are errors, raise an appropriate error and free the result.
     if (pm_parser_errors_size(parser) > 0) {
@@ -10925,11 +10952,15 @@ pm_parse_process(pm_parse_result_t *result, pm_node_t *node, VALUE *script_lines
     scope_node->options = result->options;
     scope_node->line_offsets = pm_parser_line_offsets(parser);
     scope_node->start_line = pm_parser_start_line(parser);
-    size_t constants_size = pm_parser_constants_size(parser);
-    scope_node->constants = constants_size ? xmalloc(constants_size * sizeof(ID)) : NULL;
 
-    pm_intern_constants_ctx_t intern_ctx = { .constants = scope_node->constants, .encoding = scope_node->encoding, .index = 0 };
-    pm_parser_constants_each(parser, pm_intern_constants_callback, &intern_ctx);
+    size_t constants_size = pm_parser_constants_size(parser);
+    ID *constants = constants_size ? xmalloc(constants_size * sizeof(ID)) : NULL;
+    scope_node->constants = constants;
+
+    for (size_t index = 0; index < constants_size; index++) {
+        const pm_constant_t *constant = pm_parser_constant_at(parser, index);
+        constants[index] = rb_intern3((const char *) pm_constant_start(constant), pm_constant_length(constant), encoding);
+    }
 
     // If we got here, this is a success and we can return Qnil to indicate that
     // no error should be raised.
@@ -10975,15 +11006,15 @@ pm_parse_file_script_lines(const pm_scope_node_t *scope_node, const pm_parser_t 
     // If we end exactly on a newline, then there's no need to push on a final
     // segment. If we don't, then we need to push on the last offset up to the
     // end of the string.
-    size_t last_offset = line_offsets->offsets[line_offsets->size - 1];
+    uint32_t last_offset = line_offsets->offsets[line_offsets->size - 1];
     bool last_push = start + last_offset != end;
 
     // Create the ruby strings that represent the lines of the source.
     VALUE lines = rb_ary_new_capa(line_offsets->size - (last_push ? 0 : 1));
 
     for (size_t index = 0; index < line_offsets->size - 1; index++) {
-        size_t offset = line_offsets->offsets[index];
-        size_t length = line_offsets->offsets[index + 1] - offset;
+        uint32_t offset = line_offsets->offsets[index];
+        uint32_t length = line_offsets->offsets[index + 1] - offset;
 
         rb_ary_push(lines, rb_enc_str_new(start + offset, length, scope_node->encoding));
     }
@@ -11097,6 +11128,28 @@ error_generic:
 }
 
 /**
+ * Limit the parser to the machine stack that is left at this point. Threads and
+ * fibers have far less stack than the parser's nesting limit assumes, and may
+ * already be deep into it, so this has to be measured for each parse. The
+ * parser stops where the VM's own stack check would start to fail, which leaves
+ * enough stack for anything it calls between checks, including the GC.
+ */
+static void
+pm_options_stack_budget_init(pm_options_t *options)
+{
+    pm_options_stack_budget_set(options, rb_ec_stack_remaining(GET_EC()));
+}
+
+static void
+pm_filepath_set(pm_parse_result_t *result, VALUE filepath)
+{
+    result->node.filepath_encoding = rb_enc_get(filepath);
+    result->filepath = filepath;
+    result->frozen_filepath = rb_str_tmp_frozen_acquire(filepath);
+    pm_options_filepath_set(result->options, RSTRING_PTR(result->frozen_filepath), RSTRING_LEN(result->frozen_filepath));
+}
+
+/**
  * Parse the given filepath and store the resulting scope node in the given
  * parse result struct. It returns a Ruby error if the file cannot be read or
  * if it cannot be parsed properly. It is assumed that the parse result object
@@ -11105,11 +11158,10 @@ error_generic:
 VALUE
 pm_parse_file(pm_parse_result_t *result, VALUE filepath, VALUE *script_lines)
 {
-    result->node.filepath_encoding = rb_enc_get(filepath);
-    pm_options_filepath_set(result->options, RSTRING_PTR(filepath));
-    RB_GC_GUARD(filepath);
+    pm_filepath_set(result, filepath);
 
     pm_options_version_for_current_ruby_set(result->options);
+    pm_options_stack_budget_init(result->options);
 
     result->parser = pm_parser_new(result->arena, pm_source_source(result->source), pm_source_length(result->source), result->options);
     pm_node_t *node = pm_parse(result->parser);
@@ -11162,22 +11214,21 @@ pm_parse_string(pm_parse_result_t *result, VALUE source, VALUE filepath, VALUE *
     }
 
     pm_options_frozen_string_literal_init(result->options);
-    result->source = pm_source_constant_new((const uint8_t *) RSTRING_PTR(source), (size_t) RSTRING_LEN(source));
-    pm_options_encoding_set(result->options, rb_enc_name(encoding));
+    result->source_string = source;
+    result->frozen_source = rb_str_tmp_frozen_acquire(source);
+    result->source = pm_source_constant_new((const uint8_t *) RSTRING_PTR(result->frozen_source), (size_t) RSTRING_LEN(result->frozen_source));
+    const char *encoding_name = rb_enc_name(encoding);
+    pm_options_encoding_set(result->options, encoding_name, strlen(encoding_name));
 
-    result->node.filepath_encoding = rb_enc_get(filepath);
-    pm_options_filepath_set(result->options, RSTRING_PTR(filepath));
+    pm_filepath_set(result, filepath);
 
     pm_options_version_for_current_ruby_set(result->options);
+    pm_options_stack_budget_init(result->options);
 
     result->parser = pm_parser_new(result->arena, pm_source_source(result->source), pm_source_length(result->source), result->options);
     pm_node_t *node = pm_parse(result->parser);
 
-    VALUE error = pm_parse_process(result, node, script_lines);
-
-    RB_GC_GUARD(source);
-    RB_GC_GUARD(filepath);
-    return error;
+    return pm_parse_process(result, node, script_lines);
 }
 
 typedef struct {
@@ -11185,28 +11236,57 @@ typedef struct {
     const pm_node_t *node;
 } pm_node_find_context_t;
 
-static bool
+static pm_visit_result_t
 pm_node_find(const pm_node_t *node, void *data)
 {
     pm_node_find_context_t *context = data;
 
-    if (context->node == NULL && node->node_id == context->node_id) {
+    if (node->node_id == context->node_id) {
         context->node = node;
-        return false;
+        return PM_VISIT_STOP;
     }
 
-    return context->node == NULL;
+    return PM_VISIT_DESCEND;
 }
 
+/**
+ * Returns whether parsing the given source produces the given source hash.
+ */
+bool
+pm_source_hash_matches(VALUE source, VALUE filepath, uint64_t source_hash)
+{
+    pm_parse_result_t result;
+    pm_parse_result_init(&result);
+    pm_parse_string(&result, source, filepath, NULL);
+
+    bool matches = result.parser != NULL && pm_source_hash(result.parser) == source_hash;
+    pm_parse_result_free(&result);
+
+    RB_GC_GUARD(source);
+    RB_GC_GUARD(filepath);
+    return matches;
+}
+
+/**
+ * Find the location of the node with the given node ID in the given source.
+ * Raises if the source does not have the given source hash, which is checked
+ * before any syntax error is raised so that source modified into invalid Ruby
+ * is reported as modified.
+ */
 bool
 pm_node_source_location(VALUE source, VALUE filepath, int start_line,
-                        int node_id, rb_code_location_t *location)
+                        int node_id, uint64_t source_hash, rb_code_location_t *location)
 {
     pm_parse_result_t result;
     pm_parse_result_init(&result);
 
     pm_options_line_set(result.options, start_line);
     VALUE error = pm_parse_string(&result, source, filepath, NULL);
+
+    if (result.parser != NULL && pm_source_hash(result.parser) != source_hash) {
+        pm_parse_result_free(&result);
+        rb_raise(rb_eRuntimeError, "source has been modified");
+    }
 
     if (!NIL_P(error)) {
         pm_parse_result_free(&result);
@@ -11310,6 +11390,7 @@ VALUE
 pm_parse_stdin(pm_parse_result_t *result)
 {
     pm_options_frozen_string_literal_init(result->options);
+    pm_options_stack_budget_init(result->options);
 
     result->source = pm_source_stream_new((void *) rb_stdin, pm_parse_stdin_fgets, pm_parse_stdin_eof);
     pm_node_t *node = pm_parse_stream(&result->parser, result->arena, result->source, result->options);

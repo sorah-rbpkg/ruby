@@ -64,7 +64,7 @@ const struct rb_zjit_runtime_offsets rb_zjit_runtime_offsets = {
 const zjit_jit_frame_t rb_zjit_c_frame = (zjit_jit_frame_t) {
     .pc = 0,
     .iseq = 0,
-    .materialize_block_code = false,
+    .stack_map = NULL,
 };
 
 #if !defined(_WIN32) && defined(MAP_ANONYMOUS)
@@ -127,6 +127,27 @@ void *rb_zjit_reserve_low_addr_space(size_t size) { return NULL; }
 
 #endif
 
+static VALUE
+rb_zjit_total_compile_time_ns_get(rb_execution_context_t *ec, VALUE self)
+{
+    return ULL2NUM(rb_zjit_total_compile_time_ns);
+}
+
+static VALUE
+rb_zjit_max_compile_time_ns_get(rb_execution_context_t *ec, VALUE self)
+{
+    return ULL2NUM(rb_zjit_max_compile_time_ns);
+}
+
+void rb_zjit_update_max_compile_time_ns(uint64_t max_compile_time_ns);
+
+static VALUE
+rb_zjit_max_compile_time_ns_set(rb_execution_context_t *ec, VALUE self, VALUE max_compile_time_ns)
+{
+    rb_zjit_update_max_compile_time_ns(NUM2ULL(max_compile_time_ns));
+    return max_compile_time_ns;
+}
+
 void rb_zjit_profile_disable(const rb_iseq_t *iseq);
 int rb_zjit_insn_to_bare_insn(int insn);
 
@@ -170,7 +191,7 @@ rb_zjit_profile_enable(const rb_iseq_t *iseq)
         int insn = rb_vm_insn_addr2opcode((void *)ISEQ_BODY(iseq)->iseq_encoded[insn_idx]);
         int zjit_insn = vm_bare_insn_to_zjit_insn(insn);
         if (insn != zjit_insn) {
-            ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = (VALUE)insn_table[zjit_insn];
+            ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = vm_insn_repack_insn(ISEQ_BODY(iseq)->iseq_encoded[insn_idx], (VALUE)insn_table[zjit_insn]);
         }
         insn_idx += insn_len(insn);
     }
@@ -208,7 +229,7 @@ rb_zjit_profile_disable(const rb_iseq_t *iseq)
         int insn = rb_vm_insn_addr2opcode((void *)ISEQ_BODY(iseq)->iseq_encoded[insn_idx]);
         int bare_insn = vm_zjit_insn_to_bare_insn(insn);
         if (insn != bare_insn) {
-            ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = (VALUE)insn_table[bare_insn];
+            ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = vm_insn_repack_insn(ISEQ_BODY(iseq)->iseq_encoded[insn_idx], (VALUE)insn_table[bare_insn]);
         }
         insn_idx += insn_len(insn);
     }
@@ -230,7 +251,7 @@ rb_zjit_iseq_insn_set(const rb_iseq_t *iseq, unsigned int insn_idx, enum ruby_vm
     RUBY_ASSERT(vm_zjit_insn_to_bare_insn(insn) == (int)bare_insn);
 #endif
     const void *const *insn_table = rb_vm_get_insns_address_table();
-    ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = (VALUE)insn_table[bare_insn];
+    ISEQ_BODY(iseq)->iseq_encoded[insn_idx] = vm_insn_repack_insn(ISEQ_BODY(iseq)->iseq_encoded[insn_idx], (VALUE)insn_table[bare_insn]);
 }
 
 void
@@ -246,6 +267,12 @@ bool
 rb_zjit_singleton_class_p(VALUE klass)
 {
     return RCLASS_SINGLETON_P(klass);
+}
+
+bool
+rb_zjit_iclass_for_refinement_p(VALUE iclass)
+{
+    return RICLASS_FOR_REFINEMENT_P(iclass);
 }
 
 /* Sets all of the required shape flags for the object including the layout type,
@@ -339,21 +366,6 @@ bool rb_zjit_cme_is_cfunc(const rb_callable_method_entry_t *me, const void *func
 const struct rb_callable_method_entry_struct *
 rb_zjit_vm_search_method(VALUE cd_owner, struct rb_call_data *cd, VALUE recv);
 
-bool
-rb_zjit_class_initialized_p(VALUE klass)
-{
-    return RCLASS_INITIALIZED_P(klass);
-}
-
-// Whether rb_class_superclass can be called on the class without raising: it raises
-// TypeError when the superclasses array is unbuilt (an uninitialized class, e.g.
-// Class.allocate), except for BasicObject, which it special-cases to return nil.
-bool
-rb_zjit_can_load_superclass_p(VALUE klass)
-{
-    return klass == rb_cBasicObject || RCLASS_SUPERCLASSES(klass) != NULL;
-}
-
 rb_alloc_func_t rb_zjit_class_get_alloc_func(VALUE klass);
 
 // Defined in struct.c, where struct_alloc and the members ivar are visible.
@@ -374,9 +386,14 @@ rb_zjit_class_has_default_allocator(VALUE klass)
     return alloc == rb_class_allocate_instance;
 }
 
+bool
+rb_zjit_callable_method_entry_is_undefined(const rb_callable_method_entry_t *cme)
+{
+    return UNDEFINED_METHOD_ENTRY_P(cme);
+}
 
 VALUE rb_vm_get_untagged_block_handler(rb_control_frame_t *reg_cfp);
-bool rb_vm_once_done_value(ISE is, VALUE *result);
+bool rb_vm_once_done_value(VALUE once_storage, VALUE *result);
 
 bool
 rb_zjit_array_aref_with_adjusted_index(VALUE ary, rb_len_t index, VALUE *out)
@@ -390,6 +407,13 @@ rb_zjit_array_aref_with_adjusted_index(VALUE ary, rb_len_t index, VALUE *out)
         return false;
     }
 }
+
+VALUE rb_nil_to_s(VALUE obj);
+VALUE rb_true_to_s(VALUE obj);
+VALUE rb_false_to_s(VALUE obj);
+VALUE rb_int_to_s(int argc, VALUE *argv, VALUE x);
+VALUE rb_fix_to_s(VALUE x);
+VALUE rb_mod_to_s(VALUE klass);
 
 // Primitives used by zjit.rb. Don't put other functions below, which wouldn't use them.
 VALUE rb_zjit_enable(rb_execution_context_t *ec, VALUE self);

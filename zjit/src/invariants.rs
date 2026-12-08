@@ -6,10 +6,20 @@ use crate::{backend::lir::{Assembler, asm_comment}, cruby::{ID, IseqPtr, Redefin
 use crate::payload::{IseqVersionRef, get_or_create_iseq_payload};
 use crate::codegen::invalidate_iseq_version;
 use crate::cruby::{rb_iseq_reset_jit_func, rb_jit_iseq_ep_escape_recorded_p, rb_jit_iseq_mark_ep_escape_recorded};
+use crate::cruby::{rb_const_path_t, const_path_ids};
 use crate::stats::with_time_stat;
 use crate::stats::Counter::invalidation_time_ns;
 use crate::gc::remove_gc_offsets;
 
+/// Write a jump to the side exit at each patch point taken by the caller
+/// for the assumption being invalidated.
+///
+/// Entries for other assumptions stay in place. Sharing can make those
+/// entries redundant once their address has been patched. This is a known
+/// metadata leak: removing them would require scanning the invariant tables
+/// because they are keyed by assumption, not by patch address. If another
+/// assumption is invalidated later, rewriting the jump is idempotent: shared
+/// patch points have the same address and side exit.
 macro_rules! compile_patch_points {
     ($cb:expr, $patch_points:expr, $cause:ident, $($comment_args:tt)*) => {
         trace_invalidation(|| format!($($comment_args)*), || with_time_stat(invalidation_time_ns, || {
@@ -308,27 +318,19 @@ pub fn track_cme_assumption(
 
 /// Track a patch point for each constant name in a constant path assumption.
 pub fn track_stable_constant_names_assumption(
-    idlist: *const ID,
+    const_path: rb_const_path_t,
     patch_point_ptr: CodePtr,
     side_exit_ptr: CodePtr,
     version: IseqVersionRef,
 ) {
     let invariants = ZJITState::get_invariants();
 
-    let mut idx = 0;
-    loop {
-        let id = unsafe { *idlist.wrapping_add(idx) };
-        if id.0 == 0 {
-            break;
-        }
-
+    for id in const_path_ids(const_path) {
         invariants.constant_state_patch_points.entry(id).or_default().insert(PatchPoint::new(
             patch_point_ptr,
             side_exit_ptr,
             version,
         ));
-
-        idx += 1;
     }
 }
 

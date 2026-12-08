@@ -33,6 +33,7 @@
 #include "internal/rational.h"
 #include "internal/re.h"
 #include "internal/ruby_parser.h"
+#include "internal/st.h"
 #include "internal/symbol.h"
 #include "internal/thread.h"
 #include "internal/variable.h"
@@ -85,6 +86,7 @@ typedef struct iseq_label_data {
     unsigned int set: 1;
     unsigned int rescued: 2;
     unsigned int unremovable: 1;
+    unsigned int sp_from_jump: 1;
 } LABEL;
 
 typedef struct iseq_insn_data {
@@ -96,7 +98,7 @@ typedef struct iseq_insn_data {
     struct {
         int line_no;
         int node_id;
-        rb_event_flag_t events;
+        rb_iseq_events_t events;
     } insn_info;
 } INSN;
 
@@ -108,7 +110,7 @@ typedef struct iseq_adjust_data {
 
 typedef struct iseq_trace_data {
     LINK_ELEMENT link;
-    rb_event_flag_t event;
+    rb_iseq_events_t event;
     long data;
 } TRACE;
 
@@ -504,7 +506,7 @@ static int calc_sp_depth(int depth, INSN *iobj);
 static INSN *new_insn_body(rb_iseq_t *iseq, int line_no, int node_id, enum ruby_vminsn_type insn_id, int argc, ...);
 static LABEL *new_label_body(rb_iseq_t *iseq, long line);
 static ADJUST *new_adjust_body(rb_iseq_t *iseq, LABEL *label, int line);
-static TRACE *new_trace_body(rb_iseq_t *iseq, rb_event_flag_t event, long data);
+static TRACE *new_trace_body(rb_iseq_t *iseq, rb_iseq_events_t event, long data);
 
 
 static int iseq_compile_each(rb_iseq_t *iseq, LINK_ANCHOR *anchor, const NODE *n, int);
@@ -645,10 +647,10 @@ setup_branch(const rb_code_location_t *loc, const char *type, VALUE structure, V
 
     rb_hash_aset(structure, key, branch);
     rb_ary_push(branch, ID2SYM(rb_intern(type)));
-    rb_ary_push(branch, INT2FIX(first_lineno));
-    rb_ary_push(branch, INT2FIX(first_column));
-    rb_ary_push(branch, INT2FIX(last_lineno));
-    rb_ary_push(branch, INT2FIX(last_column));
+    rb_ary_push(branch, INT2NUM(first_lineno));
+    rb_ary_push(branch, INT2NUM(first_column));
+    rb_ary_push(branch, INT2NUM(last_lineno));
+    rb_ary_push(branch, INT2NUM(last_column));
     return branch;
 }
 
@@ -673,7 +675,7 @@ decl_branch_base(rb_iseq_t *iseq, int node_id, const rb_code_location_t *loc, co
         ULONG2NUM((unsigned long)(source_hash >> 32)),
         ULONG2NUM((unsigned long)(source_hash & 0xffffffff)),
         INT2FIX(node_id),
-        INT2FIX(loc->beg_pos.lineno));
+        INT2NUM(loc->beg_pos.lineno));
     rb_ary_freeze(key);
 
     VALUE structure = RARRAY_AREF(ISEQ_BRANCH_COVERAGE(iseq), 0);
@@ -735,6 +737,14 @@ add_trace_branch_coverage(rb_iseq_t *iseq, LINK_ANCHOR *const seq, const rb_code
 }
 
 #define ISEQ_LAST_LINE(iseq) (ISEQ_COMPILE_DATA(iseq)->last_line)
+
+// last_line is 0 until the first line event, e.g. in an empty body.
+static int
+iseq_synthetic_lineno(const rb_iseq_t *iseq)
+{
+    int lineno = ISEQ_LAST_LINE(iseq);
+    return lineno ? lineno : ISEQ_BODY(iseq)->location.first_lineno;
+}
 
 static int
 validate_label(st_data_t name, st_data_t label, st_data_t arg)
@@ -889,7 +899,7 @@ rb_iseq_compile_callback(rb_iseq_t *iseq, const struct rb_iseq_new_with_callback
 
     (*ifunc->func)(iseq, ret, ifunc->data);
 
-    ADD_SYNTHETIC_INSN(ret, ISEQ_COMPILE_DATA(iseq)->last_line, -1, leave);
+    ADD_SYNTHETIC_INSN(ret, iseq_synthetic_lineno(iseq), -1, leave);
 
     CHECK(iseq_setup_insn(iseq, ret));
     return iseq_setup(iseq, ret);
@@ -993,12 +1003,12 @@ rb_iseq_compile_node(rb_iseq_t *iseq, const NODE *node)
     }
 
     if (ISEQ_BODY(iseq)->type == ISEQ_TYPE_RESCUE || ISEQ_BODY(iseq)->type == ISEQ_TYPE_ENSURE) {
-        NODE dummy_line_node = generate_dummy_line_node(0, -1);
+        NODE dummy_line_node = generate_dummy_line_node(ISEQ_BODY(iseq)->location.first_lineno, -1);
         ADD_GETLOCAL(ret, &dummy_line_node, LVAR_ERRINFO, 0);
         ADD_INSN1(ret, &dummy_line_node, throw, INT2FIX(0) /* continue throw */ );
     }
     else if (!drop_unreachable_return(ret)) {
-        ADD_SYNTHETIC_INSN(ret, ISEQ_COMPILE_DATA(iseq)->last_line, -1, leave);
+        ADD_SYNTHETIC_INSN(ret, iseq_synthetic_lineno(iseq), -1, leave);
     }
 
 #if OPT_SUPPORT_JOKE
@@ -1021,17 +1031,17 @@ rb_iseq_translate_threaded_code(rb_iseq_t *iseq)
     VALUE *encoded = (VALUE *)ISEQ_BODY(iseq)->iseq_encoded;
 
     for (i = 0; i < ISEQ_BODY(iseq)->iseq_size; /* */ ) {
-        int insn = (int)ISEQ_BODY(iseq)->iseq_encoded[i];
+        int insn = (int)vm_insn_unpack_insn(encoded[i]);
         int len = insn_len(insn);
-        encoded[i] = (VALUE)table[insn];
+        encoded[i] = vm_insn_repack_insn(encoded[i], (VALUE)table[insn]);
         i += len;
     }
 #endif
     FL_SET((VALUE)iseq, ISEQ_TRANSLATED);
 
 #if USE_YJIT
-    rb_yjit_live_iseq_count++;
-    rb_yjit_iseq_alloc_count++;
+    ATOMIC_U64_FETCH_ADD_RELAXED(rb_yjit_live_iseq_count, 1);
+    ATOMIC_U64_FETCH_ADD_RELAXED(rb_yjit_iseq_alloc_count, 1);
 #endif
 
     return COMPILE_OK;
@@ -1273,9 +1283,9 @@ ELEM_SWAP(LINK_ELEMENT *first, LINK_ELEMENT *second)
         // [Bug #22299] If both instructions are on the same line and the first one carries
         // a line event we need to swap the event as well.
         if (first_insn->insn_info.line_no == second_insn->insn_info.line_no) {
-            rb_event_flag_t mask = (RUBY_EVENT_LINE | RUBY_EVENT_COVERAGE_LINE);
-            rb_event_flag_t first_events = first_insn->insn_info.events & mask;
-            rb_event_flag_t second_events = second_insn->insn_info.events & mask;
+            rb_iseq_events_t mask = (RUBY_EVENT_LINE | RUBY_EVENT_COVERAGE_LINE);
+            rb_iseq_events_t first_events = first_insn->insn_info.events & mask;
+            rb_iseq_events_t second_events = second_insn->insn_info.events & mask;
             first_insn->insn_info.events = (first_insn->insn_info.events & ~mask) | second_events;
             second_insn->insn_info.events = (second_insn->insn_info.events & ~mask) | first_events;
         }
@@ -1385,7 +1395,7 @@ debug_list(ISEQ_ARG_DECLARE LINK_ANCHOR *const anchor, LINK_ELEMENT *cur)
 #endif
 
 static TRACE *
-new_trace_body(rb_iseq_t *iseq, rb_event_flag_t event, long data)
+new_trace_body(rb_iseq_t *iseq, rb_iseq_events_t event, long data)
 {
     TRACE *trace = compile_data_alloc_trace(iseq);
 
@@ -1412,6 +1422,7 @@ new_label_body(rb_iseq_t *iseq, long line)
     labelobj->set = 0;
     labelobj->rescued = LABEL_RESCUE_NONE;
     labelobj->unremovable = 0;
+    labelobj->sp_from_jump = 0;
     labelobj->position = -1;
     return labelobj;
 }
@@ -1438,7 +1449,6 @@ iseq_insn_each_markable_object(INSN *insn, void (*func)(VALUE *, VALUE), VALUE d
           case TS_CDHASH:
           case TS_ISEQ:
           case TS_VALUE:
-          case TS_IC: // constant path array
           case TS_CALLDATA: // ci is stored.
             func(&OPERAND_AT(insn, j), data);
             break;
@@ -1585,7 +1595,7 @@ new_child_iseq(rb_iseq_t *iseq, const NODE *const node,
     debugs("[new_child_iseq]> ---------------------------------------\n");
     int isolated_depth = ISEQ_COMPILE_DATA(iseq)->isolated_depth;
     ret_iseq = rb_iseq_new_with_opt(ast_value, name,
-                                    rb_iseq_path(iseq), rb_iseq_realpath(iseq),
+                                    ISEQ_BODY(iseq)->location.pathobj, rb_iseq_realpath(iseq),
                                     line_no, parent,
                                     isolated_depth ? isolated_depth + 1 : 0,
                                     type, ISEQ_COMPILE_DATA(iseq)->option,
@@ -1602,7 +1612,7 @@ new_child_iseq_with_callback(rb_iseq_t *iseq, const struct rb_iseq_new_with_call
 
     debugs("[new_child_iseq_with_callback]> ---------------------------------------\n");
     ret_iseq = rb_iseq_new_with_callback(ifunc, name,
-                                 rb_iseq_path(iseq), rb_iseq_realpath(iseq),
+                                 ISEQ_BODY(iseq)->location.pathobj, rb_iseq_realpath(iseq),
                                  line_no, parent, type, ISEQ_COMPILE_DATA(iseq)->option);
     debugs("[new_child_iseq_with_callback]< ---------------------------------------\n");
     return ret_iseq;
@@ -1684,7 +1694,14 @@ iseq_insert_nop_between_end_and_cont(rb_iseq_t *iseq)
 
             for (e = end; e && (IS_LABEL(e) || IS_TRACE(e)); e = e->next) {
                 if (e == cont) {
-                    INSN *nop = new_insn_core(iseq, 0, -1, BIN(nop), 0, 0);
+                    int lineno = ISEQ_BODY(iseq)->location.first_lineno;
+                    for (LINK_ELEMENT *prev = end; prev; prev = prev->prev) {
+                        if (IS_INSN(prev)) {
+                            lineno = ((INSN *)prev)->insn_info.line_no;
+                            break;
+                        }
+                    }
+                    INSN *nop = new_insn_core(iseq, lineno, -1, BIN(nop), 0, 0);
                     ELEM_INSERT_NEXT(end, &nop->link);
                     break;
                 }
@@ -1757,11 +1774,6 @@ iseq_setup(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
         ruby_xfree_sized(ISEQ_BODY(iseq)->catch_table, iseq_catch_table_bytes(ISEQ_BODY(iseq)->catch_table->size));
         ISEQ_BODY(iseq)->catch_table = NULL;
     }
-
-#if VM_INSN_INFO_TABLE_IMPL == 2
-    debugs("[compile step 7 (rb_iseq_insns_info_encode_positions)] \n");
-    rb_iseq_insns_info_encode_positions(iseq);
-#endif
 
     if (compile_debug > 1) {
         VALUE str = rb_iseq_disasm(iseq);
@@ -1897,7 +1909,7 @@ access_outer_variables(const rb_iseq_t *iseq, int level, ID id, bool write)
         struct rb_id_table *ovs = ISEQ_BODY(iseq)->outer_variables;
 
         if (!ovs) {
-            ovs = ISEQ_BODY(iseq)->outer_variables = rb_id_table_create(8);
+            ovs = ISEQ_BODY(iseq)->outer_variables = rb_id_table_create(0);
         }
 
         if (rb_id_table_lookup(ISEQ_BODY(iseq)->outer_variables, id, &val)) {
@@ -2015,10 +2027,10 @@ iseq_calc_param_size(rb_iseq_t *iseq)
             body->param.size = body->param.keyword->bits_start + 1;
         }
         else if (body->param.flags.has_post) {
-            body->param.size = body->param.post_start + body->param.post_num;
+            body->param.size = rb_iseq_param_post_start(body) + body->param.post_num;
         }
         else if (body->param.flags.has_rest) {
-            body->param.size = body->param.rest_start + 1;
+            body->param.size = rb_iseq_param_rest_start(body) + 1;
         }
         else if (body->param.flags.has_opt) {
             body->param.size = body->param.lead_num + body->param.opt_num;
@@ -2041,13 +2053,16 @@ iseq_set_arguments_keywords(rb_iseq_t *iseq, LINK_ANCHOR *const optargs,
     struct rb_iseq_param_keyword *keyword;
     const VALUE default_values = rb_ary_hidden_new(1);
     const VALUE complex_mark = rb_str_tmp_new(0);
-    int kw = 0, rkw = 0, di = 0, i;
+    int kw = 0, rkw = 0, i;
 
     body->param.flags.has_kw = TRUE;
     body->param.keyword = keyword = ZALLOC_N(struct rb_iseq_param_keyword, 1);
 
     while (node) {
         kw++;
+        if (get_nd_value(node->nd_body) == NODE_SPECIAL_REQUIRED_KEYWORD) {
+            rkw++;
+        }
         node = node->nd_next;
     }
     if (kw > VM_CALL_KW_LEN_MAX) {
@@ -2056,16 +2071,24 @@ iseq_set_arguments_keywords(rb_iseq_t *iseq, LINK_ANCHOR *const optargs,
     }
     arg_size += kw;
     keyword->bits_start = arg_size++;
+    keyword->num = kw;
+    keyword->required_num = rkw;
+    keyword->table = &body->local_table[keyword->bits_start - keyword->num];
+
+    if (RNODE_DVAR(args->kw_rest_arg)->nd_vid != 0) {
+        ID kw_id = ISEQ_BODY(iseq)->local_table[arg_size];
+        keyword->rest_start = arg_size++;
+        body->param.flags.has_kwrest = TRUE;
+
+        if (kw_id == idPow) body->param.flags.anon_kwrest = TRUE;
+    }
 
     node = args->kw_args;
     while (node) {
         const NODE *val_node = get_nd_value(node->nd_body);
         VALUE dv;
 
-        if (val_node == NODE_SPECIAL_REQUIRED_KEYWORD) {
-            ++rkw;
-        }
-        else {
+        if (val_node != NODE_SPECIAL_REQUIRED_KEYWORD) {
             switch (nd_type(val_node)) {
               case NODE_SYM:
                 dv = rb_node_sym_string_val(val_node);
@@ -2105,24 +2128,11 @@ iseq_set_arguments_keywords(rb_iseq_t *iseq, LINK_ANCHOR *const optargs,
                 dv = complex_mark;
             }
 
-            keyword->num = ++di;
             rb_ary_push(default_values, dv);
         }
 
         node = node->nd_next;
     }
-
-    keyword->num = kw;
-
-    if (RNODE_DVAR(args->kw_rest_arg)->nd_vid != 0) {
-        ID kw_id = ISEQ_BODY(iseq)->local_table[arg_size];
-        keyword->rest_start = arg_size++;
-        body->param.flags.has_kwrest = TRUE;
-
-        if (kw_id == idPow) body->param.flags.anon_kwrest = TRUE;
-    }
-    keyword->required_num = rkw;
-    keyword->table = &body->local_table[keyword->bits_start - keyword->num];
 
     if (RARRAY_LEN(default_values)) {
         VALUE *dvs = ALLOC_N(VALUE, RARRAY_LEN(default_values));
@@ -2224,21 +2234,17 @@ iseq_set_arguments(rb_iseq_t *iseq, LINK_ANCHOR *const optargs, const NODE *cons
         }
 
         if (rest_id) {
-            body->param.rest_start = arg_size++;
+            RUBY_ASSERT(rb_iseq_param_rest_start(body) == arg_size);
+            arg_size++;
             body->param.flags.has_rest = TRUE;
             if (rest_id == '*') body->param.flags.anon_rest = TRUE;
-            RUBY_ASSERT(body->param.rest_start != -1);
         }
 
         if (args->first_post_arg) {
-            body->param.post_start = arg_size;
+            RUBY_ASSERT(rb_iseq_param_post_start(body) == arg_size);
             body->param.post_num = args->post_args_num;
             body->param.flags.has_post = TRUE;
             arg_size += args->post_args_num;
-
-            if (body->param.flags.has_rest) { /* TODO: why that? */
-                body->param.post_start = body->param.rest_start + 1;
-            }
         }
 
         if (args->kw_args) {
@@ -2500,7 +2506,6 @@ get_cvar_ic_value(rb_iseq_t *iseq,ID id)
 
 #define BADINSN_ERROR \
     (SIZED_FREE_N(generated_iseq, generated_iseq_size), \
-     SIZED_FREE_N(insns_info, insns_info_size), \
      BADINSN_DUMP(anchor, list, NULL), \
      COMPILE_ERROR)
 
@@ -2582,6 +2587,12 @@ fix_sp_depth(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
             {
                 LABEL *lobj = (LABEL *)list;
                 if (lobj->sp == -1) {
+                    /* The loop's catch prologue starts at the depth of its
+                     * entry jump, even when jump threading bypasses it. */
+                    LINK_ELEMENT *prev = list->prev;
+                    if (lobj->sp_from_jump && IS_INSN(prev) && IS_INSN_ID(prev, jump)) {
+                        sp = ((LABEL *)OPERAND_AT(prev, 0))->sp;
+                    }
                     lobj->sp = sp;
                 }
                 else {
@@ -2624,20 +2635,27 @@ fix_sp_depth(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
     return stack_max;
 }
 
+static void
+add_node_id(uint8_t *node_ids, unsigned int *node_ids_size, int node_id, int *prev_node_id)
+{
+    int delta = node_id - *prev_node_id;
+    uint32_t zz = ((uint32_t)delta << 1) ^ (uint32_t)(delta >> 31);
+    *prev_node_id = node_id;
+    do {
+        uint8_t byte = zz & 0x7f;
+        zz >>= 7;
+        node_ids[(*node_ids_size)++] = zz ? (byte | 0x80) : byte;
+    } while (zz);
+}
+
 static int
 add_insn_info(struct iseq_insn_info_entry *insns_info, unsigned int *positions,
               int insns_info_index, int code_index, const INSN *iobj)
 {
     if (insns_info_index == 0 ||
         insns_info[insns_info_index-1].line_no != iobj->insn_info.line_no ||
-#ifdef USE_ISEQ_NODE_ID
-        insns_info[insns_info_index-1].node_id != iobj->insn_info.node_id ||
-#endif
         insns_info[insns_info_index-1].events  != iobj->insn_info.events) {
         insns_info[insns_info_index].line_no    = iobj->insn_info.line_no;
-#ifdef USE_ISEQ_NODE_ID
-        insns_info[insns_info_index].node_id    = iobj->insn_info.node_id;
-#endif
         insns_info[insns_info_index].events     = iobj->insn_info.events;
         positions[insns_info_index]             = code_index;
         return TRUE;
@@ -2650,34 +2668,54 @@ add_adjust_info(struct iseq_insn_info_entry *insns_info, unsigned int *positions
                 int insns_info_index, int code_index, const ADJUST *adjust)
 {
     insns_info[insns_info_index].line_no    = adjust->line_no;
-    insns_info[insns_info_index].node_id    = -1;
     insns_info[insns_info_index].events     = 0;
     positions[insns_info_index]             = code_index;
     return TRUE;
 }
 
-static ID *
-array_to_idlist(VALUE arr)
-{
-    RUBY_ASSERT(RB_TYPE_P(arr, T_ARRAY));
-    rb_len_t size = RARRAY_LEN(arr);
-    ID *ids = (ID *)ALLOC_N(ID, size + 1);
-    for (rb_len_t i = 0; i < size; i++) {
-        VALUE sym = RARRAY_AREF(arr, i);
-        ids[i] = SYM2ID(sym);
-    }
-    ids[size] = 0;
-    return ids;
-}
+struct ic_site {
+    rb_const_path_t path;
+    unsigned int index;
+};
 
-static VALUE
-idlist_to_array(const ID *ids)
+static unsigned int
+dedup_const_path_ics(struct ic_site *sites, unsigned int count)
 {
-    VALUE arr = rb_ary_new();
-    while (*ids) {
-        rb_ary_push(arr, ID2SYM(*ids++));
+    unsigned int distinct = 0;
+
+    if (count <= 32) {
+        for (unsigned int i = 0; i < count; i++) {
+            unsigned int j;
+            for (j = 0; j < i; j++) {
+                if (sites[i].path == sites[j].path) {
+                    break;
+                }
+            }
+
+            if (j == i) { // no match
+                sites[i].index = distinct++;
+            }
+            else { // match
+                sites[i].index = sites[j].index;
+            }
+        }
     }
-    return arr;
+    else {
+        st_table table;
+        st_init_existing_numtable_with_size(&table, count);
+
+        for (unsigned int i = 0; i < count; i++) {
+            st_data_t index;
+            if (!st_lookup(&table, (st_data_t)sites[i].path, &index)) {
+                index = distinct++;
+                st_insert(&table, (st_data_t)sites[i].path, index);
+            }
+            sites[i].index = (unsigned int)index;
+        }
+        st_free_embedded_table(&table);
+    }
+
+    return distinct;
 }
 
 /**
@@ -2688,13 +2726,15 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
 {
     struct iseq_insn_info_entry *insns_info;
     struct rb_iseq_constant_body *const body = ISEQ_BODY(iseq);
-    unsigned int *positions;
     LINK_ELEMENT *list;
     VALUE *generated_iseq;
-    rb_event_flag_t events = 0;
+    rb_iseq_events_t events = 0;
     long data = 0;
 
     int insn_num, code_index, insns_info_index, sp = 0;
+    VALUE ic_site_buf = 0;
+    unsigned int ic_site_count = 0, ic_site_cursor = 0;
+    struct ic_site *ic_sites = ALLOCV_N(struct ic_site, ic_site_buf, body->ic_size);
     int stack_max = fix_sp_depth(iseq, anchor);
 
     if (stack_max < 0) return COMPILE_NG;
@@ -2709,6 +2749,14 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                 /* update sp */
                 sp = calc_sp_depth(sp, iobj);
                 insn_num++;
+                if (iobj->insn_id == BIN(opt_getconstant_path)) {
+                    if (UNLIKELY(ic_site_count >= body->ic_size)) {
+                        COMPILE_ERROR(iseq, iobj->insn_info.line_no,
+                                      "iseq_set_sequence: ic_index overflow: size: %d", body->ic_size);
+                        return COMPILE_NG;
+                    }
+                    ic_sites[ic_site_count++].path = (rb_const_path_t)OPERAND_AT(iobj, 0);
+                }
                 events = iobj->insn_info.events |= events;
                 if (ISEQ_COVERAGE(iseq)) {
                     if (ISEQ_LINE_COVERAGE(iseq) && (events & RUBY_EVENT_COVERAGE_LINE) &&
@@ -2753,14 +2801,14 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
           case ISEQ_ELEMENT_ADJUST:
             {
                 ADJUST *adjust = (ADJUST *)list;
-                if (adjust->line_no != -1) {
-                    int orig_sp = sp;
-                    sp = adjust->label ? adjust->label->sp : 0;
-                    if (orig_sp - sp > 0) {
-                        if (orig_sp - sp > 1) code_index++; /* 1 operand */
-                        code_index++; /* insn */
-                        insn_num++;
-                    }
+                int orig_sp = sp;
+                /* A restore changes the stack depth even though it emits no
+                 * instructions. */
+                sp = adjust->label ? adjust->label->sp : 0;
+                if (adjust->line_no != -1 && orig_sp > sp) {
+                    if (orig_sp - sp > 1) code_index++; /* 1 operand */
+                    code_index++; /* insn */
+                    insn_num++;
                 }
                 break;
             }
@@ -2768,17 +2816,23 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
         }
     }
 
+    body->ic_size = dedup_const_path_ics(ic_sites, ic_site_count);
+
     /* make instruction sequence */
     const int generated_iseq_size = code_index;
     generated_iseq = ALLOC_N(VALUE, code_index);
 
-    const int insns_info_size = insn_num;
-    insns_info = ALLOC_N(struct iseq_insn_info_entry, insn_num);
+    VALUE insns_info_buf;
+    insns_info = ALLOCV_N(struct iseq_insn_info_entry, insns_info_buf, insn_num);
 
-    const int positions_size = insn_num;
-    positions = ALLOC_N(unsigned int, insn_num);
+    VALUE positions_buf;
+    unsigned int *positions = ALLOCV_N(unsigned int, positions_buf, insn_num);
+    VALUE node_ids_buf;
+    uint8_t *node_ids = ALLOCV_N(uint8_t, node_ids_buf, (size_t)insn_num * 5);
+    unsigned int node_ids_size = 0;
+    int prev_node_id = 0;
     if (ISEQ_IS_SIZE(body)) {
-        body->is_entries = ZALLOC_N(union iseq_inline_storage_entry, ISEQ_IS_SIZE(body));
+        body->is_entries = ZALLOC_N(char, ISEQ_IS_BYTESIZE(body));
     }
     else {
         body->is_entries = NULL;
@@ -2881,19 +2935,12 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                             }
                             break;
                         }
-                      /* [ TS_IVC | TS_ICVARC | TS_ISE | TS_IC ] */
+                      /* [ TS_IVC | TS_ICVARC | TS_IC ] */
                       case TS_IC: /* inline cache: constants */
                         {
-                            unsigned int ic_index = ISEQ_COMPILE_DATA(iseq)->ic_index++;
-                            IC ic = &ISEQ_IS_ENTRY_START(body, type)[ic_index].ic_cache;
-                            if (UNLIKELY(ic_index >= body->ic_size)) {
-                                BADINSN_DUMP(anchor, &iobj->link, 0);
-                                COMPILE_ERROR(iseq, iobj->insn_info.line_no,
-                                              "iseq_set_sequence: ic_index overflow: index: %d, size: %d",
-                                              ic_index, ISEQ_IS_SIZE(body));
-                            }
-
-                            ic->segments = array_to_idlist(operands[j]);
+                            const struct ic_site *site = &ic_sites[ic_site_cursor++];
+                            IC ic = ISEQ_IS_ENTRY(body, type, site->index);
+                            ic->const_path = site->path;
 
                             generated_iseq[code_index + 1 + j] = (VALUE)ic;
                         }
@@ -2902,29 +2949,26 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                         {
                             unsigned int ic_index = FIX2UINT(operands[j]);
 
-                            IVC cache = ((IVC)&body->is_entries[ic_index]);
+                            IVC cache = ISEQ_IS_ENTRY(body, type, ic_index);
 
                             if (insn == BIN(setinstancevariable)) {
-                                cache->iv_set_name = SYM2ID(operands[j - 1]);
                                 cache->value = IVAR_CACHE_INIT;
                             }
                             else {
-                                cache->iv_set_name = 0;
                                 cache->value = rb_getivar_cache_pack(ROOT_SHAPE_ID, ATTR_INDEX_NOT_SET);
                             }
                         }
-                      case TS_ISE: /* inline storage entry: `once` insn */
                       case TS_ICVARC: /* inline cvar cache */
                         {
                             unsigned int ic_index = FIX2UINT(operands[j]);
-                            IC ic = &ISEQ_IS_ENTRY_START(body, type)[ic_index].ic_cache;
+                            void *entry = ISEQ_IS_ENTRY(body, type, ic_index);
                             if (UNLIKELY(ic_index >= ISEQ_IS_SIZE(body))) {
                                 BADINSN_DUMP(anchor, &iobj->link, 0);
                                 COMPILE_ERROR(iseq, iobj->insn_info.line_no,
                                               "iseq_set_sequence: ic_index overflow: index: %d, size: %d",
                                               ic_index, ISEQ_IS_SIZE(body));
                             }
-                            generated_iseq[code_index + 1 + j] = (VALUE)ic;
+                            generated_iseq[code_index + 1 + j] = (VALUE)entry;
 
                             break;
                         }
@@ -2954,6 +2998,7 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                     }
                 }
                 if (add_insn_info(insns_info, positions, insns_info_index, code_index, iobj)) insns_info_index++;
+                add_node_id(node_ids, &node_ids_size, iobj->insn_info.node_id, &prev_node_id);
                 code_index += len;
                 break;
             }
@@ -2989,6 +3034,7 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                                           "iseq_set_sequence: adjust bug (ISEQ_ELEMENT_ADJUST must not be the first in iseq)");
                         }
                         if (add_adjust_info(insns_info, positions, insns_info_index, code_index, adjust)) insns_info_index++;
+                        add_node_id(node_ids, &node_ids_size, -1, &prev_node_id);
                     }
                     if (diff > 1) {
                         generated_iseq[code_index++] = BIN(adjuststack);
@@ -3000,8 +3046,6 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
                     else if (diff < 0) {
                         int label_no = adjust->label ? adjust->label->label_no : -1;
                         SIZED_FREE_N(generated_iseq, generated_iseq_size);
-                        SIZED_FREE_N(insns_info, insns_info_size);
-                        SIZED_FREE_N(positions, positions_size);
                         if (ISEQ_MBITS_BUFLEN(code_size) > 1) {
                             SIZED_FREE_N(mark_offset_bits, ISEQ_MBITS_BUFLEN(code_index));
                         }
@@ -3039,16 +3083,12 @@ iseq_set_sequence(rb_iseq_t *iseq, LINK_ANCHOR *const anchor)
         }
     }
 
-    /* get rid of memory leak when REALLOC failed */
-    body->insns_info.body = insns_info;
-    body->insns_info.positions_or_succ_index_table.positions = positions;
+    rb_iseq_insn_info_setup(body, insns_info, positions, insns_info_index, node_ids, node_ids_size);
+    ALLOCV_END(node_ids_buf);
+    ALLOCV_END(insns_info_buf);
+    ALLOCV_END(positions_buf);
 
-    SIZED_REALLOC_N(insns_info, struct iseq_insn_info_entry, insns_info_index, insns_info_size);
-    body->insns_info.body = insns_info;
-    SIZED_REALLOC_N(positions, unsigned int, insns_info_index, positions_size);
-    body->insns_info.positions_or_succ_index_table.positions = positions;
-    body->insns_info.size = insns_info_index;
-
+    ALLOCV_END(ic_site_buf);
     return COMPILE_OK;
 }
 
@@ -3068,7 +3108,7 @@ static int
 iseq_set_exception_table(rb_iseq_t *iseq)
 {
     const VALUE *tptr, *ptr;
-    unsigned int tlen, i;
+    unsigned int tlen, i, table_size = 0;
     struct iseq_catch_table_entry *entry;
 
     ISEQ_BODY(iseq)->catch_table = NULL;
@@ -3083,24 +3123,34 @@ iseq_set_exception_table(rb_iseq_t *iseq)
         table->size = tlen;
 
         for (i = 0; i < table->size; i++) {
-            int pos;
             ptr = RARRAY_CONST_PTR(tptr[i]);
-            entry = UNALIGNED_MEMBER_PTR(table, entries[i]);
+            int start = label_get_position((LABEL *)(ptr[1] & ~1));
+            int end = label_get_position((LABEL *)(ptr[2] & ~1));
+            int cont = 0;
+            int sp = 0;
+            if (start < 0 || end < 0) {
+                if ((ptr[0] & 0xffff) != CATCH_TYPE_ENSURE) continue;
+                if (start < 0) start = 0;
+                if (end < 0) end = 0;
+            }
+            if (ptr[4]) {
+                LABEL *lobj = (LABEL *)(ptr[4] & ~1);
+                cont = label_get_position(lobj);
+                if (cont < 0) continue;
+                sp = label_get_sp(lobj);
+            }
+
+            entry = UNALIGNED_MEMBER_PTR(table, entries[table_size++]);
             entry->type = (enum rb_catch_type)(ptr[0] & 0xffff);
-            pos = label_get_position((LABEL *)(ptr[1] & ~1));
-            RUBY_ASSERT(pos >= 0);
-            entry->start = (unsigned int)pos;
-            pos = label_get_position((LABEL *)(ptr[2] & ~1));
-            RUBY_ASSERT(pos >= 0);
-            entry->end = (unsigned int)pos;
+            entry->start = (unsigned int)start;
+            entry->end = (unsigned int)end;
             entry->iseq = (rb_iseq_t *)ptr[3];
             RB_OBJ_WRITTEN(iseq, Qundef, entry->iseq);
 
             /* stack depth */
             if (ptr[4]) {
-                LABEL *lobj = (LABEL *)(ptr[4] & ~1);
-                entry->cont = label_get_position(lobj);
-                entry->sp = label_get_sp(lobj);
+                entry->cont = (unsigned int)cont;
+                entry->sp = sp;
 
                 /* TODO: Dirty Hack!  Fix me */
                 if (entry->type == CATCH_TYPE_RESCUE ||
@@ -3113,6 +3163,14 @@ iseq_set_exception_table(rb_iseq_t *iseq)
             else {
                 entry->cont = 0;
             }
+        }
+        table->size = table_size;
+        if (table_size == 0) {
+            ruby_xfree_sized(table, iseq_catch_table_bytes(tlen));
+            table = NULL;
+        }
+        else if (table_size < tlen) {
+            table = ruby_xrealloc(table, iseq_catch_table_bytes(table_size));
         }
         ISEQ_BODY(iseq)->catch_table = table;
         RB_OBJ_WRITE(iseq, &ISEQ_COMPILE_DATA(iseq)->catch_table_ary, 0); /* free */
@@ -3151,7 +3209,7 @@ get_destination_insn(INSN *iobj)
 {
     LABEL *lobj = (LABEL *)OPERAND_AT(iobj, 0);
     LINK_ELEMENT *list;
-    rb_event_flag_t events = 0;
+    rb_iseq_events_t events = 0;
 
     list = lobj->link.next;
     while (list) {
@@ -4934,6 +4992,14 @@ compile_block(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *node, int pop
     return COMPILE_OK;
 }
 
+static void
+compile_file_path(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, int frozen_string_literal)
+{
+    ADD_INSN1(ret, node, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+    ADD_INSN1(ret, node, putobject, INT2FIX(frozen_string_literal));
+    ADD_SEND(ret, node, id_core_iseq_path, INT2FIX(1));
+}
+
 static int
 compile_dstr(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node)
 {
@@ -5186,7 +5252,6 @@ compile_keyword_arg(rb_iseq_t *iseq, LINK_ANCHOR *const ret,
 {
     RUBY_ASSERT(nd_type_p(root_node, NODE_HASH));
     RUBY_ASSERT(kw_arg_ptr != NULL);
-    RUBY_ASSERT(flag != NULL);
 
     if (RNODE_HASH(root_node)->nd_head && nd_type_p(RNODE_HASH(root_node)->nd_head, NODE_LIST)) {
         const NODE *node = RNODE_HASH(root_node)->nd_head;
@@ -5270,7 +5335,7 @@ compile_args(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *node, NODE **k
             *kwnode_ptr = RNODE_LIST(node)->nd_head;
         }
         else {
-            RUBY_ASSERT(!keyword_node_p(RNODE_LIST(node)->nd_head));
+            // A keyword hash in a non-final position is a positional value.
             NO_CHECK(COMPILE_(ret, "array element", RNODE_LIST(node)->nd_head, FALSE));
         }
     }
@@ -5301,7 +5366,6 @@ static_literal_node_p(const NODE *node, const rb_iseq_t *iseq, bool hash_key)
       case NODE_FALSE:
         return TRUE;
       case NODE_STR:
-      case NODE_FILE:
         return hash_key || frozen_string_literal_p(iseq);
       default:
         return FALSE;
@@ -5725,8 +5789,6 @@ rb_node_case_when_optimizable_literal(const NODE *const node)
         return rb_node_line_lineno_val(node);
       case NODE_STR:
         return rb_node_str_string_val(node);
-      case NODE_FILE:
-        return rb_node_file_path_val(node);
     }
     return Qundef;
 }
@@ -5746,7 +5808,7 @@ when_vals(rb_iseq_t *iseq, LINK_ANCHOR *const cond_seq, const NODE *vals,
             cdhash_aset_if_missing(literals, lit, (VALUE)(l1));
         }
 
-        if (nd_type_p(val, NODE_STR) || nd_type_p(val, NODE_FILE)) {
+        if (nd_type_p(val, NODE_STR)) {
             debugp_param("nd_lit", get_string_value(val));
             lit = get_string_value(val);
             ADD_INSN1(cond_seq, val, putobject, lit);
@@ -6252,29 +6314,56 @@ compile_massign(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node,
     return COMPILE_OK;
 }
 
-static VALUE
-collect_const_segments(rb_iseq_t *iseq, const NODE *node)
+static size_t
+constant_path_size(const NODE *node, bool *absolute)
 {
-    VALUE arr = rb_ary_new();
-    for (;;) {
+    size_t size = 1;
+    while (true) {
         switch (nd_type(node)) {
           case NODE_CONST:
-            rb_ary_unshift(arr, ID2SYM(RNODE_CONST(node)->nd_vid));
-            RB_OBJ_SET_SHAREABLE(arr);
-            return arr;
+            return size;
           case NODE_COLON3:
-            rb_ary_unshift(arr, ID2SYM(RNODE_COLON3(node)->nd_mid));
-            rb_ary_unshift(arr, ID2SYM(idNULL));
-            RB_OBJ_SET_SHAREABLE(arr);
-            return arr;
+            *absolute = true;
+            return size;
           case NODE_COLON2:
-            rb_ary_unshift(arr, ID2SYM(RNODE_COLON2(node)->nd_mid));
             node = RNODE_COLON2(node)->nd_head;
+            size++;
             break;
           default:
-            return Qfalse;
+            return 0;
         }
     }
+}
+
+static rb_const_path_t
+compile_const_path(rb_iseq_t *iseq, const NODE *node)
+{
+    bool absolute = false;
+    size_t size = constant_path_size(node, &absolute);
+    if (size == 0) {
+        return 0;
+    }
+
+    VALUE buf_v;
+    ID *ids = ALLOCV_N(ID, buf_v, size);
+
+    for (size_t i = size; i > 0; i--) {
+        switch (nd_type(node)) {
+          case NODE_CONST:
+            ids[i - 1] = RNODE_CONST(node)->nd_vid;
+            break;
+          case NODE_COLON3:
+            ids[i - 1] = RNODE_COLON3(node)->nd_mid;
+            break;
+          default:
+            ids[i - 1] = RNODE_COLON2(node)->nd_mid;
+            node = RNODE_COLON2(node)->nd_head;
+            break;
+        }
+    }
+    rb_const_path_t const_path = rb_const_path_from_ids(absolute, ids, size);
+    ALLOCV_END(buf_v);
+    return const_path;
 }
 
 static int
@@ -6710,16 +6799,26 @@ add_ensure_range(rb_iseq_t *iseq, struct ensure_range *erange,
 }
 
 static bool
+has_ensure_iseq(const rb_iseq_t *iseq)
+{
+    const struct iseq_compile_data_ensure_node_stack *e;
+    for (e = ISEQ_COMPILE_DATA(iseq)->ensure_node_stack; e; e = e->prev) {
+        if (e->ensure_node) return true;
+    }
+    return false;
+}
+
+static bool
 can_add_ensure_iseq(const rb_iseq_t *iseq)
 {
-    struct iseq_compile_data_ensure_node_stack *e;
-    if (ISEQ_COMPILE_DATA(iseq)->in_rescue && (e = ISEQ_COMPILE_DATA(iseq)->ensure_node_stack) != NULL) {
-        while (e) {
-            if (e->ensure_node) return false;
-            e = e->prev;
-        }
-    }
-    return true;
+    return !ISEQ_COMPILE_DATA(iseq)->in_rescue || !has_ensure_iseq(iseq);
+}
+
+static bool
+can_inline_return(const rb_iseq_t *iseq, enum rb_iseq_type type)
+{
+    return type == ISEQ_TYPE_METHOD &&
+        ((!ISEQ_COMPILE_DATA(iseq)->in_rescue && !ISEQ_COMPILE_DATA(iseq)->redo_label) || !has_ensure_iseq(iseq));
 }
 
 static void
@@ -6790,7 +6889,7 @@ static void
 compile_single_keyword_splat_mutable(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
                                      NODE *kwnode, unsigned int *flag_ptr)
 {
-    *flag_ptr |= VM_CALL_KW_SPLAT_MUT;
+    if (flag_ptr) *flag_ptr |= VM_CALL_KW_SPLAT_MUT;
     ADD_INSN1(args, argn, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
     ADD_INSN1(args, argn, newhash, INT2FIX(0));
     compile_hash(iseq, args, kwnode, TRUE, FALSE);
@@ -6816,7 +6915,7 @@ setup_args_core(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
         RUBY_ASSERT(flag_ptr == NULL || (*flag_ptr & VM_CALL_ARGS_SPLAT) == 0);
 
         if (kwnode) {
-            if (compile_keyword_arg(iseq, args, kwnode, kwarg_ptr, flag_ptr)) {
+            if (kwarg_ptr && compile_keyword_arg(iseq, args, kwnode, kwarg_ptr, flag_ptr)) {
                 len -= 1;
             }
             else {
@@ -6824,7 +6923,7 @@ setup_args_core(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
                     compile_single_keyword_splat_mutable(iseq, args, argn, kwnode, flag_ptr);
                 }
                 else {
-                    compile_hash(iseq, args, kwnode, TRUE, FALSE);
+                    compile_hash(iseq, args, kwnode, kwarg_ptr != NULL, FALSE);
                 }
             }
         }
@@ -6867,10 +6966,16 @@ setup_args_core(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
 
         // f(..., *a, ..., k1:1, ...) #=> f(..., *[*a, ...], **{k1:1, ...})
         if (kwnode) {
-            // kwsplat
-            *flag_ptr |= VM_CALL_KW_SPLAT;
-            compile_hash(iseq, args, kwnode, TRUE, FALSE);
-            argc += 1;
+            compile_hash(iseq, args, kwnode, flag_ptr != NULL, FALSE);
+            if (flag_ptr) {
+                // Pass keyword arguments to the method call.
+                *flag_ptr |= VM_CALL_KW_SPLAT;
+                argc += 1;
+            }
+            else {
+                // Inside a splat array, this hash is a positional element.
+                ADD_INSN1(args, argn, pushtoarray, INT2FIX(1));
+            }
         }
 
         return argc;
@@ -6896,19 +7001,25 @@ setup_args_core(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
         }
 
         if (kwnode) {
-            // f(*a, k:1)
-            *flag_ptr |= VM_CALL_KW_SPLAT;
+            // At the call site this is f(*a, k:1). While building a splat
+            // array, append the hash as a positional element instead.
+            if (flag_ptr) *flag_ptr |= VM_CALL_KW_SPLAT;
             if (!keyword_node_single_splat_p(kwnode)) {
-                *flag_ptr |= VM_CALL_KW_SPLAT_MUT;
-                compile_hash(iseq, args, kwnode, TRUE, FALSE);
+                if (flag_ptr) *flag_ptr |= VM_CALL_KW_SPLAT_MUT;
+                compile_hash(iseq, args, kwnode, flag_ptr != NULL, FALSE);
             }
             else if (*dup_rest & DUP_SINGLE_KW_SPLAT) {
                 compile_single_keyword_splat_mutable(iseq, args, argn, kwnode, flag_ptr);
             }
             else {
-                compile_hash(iseq, args, kwnode, TRUE, FALSE);
+                compile_hash(iseq, args, kwnode, flag_ptr != NULL, FALSE);
             }
-            argc += 1;
+            if (flag_ptr) {
+                argc += 1;
+            }
+            else {
+                ADD_INSN1(args, argn, pushtoarray, INT2FIX(1));
+            }
         }
 
         return argc;
@@ -6974,6 +7085,7 @@ setup_args(rb_iseq_t *iseq, LINK_ANCHOR *const args, const NODE *argn,
 {
     VALUE ret;
     unsigned int dup_rest = SPLATARRAY_TRUE, initial_dup_rest;
+    RUBY_ASSERT(flag);
 
     if (argn) {
         const NODE *check_arg = nd_type_p(argn, NODE_BLOCK_PASS) ?
@@ -8570,6 +8682,7 @@ compile_loop(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, in
 {
     const int line = (int)nd_line(node);
     const NODE *line_node = node;
+    int result = COMPILE_OK;
 
     LABEL *prev_start_label = ISEQ_COMPILE_DATA(iseq)->start_label;
     LABEL *prev_end_label = ISEQ_COMPILE_DATA(iseq)->end_label;
@@ -8598,6 +8711,7 @@ compile_loop(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, in
         tmp_label = NEW_LABEL(line);
         ADD_INSNL(ret, line_node, jump, tmp_label);
     }
+    adjust_label->sp_from_jump = 1;
     ADD_LABEL(ret, adjust_label);
     ADD_INSN(ret, line_node, putnil);
     ADD_LABEL(ret, next_catch_label);
@@ -8618,17 +8732,26 @@ compile_loop(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, in
         "body",
         branches);
 
-    CHECK(COMPILE_POPPED(ret, "while body", RNODE_WHILE(node)->nd_body));
+    if (!COMPILE_POPPED(ret, "while body", RNODE_WHILE(node)->nd_body)) {
+        result = COMPILE_NG;
+        goto cleanup;
+    }
     ADD_LABEL(ret, next_label);	/* next */
 
     if (type == NODE_WHILE) {
-        CHECK(compile_branch_condition(iseq, ret, RNODE_WHILE(node)->nd_cond,
-                                       redo_label, end_label));
+        if (!compile_branch_condition(iseq, ret, RNODE_WHILE(node)->nd_cond,
+                                      redo_label, end_label)) {
+            result = COMPILE_NG;
+            goto cleanup;
+        }
     }
     else {
         /* until */
-        CHECK(compile_branch_condition(iseq, ret, RNODE_WHILE(node)->nd_cond,
-                                       end_label, redo_label));
+        if (!compile_branch_condition(iseq, ret, RNODE_WHILE(node)->nd_cond,
+                                      end_label, redo_label)) {
+            result = COMPILE_NG;
+            goto cleanup;
+        }
     }
 
     ADD_LABEL(ret, end_label);
@@ -8637,7 +8760,8 @@ compile_loop(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, in
     if (UNDEF_P(RNODE_WHILE(node)->nd_state)) {
         /* ADD_INSN(ret, line_node, putundef); */
         COMPILE_ERROR(ERROR_ARGS "unsupported: putundef");
-        return COMPILE_NG;
+        result = COMPILE_NG;
+        goto cleanup;
     }
     else {
         ADD_INSN(ret, line_node, putnil);
@@ -8656,12 +8780,13 @@ compile_loop(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, in
     ADD_CATCH_ENTRY(CATCH_TYPE_REDO, redo_label, break_label, NULL,
                     ISEQ_COMPILE_DATA(iseq)->redo_label);
 
+  cleanup:
     ISEQ_COMPILE_DATA(iseq)->start_label = prev_start_label;
     ISEQ_COMPILE_DATA(iseq)->end_label = prev_end_label;
     ISEQ_COMPILE_DATA(iseq)->redo_label = prev_redo_label;
     ISEQ_COMPILE_DATA(iseq)->loopval_popped = prev_loopval_popped;
-    ISEQ_COMPILE_DATA(iseq)->ensure_node_stack = ISEQ_COMPILE_DATA(iseq)->ensure_node_stack->prev;
-    return COMPILE_OK;
+    ISEQ_COMPILE_DATA(iseq)->ensure_node_stack = enl.prev;
+    return result;
 }
 
 static int
@@ -9088,9 +9213,19 @@ compile_resbody(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node,
 }
 
 static int
+stmts_first_lineno(const NODE *stmts)
+{
+    // nd_line is the condition's line in a multi-line `stmt if cond`, while a
+    // `begin; rescue; end` statement has the `begin` line but nd_loc after it.
+    const NODE *first = nd_type_p(stmts, NODE_BLOCK) ? RNODE_BLOCK(stmts)->nd_head : stmts;
+    const int line = nd_first_lineno(stmts);
+    return nd_line(first) < line ? nd_line(first) : line;
+}
+
+static int
 compile_ensure(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, int popped)
 {
-    const int line = nd_line(RNODE_ENSURE(node)->nd_ensr);
+    const int line = stmts_first_lineno(RNODE_ENSURE(node)->nd_ensr);
     const NODE *line_node = node;
     DECL_ANCHOR(ensr);
     const rb_iseq_t *ensure = NEW_CHILD_ISEQ(RNODE_ENSURE(node)->nd_ensr,
@@ -9104,6 +9239,7 @@ compile_ensure(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
     struct ensure_range er;
     struct iseq_compile_data_ensure_node_stack enl;
     struct ensure_range *erange;
+    int result = COMPILE_OK;
 
     INIT_ANCHOR(ensr);
     CHECK(COMPILE_POPPED(ensr, "ensure ensr", RNODE_ENSURE(node)->nd_ensr));
@@ -9116,7 +9252,10 @@ compile_ensure(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
     push_ensure_entry(iseq, &enl, &er, RNODE_ENSURE(node)->nd_ensr);
 
     ADD_LABEL(ret, lstart);
-    CHECK(COMPILE_(ret, "ensure head", RNODE_ENSURE(node)->nd_head, (popped | last_leave)));
+    if (!COMPILE_(ret, "ensure head", RNODE_ENSURE(node)->nd_head, (popped | last_leave))) {
+        result = COMPILE_NG;
+        goto cleanup;
+    }
     ADD_LABEL(ret, lend);
     ADD_SEQ(ret, ensr);
     if (!popped && last_leave) ADD_INSN(ret, line_node, putnil);
@@ -9132,8 +9271,9 @@ compile_ensure(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
         }
     }
 
+  cleanup:
     ISEQ_COMPILE_DATA(iseq)->ensure_node_stack = enl.prev;
-    return COMPILE_OK;
+    return result;
 }
 
 static int
@@ -9167,7 +9307,8 @@ compile_return(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
             break;
         }
 
-        if (type == ISEQ_TYPE_METHOD) {
+        bool direct_return = can_inline_return(iseq, type);
+        if (direct_return) {
             splabel = NEW_LABEL(0);
             ADD_LABEL(ret, splabel);
             ADD_ADJUST(ret, line_node, 0);
@@ -9175,7 +9316,7 @@ compile_return(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
 
         CHECK(COMPILE(ret, "return nd_stts (return val)", retval));
 
-        if (type == ISEQ_TYPE_METHOD && can_add_ensure_iseq(iseq)) {
+        if (direct_return) {
             add_ensure_iseq(ret, iseq, 1);
             ADD_TRACE(ret, RUBY_EVENT_RETURN);
             ADD_INSN(ret, line_node, leave);
@@ -9276,7 +9417,7 @@ compile_call_precheck_freeze(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE
      *   "literal".freeze -> opt_str_freeze("literal")
      */
     if (get_nd_recv(node) &&
-        (nd_type_p(get_nd_recv(node), NODE_STR) || nd_type_p(get_nd_recv(node), NODE_FILE)) &&
+        nd_type_p(get_nd_recv(node), NODE_STR) &&
         (get_node_call_nd_mid(node) == idFreeze || get_node_call_nd_mid(node) == idUMinus) &&
         get_nd_args(node) == NULL &&
         ISEQ_COMPILE_DATA(iseq)->current_block == NULL &&
@@ -9439,6 +9580,9 @@ compile_builtin_attr_symbol(rb_iseq_t *iseq, VALUE symbol)
     else if (rb_streql_lit(string, "caller_user_box")) {
         ISEQ_BODY(iseq)->builtin_attrs |= BUILTIN_ATTR_CALLER_USER_BOX;
     }
+    else if (rb_streql_lit(string, "always_inline")) {
+        ISEQ_BODY(iseq)->builtin_attrs |= BUILTIN_ATTR_ALWAYS_INLINE;
+    }
     else {
         return COMPILE_NG;
     }
@@ -9576,7 +9720,7 @@ compile_builtin_mandatory_only_method(rb_iseq_t *iseq, const NODE *node, const N
                            nd_line(line_node), NULL, 0,
                            ISEQ_TYPE_METHOD, ISEQ_COMPILE_DATA(iseq)->option,
                            ISEQ_SCRIPT_LINES(iseq));
-    RB_OBJ_WRITE(iseq, &ISEQ_BODY(iseq)->mandatory_only_iseq, (VALUE)mandatory_only_iseq);
+    rb_iseq_mandatory_only_iseq_set(iseq, mandatory_only_iseq);
 
     ALLOCV_END(idtmp);
     return COMPILE_OK;
@@ -9617,6 +9761,16 @@ compile_builtin_function_call(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NOD
             else if (strcmp("arg!", builtin_func) == 0) {
                 return compile_builtin_arg(iseq, ret, args_node, line_node, popped);
             }
+            else if (strcmp("unset!", builtin_func) == 0) {
+                if (args_node) {
+                    COMPILE_ERROR(ERROR_ARGS "unset!: no argument expected");
+                    return COMPILE_NG;
+                }
+                if (!popped) {
+                    ADD_INSN1(ret, line_node, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_UNSET));
+                }
+                return COMPILE_OK;
+            }
             else if (strcmp("mandatory_only?", builtin_func) == 0) {
                 if (popped) {
                     rb_bug("mandatory_only? should be in if condition");
@@ -9627,14 +9781,6 @@ compile_builtin_function_call(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NOD
 
                 ADD_INSN1(ret, line_node, putobject, Qfalse);
                 return compile_builtin_mandatory_only_method(iseq, node, line_node);
-            }
-            else if (strcmp("local_self!", builtin_func) == 0) {
-                // Push the local named "self" (e.g. the `self:` keyword
-                // parameter of Ractor.shareable_proc) onto the stack.
-                ID id_self;
-                CONST_ID(id_self, "self");
-                compile_lvar(iseq, ret, line_node, id_self);
-                return COMPILE_OK;
             }
             else if (1) {
                 rb_bug("can't find builtin function:%s", builtin_func);
@@ -9845,7 +9991,7 @@ compile_call(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, co
         LABEL_REF(not_basic_new);
 
         // optimized path
-        ADD_SEND_R(ret, line_node, rb_intern("initialize"), argc, parent_block, INT2FIX(flag | VM_CALL_FCALL), keywords);
+        ADD_SEND_R(ret, line_node, rb_intern("initialize"), argc, parent_block, INT2FIX(flag | VM_CALL_FCALL | VM_CALL_IGNORE_REFINEMENTS), keywords);
         ADD_INSNL(ret, line_node, jump, not_basic_new_finish);
 
         ADD_LABEL(ret, not_basic_new);
@@ -10300,17 +10446,17 @@ compile_super(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, i
         }
         if (local_body->param.flags.has_rest) {
             /* rest argument */
-            int idx = local_body->local_table_size - local_body->param.rest_start;
+            int idx = local_body->local_table_size - rb_iseq_param_rest_start(local_body);
             ADD_GETLOCAL(args, node, idx, lvar_level);
             ADD_INSN1(args, node, splatarray, RBOOL(local_body->param.flags.has_post));
 
-            argc = local_body->param.rest_start + 1;
+            argc = rb_iseq_param_rest_start(local_body) + 1;
             flag |= VM_CALL_ARGS_SPLAT;
         }
         if (local_body->param.flags.has_post) {
             /* post arguments */
             int post_len = local_body->param.post_num;
-            int post_start = local_body->param.post_start;
+            int post_start = rb_iseq_param_post_start(local_body);
 
             if (local_body->param.flags.has_rest) {
                 int j;
@@ -10336,16 +10482,15 @@ compile_super(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, i
             int local_size = local_body->local_table_size;
             argc++;
 
-            ADD_INSN1(args, node, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
-
+            /* The keyword rest local may have been reassigned to any
+             * object, so it is never merged into in place. hash_merge_ptr
+             * converts it with to_hash (nil being empty) and copies it into
+             * a hash allocated at its final size. */
             if (local_body->param.flags.has_kwrest) {
                 int idx = local_body->local_table_size - local_kwd->rest_start;
-                ADD_GETLOCAL(args, node, idx, lvar_level);
                 RUBY_ASSERT(local_kwd->num > 0);
-                ADD_SEND (args, node, rb_intern("dup"), INT2FIX(0));
-            }
-            else {
-                ADD_INSN1(args, node, newhash, INT2FIX(0));
+                ADD_INSN1(args, node, putspecialobject, INT2FIX(VM_SPECIAL_OBJECT_VMCORE));
+                ADD_GETLOCAL(args, node, idx, lvar_level);
             }
             for (i = 0; i < local_kwd->num; ++i) {
                 ID id = local_kwd->table[i];
@@ -10353,7 +10498,12 @@ compile_super(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, i
                 ADD_INSN1(args, node, putobject, ID2SYM(id));
                 ADD_GETLOCAL(args, node, idx, lvar_level);
             }
-            ADD_SEND(args, node, id_core_hash_merge_bang_ptr, INT2FIX(i * 2 + 1));
+            if (local_body->param.flags.has_kwrest) {
+                ADD_SEND(args, node, id_core_hash_merge_ptr, INT2FIX(i * 2 + 1));
+            }
+            else {
+                ADD_INSN1(args, node, newhash, INT2FIX(i * 2));
+            }
             flag |= VM_CALL_KW_SPLAT| VM_CALL_KW_SPLAT_MUT;
         }
         else if (local_body->param.flags.has_kwrest) {
@@ -10480,12 +10630,11 @@ compile_colon2(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
 {
     if (rb_is_const_id(RNODE_COLON2(node)->nd_mid)) {
         /* constant */
-        VALUE segments;
+        rb_const_path_t const_path;
         if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache &&
-                (segments = collect_const_segments(iseq, node))) {
+                (const_path = compile_const_path(iseq, node))) {
             ISEQ_BODY(iseq)->ic_size++;
-            ADD_INSN1(ret, node, opt_getconstant_path, segments);
-            RB_OBJ_WRITTEN(iseq, Qundef, segments);
+            ADD_INSN1(ret, node, opt_getconstant_path, (VALUE)const_path);
         }
         else {
             /* constant */
@@ -10525,10 +10674,8 @@ compile_colon3(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
     /* add cache insn */
     if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache) {
         ISEQ_BODY(iseq)->ic_size++;
-        VALUE segments = rb_ary_new_from_args(2, ID2SYM(idNULL), ID2SYM(RNODE_COLON3(node)->nd_mid));
-        RB_OBJ_SET_FROZEN_SHAREABLE(segments);
-        ADD_INSN1(ret, node, opt_getconstant_path, segments);
-        RB_OBJ_WRITTEN(iseq, Qundef, segments);
+        rb_const_path_t const_path = rb_const_path_from_ids(true, &RNODE_COLON3(node)->nd_mid, 1);
+        ADD_INSN1(ret, node, opt_getconstant_path, (VALUE)const_path);
     }
     else {
         ADD_INSN1(ret, node, putobject, rb_cObject);
@@ -10628,7 +10775,12 @@ compile_kw_arg(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const node, 
          * end
          */
         int kw_bits_idx = body->local_table_size - body->param.keyword->bits_start;
-        int keyword_idx = body->param.keyword->num;
+        int keyword_idx = body->param.keyword->num - body->param.keyword->required_num;
+        for (const rb_node_kw_arg_t *kwarg = RNODE_KW_ARG(node); kwarg; kwarg = kwarg->nd_next) {
+            if (get_nd_value(kwarg->nd_body) != NODE_SPECIAL_REQUIRED_KEYWORD) {
+                keyword_idx--;
+            }
+        }
 
         ADD_INSN2(ret, node, checkkeyword, INT2FIX(kw_bits_idx + VM_ENV_DATA_SIZE - 1), INT2FIX(keyword_idx));
         ADD_INSNL(ret, node, branchif, end_label);
@@ -10869,15 +11021,11 @@ compile_shareable_literal_constant(rb_iseq_t *iseq, LINK_ANCHOR *ret, enum rb_pa
         return COMPILE_OK;
       }
 
-      case NODE_FILE:{
-        VALUE lit = rb_node_file_path_val(node);
-        ADD_INSN1(ret, node, putobject, lit);
-        RB_OBJ_WRITTEN(iseq, Qundef, lit);
-        *value_p = lit;
+      case NODE_FILE:
+        compile_file_path(iseq, ret, node, ISEQ_FROZEN_STRING_LITERAL_ENABLED);
+        *value_p = Qundef;
         *shareable_literal_p = 1;
-
         return COMPILE_OK;
-      }
 
       case NODE_ZLIST:{
         VALUE lit = rb_ary_new();
@@ -10894,7 +11042,7 @@ compile_shareable_literal_constant(rb_iseq_t *iseq, LINK_ANCHOR *ret, enum rb_pa
         INIT_ANCHOR(anchor);
         lit = rb_ary_new();
         for (NODE *n = (NODE *)node; n; n = RNODE_LIST(n)->nd_next) {
-            VALUE val;
+            VALUE val = Qundef;
             int shareable_literal_p2;
             NODE *elt = RNODE_LIST(n)->nd_head;
             if (elt) {
@@ -10920,11 +11068,7 @@ compile_shareable_literal_constant(rb_iseq_t *iseq, LINK_ANCHOR *ret, enum rb_pa
         break;
       }
       case NODE_HASH:{
-        if (!RNODE_HASH(node)->nd_brace) {
-            *value_p = Qundef;
-            *shareable_literal_p = 0;
-            return COMPILE_OK;
-        }
+        if (!RNODE_HASH(node)->nd_brace) goto compile_shareable;
         for (NODE *n = RNODE_HASH(node)->nd_head; n; n = RNODE_LIST(RNODE_LIST(n)->nd_next)->nd_next) {
             if (!RNODE_LIST(n)->nd_head) {
                 // If the hash node have a keyword splat, fall back to the default case.
@@ -11074,10 +11218,8 @@ iseq_compile_each(rb_iseq_t *iseq, LINK_ANCHOR *ret, const NODE *node, int poppe
 {
     if (node == 0) {
         if (!popped) {
-            int lineno = ISEQ_COMPILE_DATA(iseq)->last_line;
-            if (lineno == 0) lineno = FIX2INT(rb_iseq_first_lineno(iseq));
             debugs("node: NODE_NIL(implicit)\n");
-            ADD_SYNTHETIC_INSN(ret, lineno, -1, putnil);
+            ADD_SYNTHETIC_INSN(ret, iseq_synthetic_lineno(iseq), -1, putnil);
         }
         return COMPILE_OK;
     }
@@ -11380,10 +11522,8 @@ iseq_compile_each0(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const no
 
         if (ISEQ_COMPILE_DATA(iseq)->option->inline_const_cache) {
             body->ic_size++;
-            VALUE segments = rb_ary_new_from_args(1, ID2SYM(RNODE_CONST(node)->nd_vid));
-            RB_OBJ_SET_FROZEN_SHAREABLE(segments);
-            ADD_INSN1(ret, node, opt_getconstant_path, segments);
-            RB_OBJ_WRITTEN(iseq, Qundef, segments);
+            rb_const_path_t const_path = rb_const_path_from_ids(false, &RNODE_CONST(node)->nd_vid, 1);
+            ADD_INSN1(ret, node, opt_getconstant_path, (VALUE)const_path);
         }
         else {
             ADD_INSN(ret, node, putnil);
@@ -11486,6 +11626,10 @@ iseq_compile_each0(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const no
         break;
       }
       case NODE_FILE:
+        if (!popped) {
+            compile_file_path(iseq, ret, node, ISEQ_COMPILE_DATA(iseq)->option->frozen_string_literal);
+        }
+        break;
       case NODE_STR:{
         debugp_param("nd_lit", get_string_value(node));
         if (!popped) {
@@ -11559,12 +11703,13 @@ iseq_compile_each0(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const no
         compile_dregx(iseq, ret, node, popped);
         break;
       case NODE_ONCE:{
-        int ic_index = body->ise_size++;
         const rb_iseq_t *block_iseq;
         block_iseq = NEW_CHILD_ISEQ(RNODE_ONCE(node)->nd_body, make_name_for_block(iseq), ISEQ_TYPE_PLAIN, line);
 
-        ADD_INSN2(ret, node, once, block_iseq, INT2FIX(ic_index));
+        VALUE once_storage = rb_imemo_once_storage_new();
+        ADD_INSN2(ret, node, once, block_iseq, once_storage);
         RB_OBJ_WRITTEN(iseq, Qundef, (VALUE)block_iseq);
+        RB_OBJ_WRITTEN(iseq, Qundef, once_storage);
 
         if (popped) {
             ADD_INSN(ret, node, pop);
@@ -11826,14 +11971,15 @@ iseq_compile_each0(rb_iseq_t *iseq, LINK_ANCHOR *const ret, const NODE *const no
         /* compiled to:
          *   ONCE{ rb_mRubyVMFrozenCore::core#set_postexe{ ... } }
          */
-        int is_index = body->ise_size++;
         struct rb_iseq_new_with_callback_callback_func *ifunc =
             rb_iseq_new_with_callback_new_callback(build_postexe_iseq, RNODE_POSTEXE(node)->nd_body);
         const rb_iseq_t *once_iseq =
             NEW_CHILD_ISEQ_WITH_CALLBACK(ifunc, rb_fstring(make_name_for_block(iseq)), ISEQ_TYPE_BLOCK, line);
 
-        ADD_INSN2(ret, node, once, once_iseq, INT2FIX(is_index));
+        VALUE once_storage = rb_imemo_once_storage_new();
+        ADD_INSN2(ret, node, once, once_iseq, once_storage);
         RB_OBJ_WRITTEN(iseq, Qundef, (VALUE)once_iseq);
+        RB_OBJ_WRITTEN(iseq, Qundef, once_storage);
 
         if (popped) {
             ADD_INSN(ret, node, pop);
@@ -11963,16 +12109,13 @@ insn_data_to_s_detail(INSN *iobj)
                 rb_str_concat(str, opobj_inspect(OPERAND_AT(iobj, j)));
                 break;
               case TS_IC:	/* inline cache */
-                rb_str_concat(str, opobj_inspect(OPERAND_AT(iobj, j)));
+                rb_str_concat(str, opobj_inspect(rb_const_path_to_array((rb_const_path_t)OPERAND_AT(iobj, j))));
                 break;
               case TS_IVC:	/* inline ivar cache */
                 rb_str_catf(str, "<ivc:%d>", FIX2INT(OPERAND_AT(iobj, j)));
                 break;
               case TS_ICVARC:   /* inline cvar cache */
                 rb_str_catf(str, "<icvarc:%d>", FIX2INT(OPERAND_AT(iobj, j)));
-                break;
-              case TS_ISE:	/* inline storage entry */
-                rb_str_catf(str, "<ise:%d>", FIX2INT(OPERAND_AT(iobj, j)));
                 break;
               case TS_CALLDATA: /* we store these as call infos at compile time */
                 {
@@ -12253,7 +12396,7 @@ iseq_build_callinfo_from_hash(rb_iseq_t *iseq, VALUE op)
     return (VALUE)ci;
 }
 
-static rb_event_flag_t
+static rb_iseq_events_t
 event_name_to_flag(VALUE sym)
 {
 #define CHECK_EVENT(ev) if (sym == ID2SYM(rb_intern_const(#ev))) return ev;
@@ -12293,7 +12436,7 @@ iseq_build_from_ary_body(rb_iseq_t *iseq, LINK_ANCHOR *const anchor,
         VALUE obj = RARRAY_AREF(body, i);
 
         if (SYMBOL_P(obj)) {
-            rb_event_flag_t event;
+            rb_iseq_events_t event;
             if ((event = event_name_to_flag(obj)) != RUBY_EVENT_NONE) {
                 ADD_TRACE(anchor, event);
             }
@@ -12302,7 +12445,7 @@ iseq_build_from_ary_body(rb_iseq_t *iseq, LINK_ANCHOR *const anchor,
                 ADD_LABEL(anchor, label);
             }
         }
-        else if (FIXNUM_P(obj)) {
+        else if (RB_INTEGER_TYPE_P(obj)) {
             line_no = NUM2INT(obj);
         }
         else if (RB_TYPE_P(obj, T_ARRAY)) {
@@ -12353,6 +12496,7 @@ iseq_build_from_ary_body(rb_iseq_t *iseq, LINK_ANCHOR *const anchor,
                         argv[j] = op;
                         break;
                       case TS_VALUE:
+                        if (insn_id == BIN(once)) op = rb_imemo_once_storage_new();
                         argv[j] = op;
                         RB_OBJ_WRITTEN(iseq, Qundef, op);
                         break;
@@ -12368,12 +12512,6 @@ iseq_build_from_ary_body(rb_iseq_t *iseq, LINK_ANCHOR *const anchor,
                             }
                         }
                         break;
-                      case TS_ISE:
-                        argv[j] = op;
-                        if (NUM2UINT(op) >= ISEQ_BODY(iseq)->ise_size) {
-                            ISEQ_BODY(iseq)->ise_size = NUM2INT(op) + 1;
-                        }
-                        break;
                       case TS_IC:
                         {
                             VALUE segments = rb_ary_new();
@@ -12385,9 +12523,10 @@ iseq_build_from_ary_body(rb_iseq_t *iseq, LINK_ANCHOR *const anchor,
                                 rb_ary_push(segments, sym);
                             }
 
+                            rb_const_path_t const_path = rb_const_path_from_array(segments);
+                            argv[j] = (VALUE)const_path;
                             RB_GC_GUARD(op);
-                            argv[j] = segments;
-                            RB_OBJ_WRITTEN(iseq, Qundef, segments);
+                            RB_GC_GUARD(segments);
                             ISEQ_BODY(iseq)->ic_size++;
                         }
                         break;
@@ -12626,10 +12765,9 @@ rb_iseq_build_from_ary(rb_iseq_t *iseq, VALUE misc, VALUE locals, VALUE params,
         ISEQ_BODY(iseq)->param.flags.has_lead = TRUE;
     }
     if (INT_PARAM(post_num)) ISEQ_BODY(iseq)->param.flags.has_post = TRUE;
-    if (INT_PARAM(post_start)) ISEQ_BODY(iseq)->param.flags.has_post = TRUE;
-    if (INT_PARAM(rest_start)) ISEQ_BODY(iseq)->param.flags.has_rest = TRUE;
     if (INT_PARAM(block_start)) ISEQ_BODY(iseq)->param.flags.has_block = TRUE;
 #undef INT_PARAM
+    if (Qtrue == rb_hash_aref(params, SYM(rest))) ISEQ_BODY(iseq)->param.flags.has_rest = TRUE;
     {
 #define INT_PARAM(F) F = (int_param(&x, misc, SYM(F)) ? (unsigned int)x : 0)
         int x;
@@ -12645,12 +12783,10 @@ rb_iseq_build_from_ary(rb_iseq_t *iseq, VALUE misc, VALUE locals, VALUE params,
     }
 
     VALUE node_ids = Qfalse;
-#ifdef USE_ISEQ_NODE_ID
     node_ids = rb_hash_aref(misc, ID2SYM(rb_intern("node_ids")));
     if (!RB_TYPE_P(node_ids, T_ARRAY)) {
         rb_raise(rb_eTypeError, "node_ids is not an array");
     }
-#endif
 
     if (RB_TYPE_P(arg_opt_labels, T_ARRAY)) {
         len = RARRAY_LENINT(arg_opt_labels);
@@ -12770,7 +12906,7 @@ typedef uint32_t ibf_offset_t;
 
 #define IBF_MAJOR_VERSION ISEQ_MAJOR_VERSION
 #ifdef RUBY_DEVEL
-#define IBF_DEVEL_VERSION 8
+#define IBF_DEVEL_VERSION 24
 #define IBF_MINOR_VERSION (ISEQ_MINOR_VERSION * 10000 + IBF_DEVEL_VERSION)
 #else
 #define IBF_MINOR_VERSION ISEQ_MINOR_VERSION
@@ -12795,6 +12931,8 @@ struct ibf_header {
     uint32_t global_object_list_size;
     ibf_offset_t iseq_list_offset;
     ibf_offset_t global_object_list_offset;
+    uint32_t source_hash_hi;
+    uint32_t source_hash_lo;
     uint8_t endian;
     uint8_t wordsize;           /* assume no 2048-bit CPU */
 };
@@ -12817,6 +12955,7 @@ struct ibf_load_buffer {
     VALUE obj_list; /* [obj0, ...] */
     unsigned int obj_list_size;
     ibf_offset_t obj_list_offset;
+    ibf_offset_t *obj_offsets;
 };
 
 struct ibf_load {
@@ -12826,6 +12965,11 @@ struct ibf_load {
     VALUE loader_obj;
     rb_iseq_t *iseq;
     VALUE str;
+    VALUE path_override;
+    VALUE realpath_override;
+    VALUE pathobj;
+    VALUE pathobj_index;
+    VALUE dummy_frame_iseq;
     struct ibf_load_buffer *current_buffer;
 };
 
@@ -13145,6 +13289,33 @@ ibf_load_small_value(const struct ibf_load *load, ibf_offset_t *offset)
     return x;
 }
 
+/* For values that are -1 when absent, which would otherwise take the longest
+ * small value encoding: they are written shifted by one. */
+static void
+ibf_dump_write_small_value_nullable(struct ibf_dump *dump, VALUE x)
+{
+    ibf_dump_write_small_value(dump, x + 1);
+}
+
+static VALUE
+ibf_load_small_value_nullable(const struct ibf_load *load, ibf_offset_t *offset)
+{
+    return ibf_load_small_value(load, offset) - 1;
+}
+
+static void
+ibf_dump_write_small_int32(struct ibf_dump *dump, int32_t x)
+{
+    ibf_dump_write_small_value(dump, ((uint32_t)x << 1) ^ (x < 0 ? 0xffffffff : 0)); // zigzag encoding.
+}
+
+static int32_t
+ibf_load_small_int32(const struct ibf_load *load, ibf_offset_t *offset)
+{
+    VALUE x = ibf_load_small_value(load, offset);
+    return (int32_t)((x >> 1) ^ (x & 1 ? 0xffffffff : 0));
+}
+
 static void
 ibf_dump_builtin(struct ibf_dump *dump, const struct rb_builtin_function *bf)
 {
@@ -13181,6 +13352,28 @@ ibf_load_builtin(const struct ibf_load *load, ibf_offset_t *offset)
     return &table[i];
 }
 
+static int
+ibf_dump_insn_header(struct ibf_dump *dump, const rb_iseq_t *iseq, unsigned int pos, VALUE insn, int prev_line)
+{
+    struct iseq_insn_info_entry info = rb_iseq_insn_info_at(iseq, pos);
+    bool changed = info.events || info.line_no != prev_line;
+
+    // Most instructions have no events and stay on the same line, so we use
+    // the opcode LSB to saves writing isns_info for most ops.
+    ibf_dump_write_small_value(dump, (insn << 1) | changed);
+
+    if (changed) {
+        if (info.line_no == prev_line) {
+            ibf_dump_write_small_value(dump, info.events << 1);
+        }
+        else {
+            ibf_dump_write_small_value(dump, (info.events << 1) | 1);
+            ibf_dump_write_small_int32(dump, info.line_no - prev_line);
+        }
+    }
+    return info.line_no;
+}
+
 static ibf_offset_t
 ibf_dump_code(struct ibf_dump *dump, const rb_iseq_t *iseq)
 {
@@ -13188,17 +13381,18 @@ ibf_dump_code(struct ibf_dump *dump, const rb_iseq_t *iseq)
     const int iseq_size = body->iseq_size;
     int code_index;
     const VALUE *orig_code = rb_iseq_original_iseq(iseq);
+    int prev_line = body->location.first_lineno;
 
     ibf_offset_t offset = ibf_dump_pos(dump);
 
     for (code_index=0; code_index<iseq_size;) {
-        const VALUE insn = orig_code[code_index++];
+        const VALUE insn = orig_code[code_index];
         const char *types = insn_op_types(insn);
         int op_index;
 
-        /* opcode */
         if (insn >= 0x100) { rb_raise(rb_eRuntimeError, "invalid instruction"); }
-        ibf_dump_write_small_value(dump, insn);
+        prev_line = ibf_dump_insn_header(dump, iseq, code_index, insn, prev_line);
+        code_index++;
 
         /* operands */
         for (op_index=0; types[op_index]; op_index++, code_index++) {
@@ -13211,22 +13405,12 @@ ibf_dump_code(struct ibf_dump *dump, const rb_iseq_t *iseq)
                 wv = ibf_dump_object(dump, op);
                 break;
               case TS_ISEQ:
-                wv = (VALUE)ibf_dump_iseq(dump, (const rb_iseq_t *)op);
-                break;
+                ibf_dump_write_small_value_nullable(dump, (VALUE)ibf_dump_iseq(dump, (const rb_iseq_t *)op));
+                goto skip_wv;
               case TS_IC:
-                {
-                    IC ic = (IC)op;
-                    VALUE arr = idlist_to_array(ic->segments);
-                    wv = ibf_dump_object(dump, arr);
-                }
-                break;
-              case TS_ISE:
               case TS_IVC:
               case TS_ICVARC:
-                {
-                    union iseq_inline_storage_entry *is = (union iseq_inline_storage_entry *)op;
-                    wv = is - ISEQ_IS_ENTRY_START(body, types[op_index]);
-                }
+                wv = ISEQ_IS_ENTRY_INDEX(body, types[op_index], (const void *)op);
                 break;
               case TS_CALLDATA:
                 {
@@ -13254,8 +13438,83 @@ ibf_dump_code(struct ibf_dump *dump, const rb_iseq_t *iseq)
     return offset;
 }
 
+static rb_const_path_t
+ibf_load_const_path(const struct ibf_load *load, ibf_offset_t *reading_pos)
+{
+    size_t header = (size_t)ibf_load_small_value(load, reading_pos);
+    bool absolute = header & 1;
+    size_t size = header >> 1;
+    if (size == 0) {
+        rb_raise(rb_eRuntimeError, "broken binary format");
+    }
+
+    VALUE buf_v = 0;
+    ID *ids = ALLOCV_N(ID, buf_v, size);
+    for (size_t i = 0; i < size; i++) {
+        ids[i] = ibf_load_id(load, (ID)ibf_load_small_value(load, reading_pos));
+        if (!is_notop_id(ids[i]) || !is_const_id(ids[i])) {
+            rb_raise(rb_eRuntimeError, "broken binary format");
+        }
+    }
+
+    rb_const_path_t const_path = rb_const_path_from_ids(absolute, ids, size);
+    ALLOCV_END(buf_v);
+    return const_path;
+}
+
+/* The run-length insns_info entries rebuilt while loading the bytecode. */
+struct ibf_insn_info_builder {
+    struct iseq_insn_info_entry *entries;
+    unsigned int *positions;
+    unsigned int size;
+    int line;
+};
+
+static VALUE
+ibf_load_insn_header(const struct ibf_load *load, ibf_offset_t *reading_pos, unsigned int pos,
+                     struct ibf_insn_info_builder *info)
+{
+    rb_iseq_events_t events = 0;
+    VALUE opcode = ibf_load_small_value(load, reading_pos);
+    bool has_events = opcode & 1;
+    opcode >>= 1;
+
+    if (has_events) {
+        VALUE header = ibf_load_small_value(load, reading_pos);
+        bool has_line = header & 1;
+        events = (rb_iseq_events_t)(header >> 1);
+        if (has_line) {
+            info->line += ibf_load_small_int32(load, reading_pos);
+        }
+    }
+
+    const struct iseq_insn_info_entry *last = info->size ? &info->entries[info->size - 1] : NULL;
+    if (!last || last->line_no != info->line || last->events != events) {
+        info->entries[info->size].line_no = info->line;
+        info->entries[info->size].events = events;
+        info->positions[info->size] = pos;
+        info->size++;
+    }
+    return opcode;
+}
+
+static void
+ibf_load_insns_info(const struct ibf_load *load, struct rb_iseq_constant_body *body, ibf_offset_t body_offset,
+                    const struct ibf_insn_info_builder *info)
+{
+    ibf_offset_t reading_pos = body_offset;
+    const unsigned int node_ids_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
+    if (node_ids_size == 0 || node_ids_size > load->current_buffer->size - reading_pos) {
+        rb_raise(rb_eRuntimeError, "invalid byte sequence");
+    }
+    const uint8_t *node_ids = (const uint8_t *)load->current_buffer->buff + reading_pos;
+
+    rb_iseq_insn_info_setup(body, info->entries, info->positions, info->size, node_ids, node_ids_size);
+}
+
 static VALUE *
-ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecode_offset, ibf_offset_t bytecode_size, unsigned int iseq_size)
+ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecode_offset, ibf_offset_t bytecode_size, unsigned int iseq_size,
+              ibf_offset_t insns_info_body_offset)
 {
     VALUE iseqv = (VALUE)iseq;
     unsigned int code_index;
@@ -13264,7 +13523,6 @@ ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecod
 
     struct rb_iseq_constant_body *load_body = ISEQ_BODY(iseq);
     struct rb_call_data *cd_entries = load_body->call_data;
-    int ic_index = 0;
 
     load_body->iseq_encoded = code;
     load_body->iseq_size = iseq_size;
@@ -13280,9 +13538,15 @@ ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecod
     }
     bool needs_bitmap = false;
 
+    VALUE entries_buf, positions_buf;
+    struct ibf_insn_info_builder insns_info = {
+        .entries = ALLOCV_N(struct iseq_insn_info_entry, entries_buf, iseq_size),
+        .positions = ALLOCV_N(unsigned int, positions_buf, iseq_size),
+        .line = load_body->location.first_lineno,
+    };
+
     for (code_index=0; code_index<iseq_size;) {
-        /* opcode */
-        const VALUE insn = code[code_index] = ibf_load_small_value(load, &reading_pos);
+        const VALUE insn = code[code_index] = ibf_load_insn_header(load, &reading_pos, code_index, &insns_info);
         const char *types = insn_op_types(insn);
         int op_index;
 
@@ -13322,7 +13586,7 @@ ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecod
                 }
               case TS_ISEQ:
                 {
-                    VALUE op = (VALUE)ibf_load_small_value(load, &reading_pos);
+                    VALUE op = ibf_load_small_value_nullable(load, &reading_pos);
                     VALUE v = (VALUE)ibf_load_iseq(load, (const rb_iseq_t *)op);
                     code[code_index] = v;
                     if (!SPECIAL_CONST_P(v)) {
@@ -13333,35 +13597,21 @@ ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecod
                     break;
                 }
               case TS_IC:
-                {
-                    VALUE op = ibf_load_small_value(load, &reading_pos);
-                    VALUE arr = ibf_load_object(load, op);
-
-                    IC ic = &ISEQ_IS_IC_ENTRY(load_body, ic_index++);
-                    ic->segments = array_to_idlist(arr);
-
-                    code[code_index] = (VALUE)ic;
-                }
-                break;
-              case TS_ISE:
               case TS_ICVARC:
               case TS_IVC:
                 {
                     unsigned int op = (unsigned int)ibf_load_small_value(load, &reading_pos);
 
-                    ISE ic = ISEQ_IS_ENTRY_START(load_body, operand_type) + op;
-                    code[code_index] = (VALUE)ic;
+                    void *entry = ISEQ_IS_ENTRY(load_body, operand_type, op);
+                    code[code_index] = (VALUE)entry;
 
                     if (operand_type == TS_IVC) {
-                        IVC cache = (IVC)ic;
+                        IVC cache = entry;
 
                         if (insn == BIN(setinstancevariable)) {
-                            ID iv_name = (ID)code[code_index - 1];
-                            cache->iv_set_name = iv_name;
                             cache->value = IVAR_CACHE_INIT;
                         }
                         else {
-                            cache->iv_set_name = 0;
                             cache->value = rb_getivar_cache_pack(ROOT_SHAPE_ID, ATTR_INDEX_NOT_SET);
                         }
                     }
@@ -13402,6 +13652,11 @@ ibf_load_code(const struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t bytecod
 
     RUBY_ASSERT(code_index == iseq_size);
     RUBY_ASSERT(reading_pos == bytecode_offset + bytecode_size);
+
+    ibf_load_insns_info(load, load_body, insns_info_body_offset, &insns_info);
+    ALLOCV_END(entries_buf);
+    ALLOCV_END(positions_buf);
+
     return code;
 }
 
@@ -13485,67 +13740,13 @@ static ibf_offset_t
 ibf_dump_insns_info_body(struct ibf_dump *dump, const rb_iseq_t *iseq)
 {
     ibf_offset_t offset = ibf_dump_pos(dump);
-    const struct iseq_insn_info_entry *entries = ISEQ_BODY(iseq)->insns_info.body;
+    unsigned int node_ids_size;
+    const uint8_t *node_ids = rb_iseq_node_ids(ISEQ_BODY(iseq), &node_ids_size);
 
-    unsigned int i;
-    for (i = 0; i < ISEQ_BODY(iseq)->insns_info.size; i++) {
-        ibf_dump_write_small_value(dump, entries[i].line_no);
-#ifdef USE_ISEQ_NODE_ID
-        ibf_dump_write_small_value(dump, entries[i].node_id);
-#endif
-        ibf_dump_write_small_value(dump, entries[i].events);
-    }
+    ibf_dump_write_small_value(dump, node_ids_size);
+    ibf_dump_write(dump, node_ids, node_ids_size);
 
     return offset;
-}
-
-static struct iseq_insn_info_entry *
-ibf_load_insns_info_body(const struct ibf_load *load, ibf_offset_t body_offset, unsigned int size)
-{
-    ibf_offset_t reading_pos = body_offset;
-    struct iseq_insn_info_entry *entries = ALLOC_N(struct iseq_insn_info_entry, size);
-
-    unsigned int i;
-    for (i = 0; i < size; i++) {
-        entries[i].line_no = (int)ibf_load_small_value(load, &reading_pos);
-#ifdef USE_ISEQ_NODE_ID
-        entries[i].node_id = (int)ibf_load_small_value(load, &reading_pos);
-#endif
-        entries[i].events = (rb_event_flag_t)ibf_load_small_value(load, &reading_pos);
-    }
-
-    return entries;
-}
-
-static ibf_offset_t
-ibf_dump_insns_info_positions(struct ibf_dump *dump, const unsigned int *positions, unsigned int size)
-{
-    ibf_offset_t offset = ibf_dump_pos(dump);
-
-    unsigned int last = 0;
-    unsigned int i;
-    for (i = 0; i < size; i++) {
-        ibf_dump_write_small_value(dump, positions[i] - last);
-        last = positions[i];
-    }
-
-    return offset;
-}
-
-static unsigned int *
-ibf_load_insns_info_positions(const struct ibf_load *load, ibf_offset_t positions_offset, unsigned int size)
-{
-    ibf_offset_t reading_pos = positions_offset;
-    unsigned int *positions = ALLOC_N(unsigned int, size);
-
-    unsigned int last = 0;
-    unsigned int i;
-    for (i = 0; i < size; i++) {
-        positions[i] = last + (unsigned int)ibf_load_small_value(load, &reading_pos);
-        last = positions[i];
-    }
-
-    return positions;
 }
 
 static ibf_offset_t
@@ -13553,7 +13754,7 @@ ibf_dump_local_table(struct ibf_dump *dump, const rb_iseq_t *iseq)
 {
     const struct rb_iseq_constant_body *const body = ISEQ_BODY(iseq);
     const int size = body->local_table_size;
-    ID *table = ALLOCA_N(ID, size);
+    ibf_offset_t offset = ibf_dump_pos(dump);
     int i;
 
     for (i=0; i<size; i++) {
@@ -13562,22 +13763,21 @@ ibf_dump_local_table(struct ibf_dump *dump, const rb_iseq_t *iseq)
             /* Dump hidden local variables as indexes, so load_from_binary will work with them */
             v = ibf_dump_object(dump, ULONG2NUM(body->local_table[i]));
         }
-        table[i] = v;
+        ibf_dump_write_small_value(dump, v);
     }
-
-    IBF_W_ALIGN(ID);
-    return ibf_dump_write(dump, table, sizeof(ID) * size);
+    return offset;
 }
 
 static const ID *
 ibf_load_local_table(const struct ibf_load *load, ibf_offset_t local_table_offset, int size)
 {
     if (size > 0) {
-        ID *table = IBF_R(local_table_offset, ID, size);
+        ID *table = ALLOC_N(ID, size);
+        ibf_offset_t reading_pos = local_table_offset;
         int i;
 
         for (i=0; i<size; i++) {
-            table[i] = ibf_load_id(load, table[i]);
+            table[i] = ibf_load_id(load, ibf_load_small_value(load, &reading_pos));
         }
 
         if (size == 1 && table[0] == idERROR_INFO) {
@@ -13640,7 +13840,7 @@ ibf_dump_catch_table(struct ibf_dump *dump, const rb_iseq_t *iseq)
         const ibf_offset_t offset = ibf_dump_pos(dump);
 
         for (i=0; i<table->size; i++) {
-            ibf_dump_write_small_value(dump, iseq_indices[i]);
+            ibf_dump_write_small_value_nullable(dump, (VALUE)iseq_indices[i]);
             ibf_dump_write_small_value(dump, table->entries[i].type);
             ibf_dump_write_small_value(dump, table->entries[i].start);
             ibf_dump_write_small_value(dump, table->entries[i].end);
@@ -13666,7 +13866,7 @@ ibf_load_catch_table(const struct ibf_load *load, ibf_offset_t catch_table_offse
 
         unsigned int i;
         for (i=0; i<table->size; i++) {
-            int iseq_index = (int)ibf_load_small_value(load, &reading_pos);
+            int iseq_index = (int)ibf_load_small_value_nullable(load, &reading_pos);
             table->entries[i].type = (enum rb_catch_type)ibf_load_small_value(load, &reading_pos);
             table->entries[i].start = (unsigned int)ibf_load_small_value(load, &reading_pos);
             table->entries[i].end = (unsigned int)ibf_load_small_value(load, &reading_pos);
@@ -13696,7 +13896,7 @@ ibf_dump_ci_entries(struct ibf_dump *dump, const rb_iseq_t *iseq)
     for (i = 0; i < ci_size; i++) {
         const struct rb_callinfo *ci = cds[i].ci;
         if (ci != NULL) {
-            ibf_dump_write_small_value(dump, ibf_dump_id(dump, vm_ci_mid(ci)));
+            ibf_dump_write_small_value_nullable(dump, ibf_dump_id(dump, vm_ci_mid(ci)));
             ibf_dump_write_small_value(dump, vm_ci_flag(ci));
             ibf_dump_write_small_value(dump, vm_ci_argc(ci));
 
@@ -13715,7 +13915,7 @@ ibf_dump_ci_entries(struct ibf_dump *dump, const rb_iseq_t *iseq)
         }
         else {
             // TODO: truncate NULL ci from call_data.
-            ibf_dump_write_small_value(dump, (VALUE)-1);
+            ibf_dump_write_small_value_nullable(dump, (VALUE)-1);
         }
     }
 
@@ -13791,6 +13991,36 @@ ibf_dump_outer_variables(struct ibf_dump *dump, const rb_iseq_t *iseq)
     return offset;
 }
 
+static ibf_offset_t
+ibf_dump_ic_entries(struct ibf_dump *dump, const rb_iseq_t *iseq)
+{
+    const struct rb_iseq_constant_body *const body = ISEQ_BODY(iseq);
+    ibf_offset_t offset = ibf_dump_pos(dump);
+
+    for (unsigned int i = 0; i < body->ic_size; i++) {
+        const struct iseq_inline_constant_cache *ic = &ISEQ_IS_IC_ENTRIES(body)[i];
+        const rb_const_path_t const_path = ic->const_path;
+        size_t size = const_path_size(const_path);
+        ibf_dump_write_small_value(dump, (size << 1) | (const_path_absolute_p(const_path) ? 1 : 0));
+        for (size_t j = 0; j < size; j++) {
+            ibf_dump_write_small_value(dump, ibf_dump_id(dump, const_path_aref(const_path, j)));
+        }
+    }
+
+    return offset;
+}
+
+static void
+ibf_load_ic_entries(const struct ibf_load *load, ibf_offset_t ic_entries_offset, struct rb_iseq_constant_body *load_body)
+{
+    ibf_offset_t reading_pos = ic_entries_offset;
+
+    for (unsigned int i = 0; i < load_body->ic_size; i++) {
+        IC ic = &ISEQ_IS_IC_ENTRIES(load_body)[i];
+        ic->const_path = ibf_load_const_path(load, &reading_pos);
+    }
+}
+
 /* note that we dump out rb_call_info but load back rb_call_data */
 static void
 ibf_load_ci_entries(const struct ibf_load *load,
@@ -13811,7 +14041,7 @@ ibf_load_ci_entries(const struct ibf_load *load,
     *cd_ptr = cds;
 
     for (i = 0; i < ci_size; i++) {
-        VALUE mid_index = ibf_load_small_value(load, &reading_pos);
+        VALUE mid_index = ibf_load_small_value_nullable(load, &reading_pos);
         if (mid_index != (VALUE)-1) {
             ID mid = ibf_load_id(load, mid_index);
             unsigned int flag = (unsigned int)ibf_load_small_value(load, &reading_pos);
@@ -13864,18 +14094,31 @@ ibf_load_outer_variables(const struct ibf_load * load, ibf_offset_t outer_variab
     return tbl;
 }
 
+static VALUE
+ibf_dump_location_label(struct ibf_dump *dump, const struct rb_iseq_constant_body *body)
+{
+    VALUE label = body->location.label;
+    if (body->type == ISEQ_TYPE_METHOD) {
+        // Most of the time, a method's label is the backing string of its `name` symbol,
+        // which would already have been dumped. So when that's the case we dump the symbol
+        // instread.
+        VALUE sym = rb_check_symbol(&label);
+        if (!NIL_P(sym) && rb_sym2str(sym) == label) {
+            return ibf_dump_object(dump, sym);
+        }
+    }
+    return ibf_dump_object(dump, label);
+}
+
 static ibf_offset_t
 ibf_dump_iseq_each(struct ibf_dump *dump, const rb_iseq_t *iseq)
 {
     RUBY_ASSERT(dump->current_buffer == &dump->global_buffer);
 
-    unsigned int *positions;
-
     const struct rb_iseq_constant_body *body = ISEQ_BODY(iseq);
 
     const VALUE location_pathobj_index = ibf_dump_object(dump, body->location.pathobj); /* TODO: freeze */
-    const VALUE location_label_index = ibf_dump_object(dump, body->location.label);
-
+    const VALUE location_label_index = ibf_dump_location_label(dump, body);
 #if IBF_ISEQ_ENABLE_LOCAL_BUFFER
     ibf_offset_t iseq_start = ibf_dump_pos(dump);
 
@@ -13892,10 +14135,6 @@ ibf_dump_iseq_each(struct ibf_dump *dump, const rb_iseq_t *iseq)
     const ibf_offset_t param_keyword_offset =   ibf_dump_param_keyword(dump, iseq);
     const ibf_offset_t insns_info_body_offset = ibf_dump_insns_info_body(dump, iseq);
 
-    positions = rb_iseq_insns_info_decode_positions(ISEQ_BODY(iseq));
-    const ibf_offset_t insns_info_positions_offset = ibf_dump_insns_info_positions(dump, positions, body->insns_info.size);
-    SIZED_FREE_N(positions, ISEQ_BODY(iseq)->insns_info.size);
-
     const ibf_offset_t local_table_offset = ibf_dump_local_table(dump, iseq);
     const ibf_offset_t lvar_states_offset = ibf_dump_lvar_states(dump, iseq);
     const unsigned int catch_table_size =   body->catch_table ? body->catch_table->size : 0;
@@ -13903,9 +14142,10 @@ ibf_dump_iseq_each(struct ibf_dump *dump, const rb_iseq_t *iseq)
     /* a NULL parent (persisted root) and references outside a Proc#refined subtree dump come out absent (-1) */
     const int parent_iseq_index =           ibf_table_lookup(dump->iseq_table, (st_data_t)ISEQ_BODY(iseq)->parent_iseq);
     const int local_iseq_index =            ibf_table_lookup(dump->iseq_table, (st_data_t)ISEQ_BODY(iseq)->local_iseq);
-    const int mandatory_only_iseq_index =   ibf_dump_iseq(dump, ISEQ_BODY(iseq)->mandatory_only_iseq);
+    const int mandatory_only_iseq_index =   ibf_dump_iseq(dump, ISEQ_MANDATORY_ONLY_ISEQ(iseq));
     const ibf_offset_t ci_entries_offset =  ibf_dump_ci_entries(dump, iseq);
     const ibf_offset_t outer_variables_offset = ibf_dump_outer_variables(dump, iseq);
+    const ibf_offset_t ic_entries_offset = ibf_dump_ic_entries(dump, iseq);
 
 #if IBF_ISEQ_ENABLE_LOCAL_BUFFER
     ibf_offset_t local_obj_list_offset;
@@ -13948,42 +14188,37 @@ ibf_dump_iseq_each(struct ibf_dump *dump, const rb_iseq_t *iseq)
     ibf_dump_write_small_value(dump, body->param.size);
     ibf_dump_write_small_value(dump, body->param.lead_num);
     ibf_dump_write_small_value(dump, body->param.opt_num);
-    ibf_dump_write_small_value(dump, body->param.rest_start);
-    ibf_dump_write_small_value(dump, body->param.post_start);
     ibf_dump_write_small_value(dump, body->param.post_num);
     ibf_dump_write_small_value(dump, body->param.block_start);
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(param_opt_table_offset));
     ibf_dump_write_small_value(dump, param_keyword_offset);
     ibf_dump_write_small_value(dump, location_pathobj_index);
+    ibf_dump_write_small_value(dump, body->no_realpath);
     ibf_dump_write_small_value(dump, location_label_index);
     ibf_dump_write_small_value(dump, body->location.first_lineno);
     ibf_dump_write_small_value(dump, body->location.node_id);
-    /* Dump the source hash (0 if unavailable) in two 32-bit halves, because
-     * VALUE may be 32 bits wide. */
-    ibf_dump_write_small_value(dump, (VALUE)(uint32_t)(body->source_hash >> 32));
-    ibf_dump_write_small_value(dump, (VALUE)(uint32_t)body->source_hash);
     ibf_dump_write_small_value(dump, body->location.code_location.beg_pos.lineno);
     ibf_dump_write_small_value(dump, body->location.code_location.beg_pos.column);
     ibf_dump_write_small_value(dump, body->location.code_location.end_pos.lineno);
     ibf_dump_write_small_value(dump, body->location.code_location.end_pos.column);
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(insns_info_body_offset));
-    ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(insns_info_positions_offset));
-    ibf_dump_write_small_value(dump, body->insns_info.size);
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(local_table_offset));
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(lvar_states_offset));
     ibf_dump_write_small_value(dump, catch_table_size);
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(catch_table_offset));
-    ibf_dump_write_small_value(dump, parent_iseq_index);
-    ibf_dump_write_small_value(dump, local_iseq_index);
-    ibf_dump_write_small_value(dump, mandatory_only_iseq_index);
+    ibf_dump_write_small_value_nullable(dump, (VALUE)parent_iseq_index);
+    ibf_dump_write_small_value_nullable(dump, (VALUE)local_iseq_index);
+    ibf_dump_write_small_value_nullable(dump, (VALUE)mandatory_only_iseq_index);
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(ci_entries_offset));
     ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(outer_variables_offset));
     ibf_dump_write_small_value(dump, ISEQ_FLIP_CNT(iseq));
     ibf_dump_write_small_value(dump, body->local_table_size);
     ibf_dump_write_small_value(dump, body->ivc_size);
     ibf_dump_write_small_value(dump, body->icvarc_size);
-    ibf_dump_write_small_value(dump, body->ise_size);
     ibf_dump_write_small_value(dump, body->ic_size);
+    if (body->ic_size) {
+        ibf_dump_write_small_value(dump, IBF_BODY_OFFSET(ic_entries_offset));
+    }
     ibf_dump_write_small_value(dump, body->ci_size);
     ibf_dump_write_small_value(dump, body->stack_max);
     ibf_dump_write_small_value(dump, body->builtin_attrs);
@@ -14017,9 +14252,10 @@ static VALUE
 ibf_load_location_str(const struct ibf_load *load, VALUE str_index)
 {
     VALUE str = ibf_load_object(load, str_index);
-    if (str != Qnil) {
-        str = rb_fstring(str);
+    if (SYMBOL_P(str)) {
+        str = rb_sym2str(str);
     }
+    RUBY_ASSERT(RB_TYPE_P(str, T_STRING) && FL_TEST_RAW(str, RSTRING_FSTR));
     return str;
 }
 
@@ -14044,8 +14280,10 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
     buffer.obj_list_offset = (ibf_offset_t)ibf_load_small_value(load, &reading_pos);
     buffer.obj_list_size = (ibf_offset_t)ibf_load_small_value(load, &reading_pos);
     buffer.obj_list = pinned_list_new(buffer.obj_list_size);
+    VALUE obj_offsets_tmp;
 
     load->current_buffer = &buffer;
+    ibf_load_object_offsets(load, ALLOCV_N(ibf_offset_t, obj_offsets_tmp, buffer.obj_list_size));
     reading_pos = body_offset;
 #endif
 
@@ -14063,33 +14301,27 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
     const unsigned int param_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const int param_lead_num = (int)ibf_load_small_value(load, &reading_pos);
     const int param_opt_num = (int)ibf_load_small_value(load, &reading_pos);
-    const int param_rest_start = (int)ibf_load_small_value(load, &reading_pos);
-    const int param_post_start = (int)ibf_load_small_value(load, &reading_pos);
     const int param_post_num = (int)ibf_load_small_value(load, &reading_pos);
     const int param_block_start = (int)ibf_load_small_value(load, &reading_pos);
     const ibf_offset_t param_opt_table_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
     const ibf_offset_t param_keyword_offset = (ibf_offset_t)ibf_load_small_value(load, &reading_pos);
     const VALUE location_pathobj_index = ibf_load_small_value(load, &reading_pos);
+    const bool no_realpath = (bool)ibf_load_small_value(load, &reading_pos);
     const VALUE location_label_index = ibf_load_small_value(load, &reading_pos);
     const int location_first_lineno = (int)ibf_load_small_value(load, &reading_pos);
     const int location_node_id = (int)ibf_load_small_value(load, &reading_pos);
-    const uint64_t source_hash_hi = (uint64_t)ibf_load_small_value(load, &reading_pos);
-    const uint64_t source_hash_lo = (uint64_t)ibf_load_small_value(load, &reading_pos);
-    const uint64_t source_hash = (source_hash_hi << 32) | (uint32_t)source_hash_lo;
     const int location_code_location_beg_pos_lineno = (int)ibf_load_small_value(load, &reading_pos);
     const int location_code_location_beg_pos_column = (int)ibf_load_small_value(load, &reading_pos);
     const int location_code_location_end_pos_lineno = (int)ibf_load_small_value(load, &reading_pos);
     const int location_code_location_end_pos_column = (int)ibf_load_small_value(load, &reading_pos);
     const ibf_offset_t insns_info_body_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
-    const ibf_offset_t insns_info_positions_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
-    const unsigned int insns_info_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const ibf_offset_t local_table_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
     const ibf_offset_t lvar_states_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
     const unsigned int catch_table_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const ibf_offset_t catch_table_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
-    const int parent_iseq_index = (int)ibf_load_small_value(load, &reading_pos);
-    const int local_iseq_index = (int)ibf_load_small_value(load, &reading_pos);
-    const int mandatory_only_iseq_index = (int)ibf_load_small_value(load, &reading_pos);
+    const int parent_iseq_index = (int)ibf_load_small_value_nullable(load, &reading_pos);
+    const int local_iseq_index = (int)ibf_load_small_value_nullable(load, &reading_pos);
+    const int mandatory_only_iseq_index = (int)ibf_load_small_value_nullable(load, &reading_pos);
     const ibf_offset_t ci_entries_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
     const ibf_offset_t outer_variables_offset = (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos));
     const rb_snum_t variable_flip_count = (rb_snum_t)ibf_load_small_value(load, &reading_pos);
@@ -14097,8 +14329,8 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
 
     const unsigned int ivc_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const unsigned int icvarc_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
-    const unsigned int ise_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const unsigned int ic_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
+    const ibf_offset_t ic_entries_offset = ic_size ? (ibf_offset_t)IBF_BODY_OFFSET(ibf_load_small_value(load, &reading_pos)) : 0;
 
     const unsigned int ci_size = (unsigned int)ibf_load_small_value(load, &reading_pos);
     const unsigned int stack_max = (unsigned int)ibf_load_small_value(load, &reading_pos);
@@ -14106,12 +14338,16 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
     const bool prism = (bool)ibf_load_small_value(load, &reading_pos);
 
     // setup fname and dummy frame
-    VALUE path = ibf_load_object(load, location_pathobj_index);
-    {
+    if (load->pathobj && load->pathobj_index == location_pathobj_index) {
+        rb_iseq_pathobj_set(iseq, load->pathobj, Qnil);
+    }
+    else {
+        VALUE path = ibf_load_object(load, location_pathobj_index);
         VALUE realpath = Qnil;
 
         if (RB_TYPE_P(path, T_STRING)) {
-            realpath = path = rb_fstring(path);
+            path = rb_fstring(path);
+            realpath = no_realpath ? Qnil : path;
         }
         else if (RB_TYPE_P(path, T_ARRAY)) {
             VALUE pathobj = path;
@@ -14132,12 +14368,27 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
         else {
             rb_raise(rb_eRuntimeError, "unexpected path object");
         }
+        if (RTEST(load->path_override)) {
+            path = load->path_override;
+            realpath = load->realpath_override;
+        }
         rb_iseq_pathobj_set(iseq, path, realpath);
+
+        VALUE pathobj = ISEQ_BODY(iseq)->location.pathobj;
+        if (RB_TYPE_P(pathobj, T_ARRAY)) {
+            RB_OBJ_WRITE(load->loader_obj, &load->pathobj, pathobj);
+            load->pathobj_index = location_pathobj_index;
+        }
     }
 
     // push dummy frame
     rb_execution_context_t *ec = GET_EC();
-    VALUE dummy_frame = rb_vm_push_frame_fname(ec, path);
+    VALUE path = rb_iseq_path(iseq);
+    if (!load->dummy_frame_iseq || rb_iseq_path((const rb_iseq_t *)load->dummy_frame_iseq) != path) {
+        rb_iseq_t *rb_iseq_alloc_with_dummy_path(VALUE fname);
+        RB_OBJ_WRITE(load->loader_obj, &load->dummy_frame_iseq, (VALUE)rb_iseq_alloc_with_dummy_path(path));
+    }
+    rb_vm_push_frame_dummy(ec, load->dummy_frame_iseq);
 
 #undef IBF_BODY_OFFSET
 
@@ -14161,13 +14412,10 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
     load_body->param.size = param_size;
     load_body->param.lead_num = param_lead_num;
     load_body->param.opt_num = param_opt_num;
-    load_body->param.rest_start = param_rest_start;
-    load_body->param.post_start = param_post_start;
     load_body->param.post_num = param_post_num;
     load_body->param.block_start = param_block_start;
     load_body->local_table_size = local_table_size;
     load_body->ci_size = ci_size;
-    load_body->insns_info.size = insns_info_size;
 
     // variable is NULL from ZALLOC; only allocate if flip_count is non-zero.
     ISEQ_ORIGINAL_ISEQ_CLEAR(iseq);
@@ -14178,7 +14426,7 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
 
     load_body->location.first_lineno = location_first_lineno;
     load_body->location.node_id = location_node_id;
-    load_body->source_hash = source_hash;
+    load_body->source_hash = ((uint64_t)load->header->source_hash_hi << 32) | load->header->source_hash_lo;
     load_body->location.code_location.beg_pos.lineno = location_code_location_beg_pos_lineno;
     load_body->location.code_location.beg_pos.column = location_code_location_beg_pos_column;
     load_body->location.code_location.end_pos.lineno = location_code_location_end_pos_lineno;
@@ -14188,22 +14436,20 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
 
     load_body->ivc_size             = ivc_size;
     load_body->icvarc_size          = icvarc_size;
-    load_body->ise_size             = ise_size;
     load_body->ic_size              = ic_size;
 
     if (ISEQ_IS_SIZE(load_body)) {
-        load_body->is_entries       = ZALLOC_N(union iseq_inline_storage_entry, ISEQ_IS_SIZE(load_body));
+        load_body->is_entries       = ZALLOC_N(char, ISEQ_IS_BYTESIZE(load_body));
     }
     else {
         load_body->is_entries       = NULL;
     }
                                       ibf_load_ci_entries(load, ci_entries_offset, ci_size, &load_body->call_data);
     load_body->outer_variables      = ibf_load_outer_variables(load, outer_variables_offset);
+                                      ibf_load_ic_entries(load, ic_entries_offset, load_body);
     load_body->param.opt_table      = ibf_load_param_opt_table(load, param_opt_table_offset, param_opt_num);
     load_body->param.keyword        = ibf_load_param_keyword(load, param_keyword_offset);
     load_body->param.flags.has_kw   = (param_flags >> 4) & 1;
-    load_body->insns_info.body      = ibf_load_insns_info_body(load, insns_info_body_offset, insns_info_size);
-    load_body->insns_info.positions_or_succ_index_table.positions = ibf_load_insns_info_positions(load, insns_info_positions_offset, insns_info_size);
     load_body->local_table          = ibf_load_local_table(load, local_table_offset, local_table_size);
     ibf_load_lvar_states(load, load_body, lvar_states_offset, local_table_size, load_body->local_table);
     ibf_load_catch_table(load, catch_table_offset, catch_table_size, iseq);
@@ -14214,7 +14460,7 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
 
     RB_OBJ_WRITE(iseq, &load_body->parent_iseq, parent_iseq);
     RB_OBJ_WRITE(iseq, &load_body->local_iseq, local_iseq);
-    RB_OBJ_WRITE(iseq, &load_body->mandatory_only_iseq, mandatory_only_iseq);
+    rb_iseq_mandatory_only_iseq_set(iseq, mandatory_only_iseq);
 
     // This must be done after the local table is loaded.
     if (load_body->param.keyword != NULL) {
@@ -14223,10 +14469,7 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
         keyword->table = &load_body->local_table[keyword->bits_start - keyword->num];
     }
 
-    ibf_load_code(load, iseq, bytecode_offset, bytecode_size, iseq_size);
-#if VM_INSN_INFO_TABLE_IMPL == 2
-    rb_iseq_insns_info_encode_positions(iseq);
-#endif
+    ibf_load_code(load, iseq, bytecode_offset, bytecode_size, iseq_size, insns_info_body_offset);
 
     rb_iseq_translate_threaded_code(iseq);
 
@@ -14238,10 +14481,10 @@ ibf_load_iseq_each(struct ibf_load *load, rb_iseq_t *iseq, ibf_offset_t offset)
 
 #if IBF_ISEQ_ENABLE_LOCAL_BUFFER
     load->current_buffer = saved_buffer;
+    ALLOCV_END(obj_offsets_tmp);
 #endif
     verify_call_cache(iseq);
 
-    RB_GC_GUARD(dummy_frame);
     rb_vm_pop_frame_no_int(ec);
 }
 
@@ -14453,22 +14696,61 @@ ibf_load_object_float(const struct ibf_load *load, const struct ibf_object_heade
     return f;
 }
 
+#define IBF_CODERANGE_BITS 2
+STATIC_ASSERT(ibf_coderange_bits,
+              (ENC_CODERANGE_MASK / ENC_CODERANGE_7BIT) < (1 << IBF_CODERANGE_BITS));
+
+struct ibf_enc_info {
+    int idx;
+    int cr;
+};
+
+static VALUE
+ibf_enc_info_pack(struct ibf_enc_info enc_info)
+{
+    return (enc_info.idx << IBF_CODERANGE_BITS) | (enc_info.cr / ENC_CODERANGE_7BIT);
+}
+
+static struct ibf_enc_info
+ibf_enc_info_unpack(VALUE packed)
+{
+    return (struct ibf_enc_info) {
+        .idx = (int)(packed >> IBF_CODERANGE_BITS),
+        .cr = (int)(packed & ((1 << IBF_CODERANGE_BITS) - 1)) * ENC_CODERANGE_7BIT,
+    };
+}
+
 static void
 ibf_dump_object_string(struct ibf_dump *dump, VALUE obj)
 {
-    long encindex = (long)rb_enc_get_index(obj);
+    struct ibf_enc_info enc_info = {
+        .idx = rb_enc_get_index(obj),
+        .cr = rb_enc_str_coderange(obj),
+    };
     rb_len_t len = RSTRING_LEN(obj);
     const char *ptr = RSTRING_PTR(obj);
 
-    if (encindex > RUBY_ENCINDEX_BUILTIN_MAX) {
-        rb_encoding *enc = rb_enc_from_index((int)encindex);
+    if (enc_info.idx > RUBY_ENCINDEX_BUILTIN_MAX) {
+        rb_encoding *enc = rb_enc_from_index(enc_info.idx);
         const char *enc_name = rb_enc_name(enc);
-        encindex = RUBY_ENCINDEX_BUILTIN_MAX + ibf_dump_object(dump, rb_str_new2(enc_name));
+        enc_info.idx = RUBY_ENCINDEX_BUILTIN_MAX + (int)ibf_dump_object(dump, rb_str_new2(enc_name));
     }
 
-    ibf_dump_write_small_value(dump, encindex);
+    ibf_dump_write_small_value(dump, ibf_enc_info_pack(enc_info));
     ibf_dump_write_small_value(dump, len);
     IBF_WP(ptr, char, len);
+}
+
+static struct ibf_enc_info
+ibf_load_enc_info(const struct ibf_load *load, ibf_offset_t *reading_pos)
+{
+    struct ibf_enc_info enc_info = ibf_enc_info_unpack(ibf_load_small_value(load, reading_pos));
+
+    if (enc_info.idx > RUBY_ENCINDEX_BUILTIN_MAX) {
+        VALUE enc_name_str = ibf_load_object(load, enc_info.idx - RUBY_ENCINDEX_BUILTIN_MAX);
+        enc_info.idx = rb_enc_find_index(RSTRING_PTR(enc_name_str));
+    }
+    return enc_info;
 }
 
 static VALUE
@@ -14476,21 +14758,17 @@ ibf_load_object_string(const struct ibf_load *load, const struct ibf_object_head
 {
     ibf_offset_t reading_pos = offset;
 
-    int encindex = (int)ibf_load_small_value(load, &reading_pos);
+    struct ibf_enc_info enc_info = ibf_load_enc_info(load, &reading_pos);
     const rb_len_t len = (rb_len_t)ibf_load_small_value(load, &reading_pos);
     const char *ptr = load->current_buffer->buff + reading_pos;
 
-    if (encindex > RUBY_ENCINDEX_BUILTIN_MAX) {
-        VALUE enc_name_str = ibf_load_object(load, encindex - RUBY_ENCINDEX_BUILTIN_MAX);
-        encindex = rb_enc_find_index(RSTRING_PTR(enc_name_str));
-    }
-
     VALUE str;
     if (header->frozen && !header->internal) {
-        str = rb_enc_literal_str(ptr, len, rb_enc_from_index(encindex));
+        str = rb_enc_literal_str_cr(ptr, len, rb_enc_from_index(enc_info.idx), enc_info.cr);
     }
     else {
-        str = rb_enc_str_new(ptr, len, rb_enc_from_index(encindex));
+        str = rb_enc_str_new(ptr, len, rb_enc_from_index(enc_info.idx));
+        ENC_CODERANGE_SET(str, enc_info.cr);
 
         if (header->internal) rb_obj_hide(str);
         if (header->frozen)   str = rb_fstring(str);
@@ -14621,7 +14899,10 @@ ibf_dump_cdhash_i(st_data_t key, st_data_t val, st_data_t ptr)
 static void
 ibf_dump_object_imemo(struct ibf_dump *dump, VALUE obj)
 {
+    ibf_dump_write_small_value(dump, (VALUE)imemo_type(obj));
     switch (imemo_type(obj)) {
+      case imemo_once_storage:
+        break;
       case imemo_cdhash: {
         st_table *tbl = rb_imemo_cdhash_tbl(obj);
 
@@ -14639,19 +14920,27 @@ ibf_dump_object_imemo(struct ibf_dump *dump, VALUE obj)
 static VALUE
 ibf_load_object_imemo(const struct ibf_load *load, const struct ibf_object_header *header, ibf_offset_t offset)
 {
-    long len = (long)ibf_load_small_value(load, &offset);
-    VALUE obj = cdhash_new(len);
+    enum imemo_type type = (enum imemo_type)ibf_load_small_value(load, &offset);
+    switch (type) {
+      case imemo_once_storage:
+        return rb_imemo_once_storage_new();
+      case imemo_cdhash: {
+        long len = (long)ibf_load_small_value(load, &offset);
+        VALUE obj = cdhash_new(len);
 
-    int i;
-    for (i = 0; i < len; i++) {
-        VALUE key_index = ibf_load_small_value(load, &offset);
-        VALUE val = ibf_load_small_value(load, &offset);
+        for (long i = 0; i < len; i++) {
+            VALUE key_index = ibf_load_small_value(load, &offset);
+            VALUE val = ibf_load_small_value(load, &offset);
 
-        VALUE key = ibf_load_object(load, key_index);
-        cdhash_aset(obj, key, val);
+            VALUE key = ibf_load_object(load, key_index);
+            cdhash_aset(obj, key, val);
+        }
+
+        return obj;
+      }
+      default:
+        return ibf_load_object_unsupported(load, header, offset);
     }
-
-    return obj;
 }
 
 static void
@@ -14789,16 +15078,11 @@ ibf_load_object_symbol(const struct ibf_load *load, const struct ibf_object_head
 {
     ibf_offset_t reading_pos = offset;
 
-    int encindex = (int)ibf_load_small_value(load, &reading_pos);
+    struct ibf_enc_info enc_info = ibf_load_enc_info(load, &reading_pos);
     const rb_len_t len = (rb_len_t)ibf_load_small_value(load, &reading_pos);
     const char *ptr = load->current_buffer->buff + reading_pos;
 
-    if (encindex > RUBY_ENCINDEX_BUILTIN_MAX) {
-        VALUE enc_name_str = ibf_load_object(load, encindex - RUBY_ENCINDEX_BUILTIN_MAX);
-        encindex = rb_enc_find_index(RSTRING_PTR(enc_name_str));
-    }
-
-    ID id = rb_intern3(ptr, len, rb_enc_from_index(encindex));
+    ID id = rb_intern3_cr(ptr, len, rb_enc_from_index(enc_info.idx), enc_info.cr);
     return ID2SYM(id);
 }
 
@@ -14931,6 +15215,39 @@ static const ibf_load_object_function load_object_functions[RUBY_T_MASK+1] = {
     ibf_load_object_unsupported, /* 0x1f */
 };
 
+#if USE_LAZY_LOAD
+/* Lazily loaded iseqs are completed after the entry point returns, so the
+ * loader owns the offsets and frees them along with itself. */
+# define IBF_LOAD_ALLOC_OBJ_OFFSETS(load, ptr) \
+    VALUE ptr##_tmp = 0; \
+    ibf_offset_t *ptr = ALLOC_N(ibf_offset_t, (load)->current_buffer->obj_list_size)
+# define IBF_LOAD_FREE_OBJ_OFFSETS(load, ptr) ((void)(ptr##_tmp))
+#else
+# define IBF_LOAD_ALLOC_OBJ_OFFSETS(load, ptr) \
+    VALUE ptr##_tmp; \
+    ibf_offset_t *ptr = ALLOCV_N(ibf_offset_t, ptr##_tmp, (load)->current_buffer->obj_list_size)
+# define IBF_LOAD_FREE_OBJ_OFFSETS(load, ptr) \
+    ((load)->current_buffer->obj_offsets = NULL, ALLOCV_END(ptr##_tmp))
+#endif
+
+static void
+ibf_load_object_offsets(const struct ibf_load *load, ibf_offset_t *offsets)
+{
+    struct ibf_load_buffer *buffer = load->current_buffer;
+    ibf_offset_t reading_pos = buffer->obj_list_offset;
+    buffer->obj_offsets = offsets;
+    ibf_offset_t offset = 0;
+
+    for (unsigned int i = 0; i < buffer->obj_list_size; i++) {
+        VALUE delta = ibf_load_small_value(load, &reading_pos);
+        if (delta >= buffer->size - offset) {
+            rb_raise(rb_eIndexError, "object offset out of range");
+        }
+        offset += (ibf_offset_t)delta;
+        offsets[i] = offset;
+    }
+}
+
 static VALUE
 ibf_load_object(const struct ibf_load *load, VALUE object_index)
 {
@@ -14940,13 +15257,12 @@ ibf_load_object(const struct ibf_load *load, VALUE object_index)
     else {
         VALUE obj = pinned_list_fetch(load->current_buffer->obj_list, (long)object_index);
         if (!obj) {
-            ibf_offset_t *offsets = (ibf_offset_t *)(load->current_buffer->obj_list_offset + load->current_buffer->buff);
-            ibf_offset_t offset = offsets[object_index];
+            ibf_offset_t offset = load->current_buffer->obj_offsets[object_index];
             const struct ibf_object_header header = ibf_load_object_object_header(load, &offset);
 
 #if IBF_ISEQ_DEBUG
-            fprintf(stderr, "ibf_load_object: list=%#x offsets=%p offset=%#x\n",
-                    load->current_buffer->obj_list_offset, (void *)offsets, offset);
+            fprintf(stderr, "ibf_load_object: list=%#x offset=%#x\n",
+                    load->current_buffer->obj_list_offset, offset);
             fprintf(stderr, "ibf_load_object: type=%#x special=%d frozen=%d internal=%d\n",
                     header.type, header.special_const, header.frozen, header.internal);
 #endif
@@ -15003,15 +15319,21 @@ ibf_dump_object_list(struct ibf_dump *dump, ibf_offset_t *obj_list_offset, unsig
 
     st_foreach(obj_table, ibf_dump_object_list_i, (st_data_t)&args);
 
-    IBF_W_ALIGN(ibf_offset_t);
     *obj_list_offset = ibf_dump_pos(dump);
 
     st_index_t size = obj_table->num_entries;
     st_index_t i;
+    ibf_offset_t prev_offset = 0;
 
+    // Objects are dumped in list order, so offsets are monotonically increasing.
+    // So we store individual objects sizes instead, which is enough information
+    // to rebuild the offset list, but is more compact.
+    // The tradeoff is that it can't directly be indexed, it has to be decoded
+    // first.
     for (i=0; i<size; i++) {
         ibf_offset_t offset = NUM2UINT(RARRAY_AREF(offset_list, i));
-        IBF_WV(offset);
+        ibf_dump_write_small_value(dump, offset - prev_offset);
+        prev_offset = offset;
     }
 
     *obj_list_size = (unsigned int)size;
@@ -15086,6 +15408,8 @@ iseq_ibf_dump_0(struct ibf_dump *dump, const rb_iseq_t *iseq, VALUE opt)
     header.minor_version = IBF_MINOR_VERSION;
     header.endian = IBF_ENDIAN_MARK;
     header.wordsize = (uint8_t)SIZEOF_VALUE;
+    header.source_hash_hi = (uint32_t)(ISEQ_BODY(iseq)->source_hash >> 32);
+    header.source_hash_lo = (uint32_t)ISEQ_BODY(iseq)->source_hash;
     ibf_dump_iseq_list(dump, &header);
     ibf_dump_object_list(dump, &header.global_object_list_offset, &header.global_object_list_size);
     header.size = ibf_dump_pos(dump);
@@ -15250,8 +15574,8 @@ ibf_load_setup_bytes(struct ibf_load *load, VALUE loader_obj, const char *bytes,
         rb_raise(rb_eArgError, "unaligned iseq list offset: %u",
                  header->iseq_list_offset);
     }
-    if (load->global_buffer.obj_list_offset % RUBY_ALIGNOF(ibf_offset_t)) {
-        rb_raise(rb_eArgError, "unaligned object list offset: %u",
+    if (load->global_buffer.obj_list_offset >= load->global_buffer.size) {
+        rb_raise(rb_eArgError, "object list offset out of range: %u",
                  load->global_buffer.obj_list_offset);
     }
 }
@@ -15278,6 +15602,10 @@ ibf_loader_mark(void *ptr)
 {
     struct ibf_load *load = (struct ibf_load *)ptr;
     rb_gc_mark(load->str);
+    rb_gc_mark(load->path_override);
+    rb_gc_mark(load->realpath_override);
+    rb_gc_mark(load->pathobj);
+    rb_gc_mark(load->dummy_frame_iseq);
     rb_gc_mark(load->iseq_list);
     rb_gc_mark(load->global_buffer.obj_list);
 }
@@ -15286,13 +15614,25 @@ static void
 ibf_loader_free(void *ptr)
 {
     struct ibf_load *load = (struct ibf_load *)ptr;
+#if USE_LAZY_LOAD
+    if (load->global_buffer.obj_offsets) {
+        SIZED_FREE_N(load->global_buffer.obj_offsets, load->global_buffer.obj_list_size);
+    }
+#endif
     SIZED_FREE(load);
 }
 
 static size_t
 ibf_loader_memsize(const void *ptr)
 {
-    return sizeof(struct ibf_load);
+    size_t size = sizeof(struct ibf_load);
+#if USE_LAZY_LOAD
+    const struct ibf_load *load = (const struct ibf_load *)ptr;
+    if (load->global_buffer.obj_offsets) {
+        size += load->global_buffer.obj_list_size * sizeof(ibf_offset_t);
+    }
+#endif
+    return size;
 }
 
 static const rb_data_type_t ibf_load_type = {
@@ -15301,29 +15641,47 @@ static const rb_data_type_t ibf_load_type = {
     0, 0, RUBY_TYPED_WB_PROTECTED | RUBY_TYPED_THREAD_SAFE_FREE
 };
 
+static void
+ibf_load_set_path(struct ibf_load *load, VALUE path, VALUE realpath)
+{
+    if (NIL_P(path)) return;
+    if (NIL_P(realpath)) realpath = path;
+    RB_OBJ_WRITE(load->loader_obj, &load->path_override, rb_fstring(path));
+    RB_OBJ_WRITE(load->loader_obj, &load->realpath_override, rb_fstring(realpath));
+}
+
+static const rb_iseq_t *
+iseq_ibf_load(struct ibf_load *load, VALUE fname, VALUE path)
+{
+    IBF_LOAD_ALLOC_OBJ_OFFSETS(load, obj_offsets);
+    ibf_load_object_offsets(load, obj_offsets);
+    ibf_load_set_path(load, fname, path);
+    rb_iseq_t *iseq = ibf_load_iseq(load, 0);
+    IBF_LOAD_FREE_OBJ_OFFSETS(load, obj_offsets);
+    return iseq;
+}
+
 const rb_iseq_t *
-rb_iseq_ibf_load(VALUE str)
+rb_iseq_ibf_load(VALUE str, VALUE fname, VALUE path)
 {
     struct ibf_load *load;
-    rb_iseq_t *iseq;
     VALUE loader_obj = TypedData_Make_Struct(0, struct ibf_load, &ibf_load_type, load);
-
     ibf_load_setup(load, loader_obj, str);
-    iseq = ibf_load_iseq(load, 0);
+
+    const rb_iseq_t *iseq = iseq_ibf_load(load, fname, path);
 
     RB_GC_GUARD(loader_obj);
     return iseq;
 }
 
 const rb_iseq_t *
-rb_iseq_ibf_load_bytes(const char *bytes, size_t size)
+rb_iseq_ibf_load_bytes(const char *bytes, size_t size, VALUE fname, VALUE path)
 {
     struct ibf_load *load;
-    rb_iseq_t *iseq;
     VALUE loader_obj = TypedData_Make_Struct(0, struct ibf_load, &ibf_load_type, load);
-
     ibf_load_setup_bytes(load, loader_obj, bytes, size);
-    iseq = ibf_load_iseq(load, 0);
+
+    const rb_iseq_t *iseq = iseq_ibf_load(load, fname, path);
 
     RB_GC_GUARD(loader_obj);
     return iseq;
@@ -15377,6 +15735,8 @@ rb_iseq_dup_with_independent_caches(const rb_iseq_t *src_root)
     struct ibf_load *load;
     VALUE loader_obj = TypedData_Make_Struct(0, struct ibf_load, &ibf_load_type, load);
     ibf_load_setup(load, loader_obj, str);
+    IBF_LOAD_ALLOC_OBJ_OFFSETS(load, obj_offsets);
+    ibf_load_object_offsets(load, obj_offsets);
 
     /* What the loader could not reconstruct is the same for every iseq in
      * the subtree: the only absent parent is the top's, every absent
@@ -15398,6 +15758,7 @@ rb_iseq_dup_with_independent_caches(const rb_iseq_t *src_root)
         struct rb_iseq_constant_body *cb = ISEQ_BODY(copy);
         if (!cb->local_iseq) RB_OBJ_WRITE(copy, &cb->local_iseq, sb->local_iseq);
         RB_OBJ_WRITE(copy, &cb->location.pathobj, sb->location.pathobj);
+        cb->no_realpath = sb->no_realpath;
         VALUE sl = ISEQ_SCRIPT_LINES(src_root);
         VALUE cov = ISEQ_COVERAGE(src_root);
         if (!NIL_P(sl) || !NIL_P(cov)) {
@@ -15419,6 +15780,7 @@ rb_iseq_dup_with_independent_caches(const rb_iseq_t *src_root)
     if (ISEQ_PC2BRANCHINDEX(src_root) != Qnil) {
         iseq_subtree_copy_pc2branchindex(dump, load);
     }
+    IBF_LOAD_FREE_OBJ_OFFSETS(load, obj_offsets);
 
     RB_GC_GUARD(dump_obj);
     RB_GC_GUARD(loader_obj);

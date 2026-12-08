@@ -598,6 +598,11 @@ module Prism
       assert_prism_eval('$pit = 1; /#$pit/i')
       assert_prism_eval('/1 #{1 + 2} 1/')
       assert_prism_eval('/1 #{"2"} #{1 + 2} 1/')
+
+      # Test encoding of interpolated regular expressions
+      assert_prism_eval('a = "abc".dup.force_encoding("US-ASCII"); /#{a}/u.encoding')
+      assert_prism_eval('a = "abc".dup.force_encoding("US-ASCII"); /#{a}#{a}/u.encoding')
+      assert_prism_eval('a = "abc".dup.force_encoding("US-ASCII"); /#{a} z/u.encoding')
     end
 
     def test_InterpolatedStringNode
@@ -624,6 +629,23 @@ module Prism
         b = "#{a}" << "Bar"
         [a, b, b.encoding]
       RUBY
+      assert_prism_eval('x = 1; "#{x}#{x}".encoding')
+      assert_prism_eval('"#{}#{1}".encoding')
+      assert_prism_eval('a = "abc".b; "#{a} z".encoding')
+      assert_prism_eval('a = "abc".b; "#{a}z#{a}".encoding')
+      assert_prism_eval('$pit = "abc".b; "#$pit#$pit".encoding')
+      assert_prism_eval('a = "abc".b; "z#{a}#{a}".encoding')
+      assert_prism_eval(<<~'RUBY')
+        a = "abc".dup.force_encoding("US-ASCII")
+        b = "".dup.force_encoding("UTF-16LE")
+        c = "#{a}#{b}"
+        [c, c.encoding]
+      RUBY
+      assert_prism_eval(<<~'RUBY', raw: true)
+        # encoding: Shift_JIS
+        x = 1
+        "#{x}#{x}".encoding
+      RUBY
     end
 
     def test_concatenated_StringNode
@@ -638,9 +660,20 @@ module Prism
     def test_InterpolatedSymbolNode
       assert_prism_eval('$pit = 1; :"1 #$pit 1"')
       assert_prism_eval(':"1 #{1 + 2} 1"')
+      assert_prism_eval(<<~'RUBY')
+        a = "abc".dup.force_encoding("US-ASCII")
+        b = "".dup.force_encoding("UTF-16LE")
+        :"#{a}#{b}".encoding
+      RUBY
     end
 
     def test_InterpolatedXStringNode
+      assert_prism_eval(<<~'RUBY')
+        def self.`(command) = command.encoding
+        a = "abc".b
+        `#{a}#{a}`
+      RUBY
+
       assert_prism_eval(<<~RUBY)
         def self.`(command) = command * 2
         `echo \#{1}`
@@ -1065,6 +1098,36 @@ module Prism
       assert_prism_eval("r = []; for * in [[1,2], [3,4]] do; r << 'ok'; end; r")
       assert_prism_eval("r = []; for x, * in [[1,2], [3,4]] do; r << x; end; r")
       assert_prism_eval("r = []; for x, *y in [[1,2], [3,4]] do; r << [x, y]; end; r")
+
+      # Multiple targets with receivers
+      assert_prism_eval("o = Struct.new(:a, :b).new; h = {}; for o.a, h[0] in [[1, 2]]; end; [o.a, h]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; h = {}; for h[0], o.a in [[1, 2]]; end; [o.a, h]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; for o.a, o.b in [[1, 2], [3, 4]]; end; [o.a, o.b]")
+      assert_prism_eval("a = []; for a[0, 1], a[2] in [[1, 2]]; end; a")
+      assert_prism_eval("o = Struct.new(:a, :b).new; for x, o.a, y in [[1, 2, 3]]; end; [x, o.a, y]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; h = {}; for o.a, *h[0] in [[1, 2, 3]]; end; [o.a, h]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; h = {}; for *o.a, h[0] in [[1, 2, 3]]; end; [o.a, h]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; h = {}; for (o.a, h[0]), o.b in [[[1, 2], 3]]; end; [o.a, o.b, h]")
+      assert_prism_eval("o = Struct.new(:a, :b).new; for *o.a in [[1, 2]]; end; o.a")
+      assert_prism_eval("m = Module.new; for m::A, m::B in [[1, 2]]; end; [m::A, m::B]")
+    end
+
+    def test_ForNode_jump_in_index
+      %w[redo next].each do |jump|
+        assert_prism_eval(<<~RUBY)
+          target = {}
+          jump_once = [true]
+          visits = []
+          1.times do
+            visits << :start
+            for target[(#{jump} if jump_once.shift)] in [1, 2]
+              visits << target[nil]
+            end
+            visits << :done
+          end
+          visits
+        RUBY
+      end
     end
 
     ############################################################################

@@ -9,16 +9,16 @@
 #include "builtin.h"                /* for RB_BUILTIN_FUNCTION */
 struct rb_execution_context_struct; /* in vm_core.h */
 
-static VALUE builtin_inline_class_24(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_25(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 24 "zjit.rb"
+#line 25 "zjit.rb"
 return RBOOL(rb_zjit_enabled_p);
 #line 17 "zjit.rbinc"
 }
 
-static VALUE builtin_inline_class_31(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_32(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 31 "zjit.rb"
+#line 32 "zjit.rb"
 return RBOOL(rb_yjit_enabled_p);
 #line 24 "zjit.rbinc"
 }
@@ -29,14 +29,17 @@ void Init_builtin_zjit(void)
   static const struct rb_builtin_function zjit_table[] = {
     RB_BUILTIN_FUNCTION(0, rb_zjit_get_stats_file_path_p, rb_zjit_get_stats_file_path_p, 0),
     RB_BUILTIN_FUNCTION(1, rb_zjit_print_stats_p, rb_zjit_print_stats_p, 0),
-    RB_BUILTIN_FUNCTION(2, _bi24, builtin_inline_class_24, 0),
-    RB_BUILTIN_FUNCTION(3, _bi31, builtin_inline_class_31, 0),
+    RB_BUILTIN_FUNCTION(2, _bi25, builtin_inline_class_25, 0),
+    RB_BUILTIN_FUNCTION(3, _bi32, builtin_inline_class_32, 0),
     RB_BUILTIN_FUNCTION(4, rb_zjit_enable, rb_zjit_enable, 0),
     RB_BUILTIN_FUNCTION(5, rb_zjit_trace_exit_locations_enabled_p, rb_zjit_trace_exit_locations_enabled_p, 0),
-    RB_BUILTIN_FUNCTION(6, rb_zjit_stats_enabled_p, rb_zjit_stats_enabled_p, 0),
-    RB_BUILTIN_FUNCTION(7, rb_zjit_stats, rb_zjit_stats, 1),
-    RB_BUILTIN_FUNCTION(8, rb_zjit_reset_stats_bang, rb_zjit_reset_stats_bang, 0),
-    RB_BUILTIN_FUNCTION(9, rb_zjit_assert_compiles, rb_zjit_assert_compiles, 0),
+    RB_BUILTIN_FUNCTION(6, rb_zjit_total_compile_time_ns_get, rb_zjit_total_compile_time_ns_get, 0),
+    RB_BUILTIN_FUNCTION(7, rb_zjit_max_compile_time_ns_get, rb_zjit_max_compile_time_ns_get, 0),
+    RB_BUILTIN_FUNCTION(8, rb_zjit_max_compile_time_ns_set, rb_zjit_max_compile_time_ns_set, 1),
+    RB_BUILTIN_FUNCTION(9, rb_zjit_stats_enabled_p, rb_zjit_stats_enabled_p, 0),
+    RB_BUILTIN_FUNCTION(10, rb_zjit_stats, rb_zjit_stats, 1),
+    RB_BUILTIN_FUNCTION(11, rb_zjit_reset_stats_bang, rb_zjit_reset_stats_bang, 0),
+    RB_BUILTIN_FUNCTION(12, rb_zjit_assert_compiles, rb_zjit_assert_compiles, 0),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -47,10 +50,13 @@ COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
 #endif
   if (0) rb_builtin_function_check_arity0(rb_zjit_get_stats_file_path_p);
   if (0) rb_builtin_function_check_arity0(rb_zjit_print_stats_p);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_24);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_31);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_25);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_32);
   if (0) rb_builtin_function_check_arity0(rb_zjit_enable);
   if (0) rb_builtin_function_check_arity0(rb_zjit_trace_exit_locations_enabled_p);
+  if (0) rb_builtin_function_check_arity0(rb_zjit_total_compile_time_ns_get);
+  if (0) rb_builtin_function_check_arity0(rb_zjit_max_compile_time_ns_get);
+  if (0) rb_builtin_function_check_arity1(rb_zjit_max_compile_time_ns_set);
   if (0) rb_builtin_function_check_arity0(rb_zjit_stats_enabled_p);
   if (0) rb_builtin_function_check_arity1(rb_zjit_stats);
   if (0) rb_builtin_function_check_arity0(rb_zjit_reset_stats_bang);

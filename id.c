@@ -83,7 +83,9 @@ Init_id(void)
     REGISTER_SYMID(idSingleton_method_removed, "singleton_method_removed");
     REGISTER_SYMID(idMethod_undefined, "method_undefined");
     REGISTER_SYMID(idSingleton_method_undefined, "singleton_method_undefined");
+    REGISTER_SYMID(idNew, "new");
     REGISTER_SYMID(idLength, "length");
+    REGISTER_SYMID(idCapacity, "capacity");
     REGISTER_SYMID(idSize, "size");
     REGISTER_SYMID(idGets, "gets");
     REGISTER_SYMID(idSucc, "succ");
@@ -132,6 +134,7 @@ Init_id(void)
     REGISTER_SYMID(idIncludeP, "include?");
     REGISTER_SYMID(idAborted, "aborted");
     REGISTER_SYMID(idExited, "exited");
+    REGISTER_SYMID(idEncoding, "encoding");
     REGISTER_SYMID(idUScore, "_");
     REGISTER_SYMID(idNUMPARAM_1, "_1");
     REGISTER_SYMID(idNUMPARAM_2, "_2");
@@ -163,7 +166,6 @@ Init_id(void)
     REGISTER_SYMID(id_core_hash_merge_bang_ptr, "core#hash_merge_bang_ptr");
     REGISTER_SYMID(id_core_hash_merge_kwd, "core#hash_merge_kwd");
     REGISTER_SYMID(id_core_hash_merge_bang_kwd, "core#hash_merge_bang_kwd");
-    REGISTER_SYMID(id_core_hash_coerce, "core#hash_coerce");
     REGISTER_SYMID(id_core_raise, "core#raise");
     REGISTER_SYMID(id_core_sprintf, "core#sprintf");
     REGISTER_SYMID(idLASTLINE, "$_");

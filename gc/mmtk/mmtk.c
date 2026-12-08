@@ -22,7 +22,6 @@
 #endif
 
 struct objspace {
-    bool user_gc_disabled;
     bool measure_gc_time;
     bool gc_stress;
 
@@ -59,6 +58,7 @@ struct objspace {
     uintptr_t vo_bit_log_region_size;
     uintptr_t vo_bit_base_addr;
     size_t max_non_los_default_alloc_bytes;
+    bool write_barrier_required;
 };
 
 #define OBJ_FREE_BUF_CAPACITY 128
@@ -114,21 +114,31 @@ RB_THREAD_LOCAL_SPECIFIER VALUE marking_parent_object;
 #define MMTK_ALLOCATION_SEMANTICS_DEFAULT 0
 #define MMTK_ALLOCATION_SEMANTICS_LOS 2
 
+/* Functions called from the Rust binding (upcalls).  They are not static so
+ * that the linker can resolve them from libmmtk_ruby.a, but they are hidden
+ * so that calls do not go through the PLT and so that LTO can inline them
+ * into their Rust callers. */
+#ifdef __GNUC__
+# define RB_MMTK_UPCALL __attribute__((visibility("hidden")))
+#else
+# define RB_MMTK_UPCALL
+#endif
+
 static inline VALUE rb_mmtk_call_object_closure(VALUE obj, bool pin);
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_init_gc_worker_thread(MMTk_VMWorkerThread gc_thread_tls)
 {
     rb_mmtk_gc_thread_tls = gc_thread_tls;
 }
 
-static bool
+RB_MMTK_UPCALL bool
 rb_mmtk_is_mutator(void)
 {
     return ruby_native_thread_p();
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_stop_the_world(void)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -147,7 +157,7 @@ rb_mmtk_stop_the_world(void)
     }
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_resume_mutators(bool current_gc_may_move)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -169,7 +179,7 @@ rb_mmtk_resume_mutators(bool current_gc_may_move)
 
 static void mmtk_flush_obj_free_buffer(struct MMTk_ractor_cache *cache);
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_block_for_gc(MMTk_VMMutatorThread mutator)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -233,26 +243,26 @@ rb_mmtk_block_for_gc(MMTk_VMMutatorThread mutator)
     RB_GC_VM_UNLOCK(lock_lev);
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_before_updating_jit_code(void)
 {
     rb_gc_before_updating_jit_code();
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_after_updating_jit_code(void)
 {
     rb_gc_after_updating_jit_code();
 }
 
-static size_t
+RB_MMTK_UPCALL size_t
 rb_mmtk_number_of_mutators(void)
 {
     struct objspace *objspace = rb_gc_get_objspace();
     return objspace->live_ractor_cache_count;
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_get_mutators(void (*visit_mutator)(MMTk_Mutator *mutator, void *data), void *data)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -263,7 +273,7 @@ rb_mmtk_get_mutators(void (*visit_mutator)(MMTk_Mutator *mutator, void *data), v
     }
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_scan_gc_roots(void)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -279,7 +289,7 @@ pin_value(st_data_t key, st_data_t value, st_data_t data)
     return ST_CONTINUE;
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_scan_objspace(void)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -304,13 +314,29 @@ rb_mmtk_scan_objspace(void)
     }
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_move_obj_during_marking(MMTk_ObjectReference from, MMTk_ObjectReference to)
 {
     rb_gc_move_obj_during_marking((VALUE)from, (VALUE)to);
+
+    size_t from_slot_size = rb_gc_impl_obj_slot_size((VALUE)from);
+    size_t to_slot_size = rb_gc_impl_obj_slot_size((VALUE)to);
+    if (from_slot_size != to_slot_size) {
+        /* The object was copied to a differently sized slot; transition the
+         * shape so its capacity matches the new slot size.  The re-embedding
+         * of contents (e.g. arrays, strings, object fields) happens later
+         * during reference updating. */
+        rb_gc_obj_changed_slot_size((VALUE)to, to_slot_size);
+    }
 }
 
-static void
+RB_MMTK_UPCALL size_t
+rb_mmtk_obj_optimal_size(MMTk_ObjectReference obj)
+{
+    return rb_gc_obj_optimal_size((VALUE)obj);
+}
+
+RB_MMTK_UPCALL void
 rb_mmtk_update_object_references(MMTk_ObjectReference mmtk_object)
 {
     VALUE object = (VALUE)mmtk_object;
@@ -322,7 +348,7 @@ rb_mmtk_update_object_references(MMTk_ObjectReference mmtk_object)
     }
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_call_gc_mark_children(MMTk_ObjectReference object)
 {
     marking_parent_object = (VALUE)object;
@@ -330,14 +356,14 @@ rb_mmtk_call_gc_mark_children(MMTk_ObjectReference object)
     marking_parent_object = 0;
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_handle_weak_references(MMTk_ObjectReference mmtk_object, bool moving)
 {
     VALUE object = (VALUE)mmtk_object;
 
     marking_parent_object = object;
 
-    rb_gc_handle_weak_references(object);
+    rb_gc_handle_weak_references(rb_gc_get_objspace(), object);
 
     if (moving) {
         rb_gc_update_object_references(rb_gc_get_objspace(), object);
@@ -346,7 +372,7 @@ rb_mmtk_handle_weak_references(MMTk_ObjectReference mmtk_object, bool moving)
     marking_parent_object = 0;
 }
 
-static void
+RB_MMTK_UPCALL bool
 rb_mmtk_call_obj_free(MMTk_ObjectReference object)
 {
     VALUE obj = (VALUE)object;
@@ -358,16 +384,21 @@ rb_mmtk_call_obj_free(MMTk_ObjectReference object)
         pthread_mutex_unlock(&objspace->event_hook_mutex);
     }
 
+    bool rv = false;
+
     if (RB_UNLIKELY(rb_gc_obj_needs_cleanup_p(obj))) {
+        rv = true;
         rb_gc_obj_free(objspace, obj);
     }
 
 #ifdef MMTK_DEBUG
     memset((void *)obj, 0, rb_gc_impl_obj_slot_size(obj));
 #endif
+
+    return rv;
 }
 
-static size_t
+RB_MMTK_UPCALL size_t
 rb_mmtk_vm_live_bytes(void)
 {
     return 0;
@@ -422,7 +453,7 @@ rb_mmtk_update_finalizer_table_replace_i(st_data_t *key, st_data_t *value, st_da
     return ST_CONTINUE;
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_update_finalizer_table(void)
 {
     struct objspace *objspace = rb_gc_get_objspace();
@@ -435,7 +466,7 @@ rb_mmtk_update_finalizer_table(void)
     );
 }
 
-static int
+RB_MMTK_UPCALL int
 rb_mmtk_global_tables_count(void)
 {
     return RB_GC_VM_WEAK_TABLE_COUNT;
@@ -467,7 +498,7 @@ rb_mmtk_update_global_tables_replace_i(VALUE *ptr, void *data)
     return ST_CONTINUE;
 }
 
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_update_global_tables(int table, bool moving)
 {
     MMTK_ASSERT(table < RB_GC_VM_WEAK_TABLE_COUNT);
@@ -479,14 +510,6 @@ rb_mmtk_update_global_tables(int table, bool moving)
         !moving,
         (enum rb_gc_vm_weak_tables)table
     );
-}
-
-static bool
-rb_mmtk_special_const_p(MMTk_ObjectReference object)
-{
-    VALUE obj = (VALUE)object;
-
-    return RB_SPECIAL_CONST_P(obj);
 }
 
 RBIMPL_ATTR_FORMAT(RBIMPL_PRINTF_FORMAT, 1, 2)
@@ -516,45 +539,20 @@ rb_mmtk_gc_thread_bug(const char *msg, ...)
 }
 
 RBIMPL_ATTR_NORETURN()
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_gc_thread_panic_handler(void)
 {
     rb_mmtk_gc_thread_bug("MMTk GC thread panicked");
 }
 
 RBIMPL_ATTR_NORETURN()
-static void
+RB_MMTK_UPCALL void
 rb_mmtk_mutator_thread_panic_handler(void)
 {
     rb_bug("Ruby mutator thread panicked");
 }
 
 // Bootup
-MMTk_RubyUpcalls ruby_upcalls = {
-    rb_mmtk_init_gc_worker_thread,
-    rb_mmtk_is_mutator,
-    rb_mmtk_stop_the_world,
-    rb_mmtk_resume_mutators,
-    rb_mmtk_block_for_gc,
-    rb_mmtk_before_updating_jit_code,
-    rb_mmtk_after_updating_jit_code,
-    rb_mmtk_number_of_mutators,
-    rb_mmtk_get_mutators,
-    rb_mmtk_scan_gc_roots,
-    rb_mmtk_scan_objspace,
-    rb_mmtk_move_obj_during_marking,
-    rb_mmtk_update_object_references,
-    rb_mmtk_call_gc_mark_children,
-    rb_mmtk_handle_weak_references,
-    rb_mmtk_call_obj_free,
-    rb_mmtk_vm_live_bytes,
-    rb_mmtk_update_global_tables,
-    rb_mmtk_global_tables_count,
-    rb_mmtk_update_finalizer_table,
-    rb_mmtk_special_const_p,
-    rb_mmtk_mutator_thread_panic_handler,
-    rb_mmtk_gc_thread_panic_handler,
-};
 
 // Use max 80% of the available memory by default for MMTk
 #define RB_MMTK_HEAP_LIMIT_PERC 80
@@ -586,7 +584,7 @@ rb_gc_impl_objspace_alloc(void)
         MMTk_RubyBindingOptions binding_options = {
             .suffix_size = 0,
         };
-        mmtk_init_binding(builder, &binding_options, &ruby_upcalls);
+        mmtk_init_binding(builder, &binding_options);
         the_objspace = calloc(1, sizeof(struct objspace));
     }
 
@@ -626,6 +624,7 @@ rb_gc_impl_objspace_init(void *objspace_ptr)
     objspace->vo_bit_log_region_size = mmtk_get_vo_bit_log_region_size();
     objspace->vo_bit_base_addr = mmtk_get_vo_bit_base_addr();
     objspace->max_non_los_default_alloc_bytes = mmtk_max_non_los_default_alloc_bytes();
+    objspace->write_barrier_required = mmtk_plan_has_write_barrier();
 }
 
 void
@@ -749,12 +748,47 @@ rb_gc_impl_zjit_new_obj_fastpath(void *objspace_ptr, size_t alloc_size, VALUE fl
 #endif
 }
 
-const uintptr_t *
-rb_gc_impl_zjit_writebarrier_required_p_ptr(void *objspace_ptr)
+int32_t
+rb_gc_impl_zjit_writebarrier_required_offset(void)
 {
     /* MMTk's write barrier is not a no-op for young, unshareable receivers,
      * so ZJIT must always call rb_gc_writebarrier(). */
-    return NULL;
+    return -1;
+}
+
+/*
+ *  call-seq:
+ *      GC::MMTk.harness_begin
+ *
+ *  A hook to be called before a benchmark begins.
+ *
+ *  MMTk will do necessary preparations (such as triggering a full-heap GC)
+ *  and start collecting statistic data, such as the number of GC triggered,
+ *  time spent in GC, time spent in mutator, etc.
+ */
+static VALUE
+rb_mmtk_harness_begin(VALUE _)
+{
+    mmtk_harness_begin(rb_gc_get_ractor_newobj_cache());
+
+    return Qnil;
+}
+
+/*
+ *  call-seq:
+ *      GC::MMTk.harness_end
+ *
+ *  A hook to be called after a benchmark ends.
+ *
+ *  When this method is called, MMTk will stop collecting statistic data and
+ *  print out the data already collected.
+ */
+VALUE
+rb_mmtk_harness_end(VALUE _)
+{
+    mmtk_harness_end();
+
+    return Qnil;
 }
 
 void
@@ -777,6 +811,10 @@ rb_gc_impl_init(void)
     rb_define_singleton_method(rb_mGC, "auto_compact=", rb_f_notimplement, 1);
     rb_define_singleton_method(rb_mGC, "latest_compact_info", rb_f_notimplement, 0);
     rb_define_singleton_method(rb_mGC, "verify_compaction_references", rb_f_notimplement, -1);
+
+    VALUE rb_mMMTk = rb_define_module_under(rb_mGC, "MMTk");
+    rb_define_singleton_method(rb_mMMTk, "harness_begin", rb_mmtk_harness_begin, 0);
+    rb_define_singleton_method(rb_mMMTk, "harness_end", rb_mmtk_harness_end, 0);
 }
 
 int
@@ -844,23 +882,13 @@ rb_gc_impl_gc_disable(void *objspace_ptr, bool finish_current_gc)
 bool
 rb_gc_impl_user_gc_disabled_set(void *objspace_ptr, bool disable)
 {
-    struct objspace *objspace = objspace_ptr;
-    const bool was = objspace->user_gc_disabled;
-    objspace->user_gc_disabled = disable;
-
-    if (was != disable) {
-        mmtk_set_gc_enabled(!disable);
-        objspace->user_gc_disabled = disable;
-    }
-
-    return was;
+    return mmtk_set_user_gc_disabled(disable);
 }
 
 bool
 rb_gc_impl_user_gc_disabled_p(void *objspace_ptr)
 {
-    struct objspace *objspace = objspace_ptr;
-    return objspace->user_gc_disabled;
+    return mmtk_user_gc_disabled_p();
 }
 
 bool
@@ -940,22 +968,78 @@ rb_mmtk_alloc_fast_path(struct objspace *objspace, struct MMTk_ractor_cache *rac
     }
 }
 
+/* Copied from internal/imemo.h */
+enum imemo_type {
+    imemo_env            =  0,
+    imemo_cref           =  1, /*!< class reference */
+    imemo_svar           =  2, /*!< special variable */
+    imemo_throw_data     =  3,
+    imemo_ifunc          =  4, /*!< iterator function */
+    imemo_memo           =  5,
+    imemo_ment           =  6,
+    imemo_iseq           =  7,
+    imemo_tmpbuf         =  8,
+    imemo_cvar_entry     =  9,
+    imemo_callinfo       = 10,
+    imemo_callcache      = 11,
+    imemo_constcache     = 12,
+    imemo_fields         = 13,
+    imemo_subclasses     = 14,
+    imemo_cdhash         = 15,
+    imemo_once_storage   = 16,
+};
+
+#define IMEMO_MASK (FL_USER0 | FL_USER1 | FL_USER2 | FL_USER3 | FL_USER4)
+
+static inline enum imemo_type
+imemo_type(VALUE imemo)
+{
+    return (RBASIC(imemo)->flags & IMEMO_MASK) >> FL_USHIFT;
+}
+
 static bool
 obj_can_parallel_free_p(VALUE obj)
 {
     switch (RB_BUILTIN_TYPE(obj)) {
       case T_ARRAY:
       case T_BIGNUM:
-      case T_COMPLEX:
-      case T_FLOAT:
+      case T_FILE:
       case T_HASH:
-      case T_OBJECT:
-      case T_RATIONAL:
+      case T_ICLASS:
+      case T_MATCH:
       case T_REGEXP:
       case T_STRING:
       case T_STRUCT:
-      case T_SYMBOL:
         return true;
+      case T_IMEMO: {
+        switch (imemo_type(obj)) {
+          case imemo_callinfo:
+          case imemo_cdhash:
+          case imemo_env:
+          case imemo_fields:
+          case imemo_subclasses:
+          case imemo_tmpbuf:
+            return true;
+          case imemo_constcache:
+          case imemo_cref:
+          case imemo_ifunc:
+          case imemo_memo:
+          case imemo_svar:
+          case imemo_callcache:
+          case imemo_throw_data:
+          case imemo_cvar_entry:
+          case imemo_once_storage:
+            rb_bug("obj_can_parallel_free_p: imemo does not need obj_free");
+          default:
+            return false;
+        }
+      }
+      case T_FLOAT:
+      case T_RATIONAL:
+      case T_COMPLEX:
+      case T_OBJECT:
+      case T_SYMBOL:
+        rb_bug("obj_can_parallel_free_p: type does not need obj_free");
       default:
         return false;
     }
@@ -969,7 +1053,25 @@ obj_need_obj_free_p(VALUE obj)
       case T_RATIONAL:
       case T_COMPLEX:
       case T_OBJECT:
+      case T_SYMBOL:
         return false;
+      case T_IMEMO: {
+        switch (imemo_type(obj)) {
+          case imemo_constcache:
+          case imemo_cref:
+          case imemo_ifunc:
+          case imemo_memo:
+          case imemo_svar:
+          case imemo_callcache:
+          case imemo_throw_data:
+          case imemo_cvar_entry:
+          case imemo_once_storage:
+            return false;
+          default:
+            return true;
+        }
+      }
+
       default:
         return true;
     }
@@ -1242,7 +1344,7 @@ rb_gc_impl_location(void *objspace_ptr, VALUE obj)
 void
 rb_gc_impl_writebarrier(void *objspace_ptr, VALUE a, VALUE b)
 {
-    struct MMTk_ractor_cache *cache = rb_gc_get_ractor_newobj_cache();
+    struct objspace *objspace = objspace_ptr;
 
     if (SPECIAL_CONST_P(b)) return;
 
@@ -1261,6 +1363,9 @@ rb_gc_impl_writebarrier(void *objspace_ptr, VALUE a, VALUE b)
     MMTK_ASSERT(BUILTIN_TYPE(a) != T_NONE);
     MMTK_ASSERT(BUILTIN_TYPE(b) != T_NONE);
 
+    if (!objspace->write_barrier_required) return;
+
+    struct MMTk_ractor_cache *cache = rb_gc_get_ractor_newobj_cache();
     mmtk_object_reference_write_post(cache->mutator, (MMTk_ObjectReference)a);
 }
 
@@ -1279,6 +1384,20 @@ rb_gc_impl_obj_became_shareable(void *objspace_ptr, VALUE obj)
 void
 rb_gc_impl_writebarrier_remember(void *objspace_ptr, VALUE obj)
 {
+    struct objspace *objspace = objspace_ptr;
+
+    if (!objspace->write_barrier_required) return;
+
+    if (!ruby_native_thread_p()) {
+        /* Called from an MMTk GC worker thread (via gc_ref_update_object's
+         * re-embedding path during reference updating).  There is no mutator
+         * whose modbuf we could log the object into.  This is only reachable
+         * during a moving GC, and moving GCs are always full-heap (major)
+         * GCs, so the object and its children are all marked by the current
+         * GC and no remembering is needed. */
+        return;
+    }
+
     struct MMTk_ractor_cache *cache = rb_gc_get_ractor_newobj_cache();
 
     mmtk_object_reference_write_post(cache->mutator, (MMTk_ObjectReference)obj);
@@ -1848,6 +1967,17 @@ rb_gc_impl_obj_foreign_p(void *objspace_ptr, VALUE obj)
     return false;
 }
 
+void
+rb_gc_impl_objspace_set_ractor(void *objspace_ptr, void *ractor)
+{
+}
+
+void *
+rb_gc_impl_obj_ractor(void *objspace_ptr, VALUE obj)
+{
+    return NULL; // nobody to ask: every object is the caller's own
+}
+
 bool
 rb_gc_impl_shref_marked_p(void *objspace_ptr, VALUE obj)
 {
@@ -1855,11 +1985,10 @@ rb_gc_impl_shref_marked_p(void *objspace_ptr, VALUE obj)
     return true;
 }
 
-size_t
-rb_gc_impl_heap_page_count(void *objspace_ptr)
+void
+rb_gc_impl_objspace_zombify(void *objspace_ptr)
 {
     /* With a single objspace zombie_objspaces is always empty. */
-    return 0;
 }
 
 void
