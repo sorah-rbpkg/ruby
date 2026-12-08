@@ -83,8 +83,9 @@ ossl_pkey_wrap(EVP_PKEY *pkey)
 # include <openssl/decoder.h>
 
 static EVP_PKEY *
-ossl_pkey_read(BIO *bio, const char *input_type, int selection, VALUE pass)
+ossl_pkey_read(BIO *bio, int from_pem, int selection, VALUE pass)
 {
+    const char *input_type = from_pem ? "PEM" : "DER";
     void *ppass = (void *)pass;
     OSSL_DECODER_CTX *dctx;
     EVP_PKEY *pkey = NULL;
@@ -101,7 +102,7 @@ ossl_pkey_read(BIO *bio, const char *input_type, int selection, VALUE pass)
     while (1) {
         if (OSSL_DECODER_from_bio(dctx, bio) == 1)
             goto out;
-        if (BIO_eof(bio))
+        if (!from_pem || BIO_eof(bio))
             break;
         pos2 = BIO_tell(bio);
         if (pos2 < 0 || pos2 <= pos)
@@ -119,9 +120,6 @@ EVP_PKEY *
 ossl_pkey_read_generic(BIO *bio, VALUE pass)
 {
     EVP_PKEY *pkey = NULL;
-    /* First check DER, then check PEM. */
-    const char *input_types[] = {"DER", "PEM"};
-    int input_type_num = (int)(sizeof(input_types) / sizeof(char *));
     /*
      * Non-zero selections to try to decode.
      *
@@ -169,9 +167,10 @@ ossl_pkey_read_generic(BIO *bio, VALUE pass)
     int selection_num = (int)(sizeof(selections) / sizeof(int));
     int i, j;
 
-    for (i = 0; i < input_type_num; i++) {
+    /* First check DER, then check PEM. */
+    for (i = 0; i <= 1; i++) {
         for (j = 0; j < selection_num; j++) {
-            pkey = ossl_pkey_read(bio, input_types[i], selections[j], pass);
+            pkey = ossl_pkey_read(bio, i, selections[j], pass);
             if (pkey) {
                 goto out;
             }
@@ -243,10 +242,9 @@ ossl_pkey_new_from_data(int argc, VALUE *argv, VALUE self)
     return ossl_pkey_wrap(pkey);
 }
 
-static VALUE
-pkey_ctx_apply_options_i(RB_BLOCK_CALL_FUNC_ARGLIST(i, ctx_v))
+static int
+pkey_ctx_apply_options_i(VALUE key, VALUE value, VALUE ctx_v)
 {
-    VALUE key = rb_ary_entry(i, 0), value = rb_ary_entry(i, 1);
     EVP_PKEY_CTX *ctx = (EVP_PKEY_CTX *)ctx_v;
 
     if (SYMBOL_P(key))
@@ -256,7 +254,7 @@ pkey_ctx_apply_options_i(RB_BLOCK_CALL_FUNC_ARGLIST(i, ctx_v))
     if (EVP_PKEY_CTX_ctrl_str(ctx, StringValueCStr(key), StringValueCStr(value)) <= 0)
         ossl_raise(ePKeyError, "EVP_PKEY_CTX_ctrl_str(ctx, %+"PRIsVALUE", %+"PRIsVALUE")",
                    key, value);
-    return Qnil;
+    return ST_CONTINUE;
 }
 
 static VALUE
@@ -265,8 +263,7 @@ pkey_ctx_apply_options0(VALUE args_v)
     VALUE *args = (VALUE *)args_v;
     Check_Type(args[1], T_HASH);
 
-    rb_block_call(args[1], rb_intern("each"), 0, NULL,
-                  pkey_ctx_apply_options_i, args[0]);
+    rb_hash_foreach(args[1], pkey_ctx_apply_options_i, args[0]);
     return Qnil;
 }
 
@@ -283,6 +280,7 @@ pkey_ctx_apply_options(EVP_PKEY_CTX *ctx, VALUE options, int *state)
 struct pkey_blocking_generate_arg {
     EVP_PKEY_CTX *ctx;
     EVP_PKEY *pkey;
+    struct ossl_err_state es;
     int state;
     unsigned int yield: 1;
     unsigned int genparam: 1;
@@ -323,10 +321,15 @@ static int
 pkey_gen_cb(EVP_PKEY_CTX *ctx)
 {
     struct pkey_blocking_generate_arg *arg = EVP_PKEY_CTX_get_app_data(ctx);
+    struct ossl_err_state es;
     int state;
 
+    if (arg->state)
+        return 0;
     if (arg->yield) {
+        ossl_err_state_save(&es);
         rb_protect(pkey_gen_cb_yield, (VALUE)ctx, &state);
+        ossl_err_state_restore(&es);
         if (state) {
             arg->state = state;
             return 0;
@@ -334,7 +337,9 @@ pkey_gen_cb(EVP_PKEY_CTX *ctx)
     }
     if (arg->interrupted) {
         arg->interrupted = 0;
+        ossl_err_state_save(&es);
         state = (int)(VALUE)rb_thread_call_with_gvl(call_check_ints, NULL);
+        ossl_err_state_restore(&es);
         if (state) {
             arg->state = state;
             return 0;
@@ -354,12 +359,14 @@ static void *
 pkey_blocking_gen(void *ptr)
 {
     struct pkey_blocking_generate_arg *arg = ptr;
+    int ret;
 
-    if (arg->genparam && EVP_PKEY_paramgen(arg->ctx, &arg->pkey) <= 0)
-        return NULL;
-    if (!arg->genparam && EVP_PKEY_keygen(arg->ctx, &arg->pkey) <= 0)
-        return NULL;
-    return arg->pkey;
+    if (arg->genparam)
+        ret = EVP_PKEY_paramgen(arg->ctx, &arg->pkey);
+    else
+        ret = EVP_PKEY_keygen(arg->ctx, &arg->pkey);
+    ossl_err_state_save(&arg->es);
+    return (void *)(intptr_t)ret;
 }
 
 static VALUE
@@ -368,6 +375,7 @@ pkey_generate(int argc, VALUE *argv, VALUE self, int genparam)
     EVP_PKEY_CTX *ctx;
     VALUE alg, options;
     struct pkey_blocking_generate_arg gen_arg = { 0 };
+    void *ret;
     int state;
 
     rb_scan_args(argc, argv, "11", &alg, &options);
@@ -428,21 +436,24 @@ pkey_generate(int argc, VALUE *argv, VALUE self, int genparam)
     gen_arg.yield = rb_block_given_p();
     EVP_PKEY_CTX_set_app_data(ctx, &gen_arg);
     EVP_PKEY_CTX_set_cb(ctx, pkey_gen_cb);
-    if (gen_arg.yield)
-        pkey_blocking_gen(&gen_arg);
-    else
-        rb_thread_call_without_gvl(pkey_blocking_gen, &gen_arg,
-                                   pkey_blocking_gen_stop, &gen_arg);
-    EVP_PKEY_CTX_free(ctx);
-    if (!gen_arg.pkey) {
-        if (gen_arg.state) {
-            ossl_clear_error();
-            rb_jump_tag(gen_arg.state);
-        }
-        else {
-            ossl_raise(ePKeyError, genparam ? "EVP_PKEY_paramgen" : "EVP_PKEY_keygen");
-        }
+    if (gen_arg.yield) {
+        ret = pkey_blocking_gen(&gen_arg);
     }
+    else {
+        ret = ossl_nogvl(pkey_blocking_gen, &gen_arg, pkey_blocking_gen_stop,
+                         &gen_arg, &state);
+        if (state)
+            gen_arg.state = state;
+    }
+    ossl_err_state_restore(&gen_arg.es);
+    EVP_PKEY_CTX_free(ctx);
+    if (gen_arg.state) {
+        EVP_PKEY_free(gen_arg.pkey);
+        ossl_clear_error();
+        rb_jump_tag(gen_arg.state);
+    }
+    if ((int)(intptr_t)ret != 1)
+        ossl_raise(ePKeyError, genparam ? "EVP_PKEY_paramgen" : "EVP_PKEY_keygen");
 
     return ossl_pkey_wrap(gen_arg.pkey);
 }

@@ -9,10 +9,10 @@ packaging
  1 file changed, 4 insertions(+)
 
 diff --git a/test/ruby/test_bignum.rb b/test/ruby/test_bignum.rb
-index c366f79..24502d4 100644
+index 4750907..9b887f8 100644
 --- a/test/ruby/test_bignum.rb
 +++ b/test/ruby/test_bignum.rb
-@@ -677,6 +677,10 @@ class TestBignum < Test::Unit::TestCase
+@@ -705,6 +705,10 @@ class TestBignum < Test::Unit::TestCase
      assert_equal(true, BIGNUM_MIN.even?)
    end
  

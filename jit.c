@@ -602,6 +602,18 @@ rb_jit_constcache_shareable(const struct iseq_inline_constant_cache_entry *ice)
     return (ice->flags & IMEMO_CONST_CACHE_SHAREABLE) != 0;
 }
 
+ID
+rb_jit_const_path_aref(rb_const_path_t const_path, size_t index)
+{
+    return const_path_aref(const_path, index);
+}
+
+bool
+rb_jit_const_path_absolute_p(rb_const_path_t const_path)
+{
+    return const_path_absolute_p(const_path);
+}
+
 // Acquire the VM lock and then signal all other Ruby threads (ractors) to
 // contend for the VM lock, putting them to sleep. ZJIT and YJIT use this to
 // evict threads running inside generated code so among other things, it can
@@ -860,12 +872,76 @@ rb_jit_for_each_iseq(rb_iseq_callback callback, void *data)
     rb_objspace_each_objects(for_each_iseq_i, (void *)&callback_data);
 }
 
+#ifdef _WIN32
+// The JITs pass the whole mapped region to rb_jit_mark_executable() at the
+// end of every write session, and VirtualProtect() takes time for every page
+// in the range, unlike mprotect() which skips mappings already protected so.
+// Remember the ranges made writable, which all lie in that region, and protect
+// only those again. The JITs call these only at boot or under the VM lock, so
+// the record needs no lock of its own.
+
+// The most separate ranges one write session can record.
+#define JIT_WRITABLE_RANGES 64
+// The ranges made writable since the last rb_jit_mark_executable(), each
+// [start, end) and none overlapping or touching another.
+static struct { uintptr_t start, end; } jit_writable[JIT_WRITABLE_RANGES];
+// The number of ranges in use in jit_writable.
+static int jit_writable_count;
+// Set when a write session makes more separate ranges writable than
+// jit_writable can hold. Recording then stops, and the next
+// rb_jit_mark_executable() protects the whole region it is given instead,
+// then clears the record and this flag.
+static bool jit_writable_overflow;
+
+// Record [start, end) as made writable, merging it with every recorded range
+// it overlaps or touches. Set jit_writable_overflow when no slot is left.
+static void
+jit_writable_add(uintptr_t start, uintptr_t end)
+{
+    if (jit_writable_overflow) return;
+    // The ranges stay apart from each other, so one pass finds every range to
+    // merge.
+    int kept = 0;
+    for (int i = 0; i < jit_writable_count; i++) {
+        if (start <= jit_writable[i].end && jit_writable[i].start <= end) {
+            if (jit_writable[i].start < start) start = jit_writable[i].start;
+            if (jit_writable[i].end > end) end = jit_writable[i].end;
+        }
+        else {
+            jit_writable[kept++] = jit_writable[i];
+        }
+    }
+    jit_writable_count = kept;
+    if (jit_writable_count == JIT_WRITABLE_RANGES) {
+        jit_writable_overflow = true;
+        return;
+    }
+    jit_writable[jit_writable_count].start = start;
+    jit_writable[jit_writable_count].end = end;
+    jit_writable_count++;
+}
+
+static void
+jit_protect_executable(void *mem_block, size_t mem_size)
+{
+    DWORD old_protect;
+    if (!VirtualProtect(mem_block, mem_size, PAGE_EXECUTE_READ, &old_protect)) {
+        rb_bug("Couldn't make JIT page (%p, %lu bytes) executable, error: %lu",
+            mem_block, (unsigned long)mem_size, GetLastError());
+    }
+}
+#endif
+
 bool
 rb_jit_mark_writable(void *mem_block, uint32_t mem_size)
 {
 #ifdef _WIN32
     // MEM_COMMIT also re-protects pages that are already committed.
-    return VirtualAlloc(mem_block, mem_size, MEM_COMMIT, PAGE_READWRITE) != NULL;
+    if (VirtualAlloc(mem_block, mem_size, MEM_COMMIT, PAGE_READWRITE) == NULL) {
+        return false;
+    }
+    jit_writable_add((uintptr_t)mem_block, (uintptr_t)mem_block + mem_size);
+    return true;
 #else
     return mprotect(mem_block, mem_size, PROT_READ | PROT_WRITE) == 0;
 #endif
@@ -880,11 +956,24 @@ rb_jit_mark_executable(void *mem_block, uint32_t mem_size)
         return;
     }
 #ifdef _WIN32
-    DWORD old_protect;
-    if (!VirtualProtect(mem_block, mem_size, PAGE_EXECUTE_READ, &old_protect)) {
-        rb_bug("Couldn't make JIT page (%p, %lu bytes) executable, error: %lu",
-            mem_block, (unsigned long)mem_size, GetLastError());
+    if (jit_writable_overflow) {
+        jit_protect_executable(mem_block, mem_size);
+        jit_writable_count = 0;
+        jit_writable_overflow = false;
+        return;
     }
+    uintptr_t start = (uintptr_t)mem_block, end = start + mem_size;
+    int kept = 0;
+    for (int i = 0; i < jit_writable_count; i++) {
+        uintptr_t s = jit_writable[i].start, e = jit_writable[i].end;
+        if (start <= s && e <= end) {
+            jit_protect_executable((void *)s, e - s);
+        }
+        else {
+            jit_writable[kept++] = jit_writable[i];
+        }
+    }
+    jit_writable_count = kept;
 #else
     if (mprotect(mem_block, mem_size, PROT_READ | PROT_EXEC)) {
         rb_bug("Couldn't make JIT page (%p, %lu bytes) executable, errno: %s",
@@ -898,8 +987,9 @@ bool
 rb_jit_mark_unused(void *mem_block, uint32_t mem_size)
 {
 #ifdef _WIN32
-    // Keep the pages committed, since rb_jit_mark_executable() covers the whole
-    // mapped region and VirtualProtect() fails on decommitted pages.
+    // Keep the pages committed, since rb_jit_mark_executable() protects the
+    // whole mapped region once its record overflows, and VirtualProtect()
+    // fails on decommitted pages.
     DWORD old_protect;
     VirtualAlloc(mem_block, mem_size, MEM_RESET, PAGE_NOACCESS);
     return VirtualProtect(mem_block, mem_size, PAGE_NOACCESS, &old_protect) != 0;
@@ -925,6 +1015,8 @@ rb_jit_icache_invalidate(void *start, void *end)
     // On Darwin it's the same as calling sys_icache_invalidate().
 #ifdef __GNUC__
     __builtin___clear_cache(start, end);
+#elif defined(_M_ARM64)
+    FlushInstructionCache(GetCurrentProcess(), start, (char *)end - (char *)start);
 #elif defined(__aarch64__)
 #error No instruction cache clear available with this compiler on Aarch64!
 #endif
@@ -950,16 +1042,41 @@ rb_yarv_str_eql_internal(VALUE str1, VALUE str2)
     return rb_str_eql_internal(str1, str2);
 }
 
-VALUE
-rb_jit_str_simple_append(VALUE str1, VALUE str2)
-{
-    return rb_str_cat(str1, RSTRING_PTR(str2), RSTRING_LEN(str2));
-}
-
 void rb_jit_str_concat_codepoint(VALUE str, VALUE codepoint);
+const void *rb_jit_io_buffer_readable_ptr(VALUE self, size_t offset, size_t length);
 
 attr_index_t
 rb_jit_shape_capacity(shape_id_t shape_id)
 {
     return RSHAPE_CAPACITY(shape_id);
+}
+
+// Whether a frozen object's ivar layout (shape, field indices, embeddedness) can no longer
+// change. Freezing rules out ivar writes, so for objects other than T_OBJECT the only
+// remaining transition is adding an object_id, which is harmless unless the shape goes complex.
+bool
+rb_jit_frozen_obj_ivar_layout_stable_p(VALUE obj)
+{
+    if (RB_SPECIAL_CONST_P(obj)) return false;
+    RUBY_ASSERT(OBJ_FROZEN(obj));
+
+    switch (BUILTIN_TYPE(obj)) {
+      case T_OBJECT:
+        // Adding an object_id can unembed a full slot, and GC compaction can re-embed
+        // or resize an object, so the layout of a frozen T_OBJECT can still change.
+        return false;
+      case T_CLASS:
+      case T_MODULE:
+        // class_object_id stores the id in the RClass, not in a field.
+        return true;
+      default:
+        break;
+    }
+
+    shape_id_t shape_id = RBASIC_SHAPE_ID(obj);
+    if (rb_shape_has_object_id(shape_id)) return true;
+    if (rb_shape_complex_p(shape_id)) return false;
+    // Only an existing child is guaranteed: creating one later can fail when the shape
+    // tree is full, making the shape complex.
+    return rb_shape_object_id_child_exists_p(shape_id);
 }

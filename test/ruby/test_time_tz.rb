@@ -133,6 +133,12 @@ class TestTimeTZ < Test::Unit::TestCase
     }
   end
 
+  def test_month_mday_normalization_before_local_dst_change
+    with_tz(tz="Pacific/Auckland") {
+      assert_time_constructor(tz, "2000-10-01 03:30:00 +1300", :new, [2000,9,31,3,30])
+    }
+  end
+
   def test_america_managua
     with_tz(tz="America/Managua") {
       assert_time_constructor(tz, "1993-01-01 01:00:00 -0500", :local, [1993,1,1,0,0,0])
@@ -625,6 +631,13 @@ module TestTimeTZ::WithTZ
     assert_equal([0, 0, 0, 2, 1, 2000], [t.sec, t.min, t.hour, t.mday, t.mon, t.year])
   end
 
+  def subtest_month_mday_normalization(time_class, tz, tzarg, tzname, abbr, utc_offset)
+    t = time_class.new(2018, 2, 31, 12, 0, 0, tzarg)
+    assert_equal([0, 0, 12, 3, 3, 2018], [t.sec, t.min, t.hour, t.mday, t.mon, t.year])
+    t = time_class.new(2018, 4, 31, 24, 0, 0, tzarg)
+    assert_equal([0, 0, 0, 2, 5, 2018], [t.sec, t.min, t.hour, t.mday, t.mon, t.year])
+  end
+
   def subtest_now(time_class, tz, tzarg, tzname, abbr, utc_offset)
     t = time_class.now(in: tzarg)
     assert_equal(tz, t.zone)
@@ -786,6 +799,17 @@ class TestTimeTZ::DummyTZ < Test::Unit::TestCase
     t1 = Time.new(2020,11,11,12,13,14.124r, '-08:00')
     t2 = Time.new(2020,11,11,12,13,14.124r, x)
     assert_equal(t1, t2)
+  end
+
+  def test_new_with_zone_name_to_str
+    time_class = Class.new(TIME_CLASS) {def self.find_timezone(name); super(name.to_str); end}
+    {"Africa/Ndjamena" => 3600, "Asia/Tokyo" => 9*3600}.each do |tzname, utc_offset|
+      name = Object.new
+      name.define_singleton_method(:to_str) {tzname}
+      t = time_class.new(2018, 1, 1, 12, 0, 0, name)
+      assert_equal(time_class.utc(2018, 1, 1, 12) - utc_offset, t, tzname)
+      assert_equal(utc_offset, t.utc_offset, tzname)
+    end
   end
 
   def test_strftime_zone_abbreviation

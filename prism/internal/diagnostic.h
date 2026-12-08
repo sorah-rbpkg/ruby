@@ -9,10 +9,15 @@
 #ifndef PRISM_INTERNAL_DIAGNOSTIC_H
 #define PRISM_INTERNAL_DIAGNOSTIC_H
 
+#include "prism/compiler/inline.h"
 #include "prism/internal/list.h"
+#include "prism/internal/memchr.h"
 
 #include "prism/arena.h"
 #include "prism/diagnostic.h"
+#include "prism/stringy.h"
+
+#include <string.h>
 
 /*
  * The diagnostic IDs of all of the diagnostics, used to communicate the types
@@ -89,6 +94,7 @@ typedef enum {
     PM_ERR_DEF_PARAMS_TERM,
     PM_ERR_DEF_PARAMS_TERM_PAREN,
     PM_ERR_DEF_RECEIVER,
+    PM_ERR_DEF_RECEIVER_SETTER,
     PM_ERR_DEF_RECEIVER_TERM,
     PM_ERR_DEF_TERM,
     PM_ERR_DEFINED_EXPRESSION,
@@ -145,7 +151,6 @@ typedef enum {
     PM_ERR_EXPRESSION_NOT_WRITABLE_NUMBERED,
     PM_ERR_EXPRESSION_NOT_WRITABLE_SELF,
     PM_ERR_EXPRESSION_NOT_WRITABLE_TRUE,
-    PM_ERR_FLOAT_PARSE,
     PM_ERR_FOR_COLLECTION,
     PM_ERR_FOR_IN,
     PM_ERR_FOR_INDEX,
@@ -170,6 +175,7 @@ typedef enum {
     PM_ERR_INVALID_ENCODING_MAGIC_COMMENT,
     PM_ERR_INVALID_ESCAPE_CHARACTER,
     PM_ERR_INVALID_FLOAT_EXPONENT,
+    PM_ERR_INVALID_CONSTANT_READ,
     PM_ERR_INVALID_LOCAL_VARIABLE_READ,
     PM_ERR_INVALID_LOCAL_VARIABLE_WRITE,
     PM_ERR_INVALID_MULTIBYTE_CHAR,
@@ -273,6 +279,7 @@ typedef enum {
     PM_ERR_REGEXP_INVALID_UNICODE_RANGE,
     PM_ERR_REGEXP_NON_ESCAPED_MBC,
     PM_ERR_REGEXP_PARSE_ERROR,
+    PM_ERR_REGEXP_INTERPOLATION_ENCODING,
     PM_ERR_REGEXP_TERM,
     PM_ERR_REGEXP_UNKNOWN_OPTIONS,
     PM_ERR_REGEXP_UTF8_CHAR_NON_UTF8_REGEXP,
@@ -283,11 +290,13 @@ typedef enum {
     PM_ERR_RETURN_INVALID,
     PM_ERR_SCRIPT_NOT_FOUND,
     PM_ERR_SINGLETON_FOR_LITERALS,
+    PM_ERR_STACK_EXHAUSTED,
     PM_ERR_STATEMENT_ALIAS,
     PM_ERR_STATEMENT_POSTEXE_END,
     PM_ERR_STATEMENT_PREEXE_BEGIN,
     PM_ERR_STATEMENT_UNDEF,
     PM_ERR_STRING_CONCATENATION,
+    PM_ERR_STRING_CONCATENATION_ENCODING,
     PM_ERR_STRING_INTERPOLATED_TERM,
     PM_ERR_STRING_LITERAL_EOF,
     PM_ERR_STRING_LITERAL_TERM,
@@ -364,15 +373,12 @@ struct pm_diagnostic_t {
     /* The ID of the diagnostic. */
     pm_diagnostic_id_t diag_id;
 
-    /* The message associated with the diagnostic. */
-    const char *message;
-
-    /*
-     * The level of the diagnostic, see `pm_error_level_t` and
-     * `pm_warning_level_t` for possible values.
-     */
-    uint8_t level;
+    /* The NUL-terminated message and its length excluding the terminator. */
+    pm_string_t message;
 };
+
+/* The error or warning level associated with this diagnostic ID. */
+uint8_t pm_diagnostic_level(const pm_diagnostic_t *diagnostic);
 
 /*
  * Append a diagnostic to the given list of diagnostics that is using shared
@@ -380,10 +386,24 @@ struct pm_diagnostic_t {
  */
 void pm_diagnostic_list_append(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id);
 
-/*
- * Append a diagnostic to the given list of diagnostics that is using a format
- * string for its message.
- */
-void pm_diagnostic_list_append_format(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, ...);
+/* A diagnostic displays a slice up to its first NUL or its given length. */
+static PRISM_INLINE pm_string_t
+pm_diagnostic_slice(const void *source, size_t length) {
+    const uint8_t *bytes = (const uint8_t *) source;
+    const uint8_t *nul = length ? pm_memchr(bytes, '\0', length) : NULL;
+    pm_string_t slice = { bytes, nul ? (size_t) (nul - bytes) : length };
+    return slice;
+}
+
+/* Append a diagnostic with the arguments required by its message. */
+void pm_diagnostic_list_append_byte(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, uint8_t arg0);
+void pm_diagnostic_list_append_byte_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, uint8_t arg0, pm_string_t arg1);
+void pm_diagnostic_list_append_line_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, int32_t arg0, int32_t arg1);
+void pm_diagnostic_list_append_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0);
+void pm_diagnostic_list_append_slice_byte(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, uint8_t arg1);
+void pm_diagnostic_list_append_slice_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, int32_t arg1);
+void pm_diagnostic_list_append_slice_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1);
+void pm_diagnostic_list_append_slice_slice_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1, int32_t arg2);
+void pm_diagnostic_list_append_slice_slice_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1, pm_string_t arg2);
 
 #endif
