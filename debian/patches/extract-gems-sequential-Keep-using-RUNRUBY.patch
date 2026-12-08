@@ -15,10 +15,10 @@ Subject: extract-gems-sequential: Keep using RUNRUBY
  1 file changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/common.mk b/common.mk
-index 6699148..cea3d5b 100644
+index edd105b..bb6cce8 100644
 --- a/common.mk
 +++ b/common.mk
-@@ -1572,7 +1572,7 @@ update-gems$(sequential): PHONY
+@@ -1582,7 +1582,7 @@ update-gems$(sequential): PHONY
  
  extract-gems$(sequential): PHONY
  	$(ECHO) Extracting bundled gem files...
@@ -27,7 +27,7 @@ index 6699148..cea3d5b 100644
  	    -Itool/lib -rfileutils -rbundled_gem $(split_option) -answ \
  	    -e 'BEGIN {d = ".bundle/gems"}' \
  	    -e 'gem, ver, _, rev = *$$F' \
-@@ -1586,7 +1586,17 @@ extract-gems$(sequential): PHONY
+@@ -1596,7 +1596,17 @@ extract-gems$(sequential): PHONY
  	    -e 'end' \
  	    gems/bundled_gems
  
