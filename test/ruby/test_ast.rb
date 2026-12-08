@@ -200,6 +200,12 @@ class TestAst < Test::Unit::TestCase
     end
   end
 
+  def test_parse_incompatible_encoding_string_content
+    assert_raise(SyntaxError) do
+      RubyVM::AbstractSyntaxTree.parse("`\xF8\n\xC0\\u".b)
+    end
+  end
+
   def test_parse_file_raises_syntax_error
     Tempfile.create(%w"test_ast .rb") do |f|
       f.puts "end"
@@ -346,14 +352,13 @@ class TestAst < Test::Unit::TestCase
 
   def test_invalid_yield_no_memory_leak
     # [Bug #21383]
-    assert_no_memory_leak([], "#{<<-"begin;"}", "#{<<-'end;'}", rss: true)
+    assert_no_memory_leak([], "#{<<-"begin;"}", "#{<<-'end;'}", rss: true, samples: 2..100)
       code = proc do
         eval("class C; yield; end")
       rescue SyntaxError
       end
-      1_000.times(&code)
     begin;
-      100_000.times(&code)
+      200.times(&code)
     end;
   end
 

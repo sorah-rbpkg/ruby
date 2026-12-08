@@ -9,429 +9,1724 @@
 #include "prism/internal/diagnostic.h"
 
 #include "prism/compiler/assume.h"
+#include "prism/compiler/branch.h"
 #include "prism/compiler/inline.h"
+#include "prism/compiler/unused.h"
 
-#include "prism/internal/allocator.h"
 #include "prism/internal/arena.h"
+#include "prism/internal/assert.h"
+#include "prism/internal/buffer.h"
 #include "prism/internal/list.h"
+#include "prism/internal/overflow.h"
 
-#include <assert.h>
-#include <inttypes.h>
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
 
-#define PM_DIAGNOSTIC_ID_MAX 327
+#define PM_DIAGNOSTIC_ID_MAX 331
 
-/** This struct holds the data for each diagnostic. */
+typedef enum {
+    PM_DIAGNOSTIC_SIGNATURE_NONE,
+    PM_DIAGNOSTIC_SIGNATURE_BYTE,
+    PM_DIAGNOSTIC_SIGNATURE_BYTE_SLICE,
+    PM_DIAGNOSTIC_SIGNATURE_LINE_LINE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE_BYTE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE_LINE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_LINE,
+    PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_SLICE,
+} pm_diagnostic_signature_t;
+
+typedef enum {
+    PM_DIAGNOSTIC_BYTE,
+    PM_DIAGNOSTIC_HEX,
+    PM_DIAGNOSTIC_HEX2
+} pm_diagnostic_byte_format_t;
+
 typedef struct {
-    /** The message associated with the diagnostic. */
-    const char* message;
-
-    /** The level associated with the diagnostic. */
+    /* The literal pieces concatenated into one NUL-terminated string. */
+    const char *message;
     uint8_t level;
-} pm_diagnostic_data_t;
+    uint8_t signature;
+    uint8_t literal_ends[4]; /* End offset of each literal piece. */
+    uint8_t byte_formats[1];
+} pm_diagnostic_definition_t;
 
-/**
- * ## Message composition
- *
- * When composing an error message, use sentence fragments.
- *
- * Try describing the property of the code that caused the error, rather than
- * the rule that is being violated. It may help to use a fragment that completes
- * a sentence beginning, "the parser encountered (a) ...". If appropriate, add a
- * description of the rule violation (or other helpful context) after a
- * semicolon.
- *
- * For example:, instead of "control escape sequence cannot be doubled", prefer:
- *
- * > "invalid control escape sequence; control cannot be repeated"
- *
- * In some cases, where the failure is more general or syntax expectations are
- * violated, it may make more sense to use a fragment that completes a sentence
- * beginning, "the parser ...".
- *
- * For example:
- *
- * > "expected an expression after `(`"
- * > "cannot parse the expression"
- *
- * ## Message style guide
- *
- * - Use articles like "a", "an", and "the" when appropriate.
- *   - e.g., prefer "cannot parse the expression" to "cannot parse expression".
- * - Use the common name for tokens and nodes.
- *   - e.g., prefer "keyword splat" to "assoc splat"
- *   - e.g., prefer "embedded document" to "embdoc"
- * - Do not capitalize the initial word of the message.
- * - Use back ticks around token literals
- *   - e.g., "Expected a `=>` between the hash key and value"
- * - Do not use `.` or other punctuation at the end of the message.
- * - Do not use contractions like "can't". Prefer "cannot" to "can not".
- * - For tokens that can have multiple meanings, reference the token and its meaning.
- *   - e.g., "`*` splat argument" is clearer and more complete than "splat argument" or "`*` argument"
- *
- * ## Error names (PM_ERR_*)
- *
- * - When appropriate, prefer node name to token name.
- *   - e.g., prefer "SPLAT" to "STAR" in the context of argument parsing.
- * - Prefer token name to common name.
- *   - e.g., prefer "STAR" to "ASTERISK".
- * - Try to order the words in the name from more general to more specific,
- *   - e.g., "INVALID_NUMBER_DECIMAL" is better than "DECIMAL_INVALID_NUMBER".
- *   - When in doubt, look for similar patterns and name them so that they are grouped when lexically
- *     sorted. See PM_ERR_ARGUMENT_NO_FORWARDING_* for an example.
- *
- * ## Level
- *
- * For errors, they are:
- *
- * * `PM_ERROR_LEVEL_SYNTAX` - Errors that should raise SyntaxError.
- * * `PM_ERROR_LEVEL_ARGUMENT` - Errors that should raise ArgumentError.
- * * `PM_ERROR_LEVEL_LOAD` - Errors that should raise LoadError.
- *
- * For warnings, they are:
- *
- * * `PM_WARNING_LEVEL_DEFAULT` - Warnings that appear for `ruby -c -e 'code'`.
- * * `PM_WARNING_LEVEL_VERBOSE` - Warnings that appear with `-w`, as in `ruby -w -c -e 'code'`.
- */
-static const pm_diagnostic_data_t diagnostic_messages[PM_DIAGNOSTIC_ID_MAX] = {
-    /* Special error that can be replaced */
-    [PM_ERR_CANNOT_PARSE_EXPRESSION]            = { "cannot parse the expression", PM_ERROR_LEVEL_SYNTAX },
+/* Each end is the size of the concatenated literals through that section, excluding the NUL. */
+#define PM_DIAGNOSTIC_MESSAGE_1(part1_) \
+    .message = part1_, \
+    .literal_ends = { sizeof(part1_) - 1 }
+#define PM_DIAGNOSTIC_MESSAGE_2(part1_, part2_) \
+    .message = part1_ part2_, \
+    .literal_ends = { sizeof(part1_) - 1, sizeof(part1_ part2_) - 1 }
+#define PM_DIAGNOSTIC_MESSAGE_3(part1_, part2_, part3_) \
+    .message = part1_ part2_ part3_, \
+    .literal_ends = { sizeof(part1_) - 1, sizeof(part1_ part2_) - 1, sizeof(part1_ part2_ part3_) - 1 }
+#define PM_DIAGNOSTIC_MESSAGE_4(part1_, part2_, part3_, part4_) \
+    .message = part1_ part2_ part3_ part4_, \
+    .literal_ends = { sizeof(part1_) - 1, sizeof(part1_ part2_) - 1, sizeof(part1_ part2_ part3_) - 1, sizeof(part1_ part2_ part3_ part4_) - 1 }
 
-    /* Errors that should raise argument errors */
-    [PM_ERR_INVALID_ENCODING_MAGIC_COMMENT]     = { "unknown or invalid encoding in the magic comment", PM_ERROR_LEVEL_ARGUMENT },
-
-    /* Errors that should raise load errors */
-    [PM_ERR_SCRIPT_NOT_FOUND]                   = { "no Ruby script found in input", PM_ERROR_LEVEL_LOAD },
-
-    /* Errors that should raise syntax errors */
-    [PM_ERR_ALIAS_ARGUMENT]                     = { "invalid argument being passed to `alias`; expected a bare word, symbol, constant, or global variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ALIAS_ARGUMENT_NUMBERED_REFERENCE]  = { "invalid argument being passed to `alias`; can't make alias for the number variables", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_AMPAMPEQ_MULTI_ASSIGN]              = { "unexpected `&&=` in a multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_AFTER_BLOCK]               = { "unexpected argument after a block argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_AFTER_FORWARDING_ELLIPSES] = { "unexpected argument after `...`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_BARE_HASH]                 = { "unexpected bare hash argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_BLOCK_MULTI]               = { "both block arg and actual block given; only one block is allowed", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_CONFLICT_AMPERSAND]        = { "unexpected `&`; anonymous block parameter is also used within block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_CONFLICT_STAR]             = { "unexpected `*`; anonymous rest parameter is also used within block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_CONFLICT_STAR_STAR]        = { "unexpected `**`; anonymous keyword rest parameter is also used within block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_FORMAL_CLASS]              = { "invalid formal argument; formal argument cannot be a class variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_FORMAL_CONSTANT]           = { "invalid formal argument; formal argument cannot be a constant", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_FORMAL_GLOBAL]             = { "invalid formal argument; formal argument cannot be a global variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_FORMAL_IVAR]               = { "invalid formal argument; formal argument cannot be an instance variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_FORWARDING_UNBOUND]        = { "unexpected `...` in an non-parenthesized call", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_AMPERSAND]   = { "unexpected `&`; no anonymous block parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES]    = { "unexpected ... when the parent method is not forwarding", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES_LAMBDA] = { "unexpected ... in lambda argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES_BLOCK]  = { "unexpected ... in block argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_STAR]        = { "unexpected `*`; no anonymous rest parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_NO_FORWARDING_STAR_STAR]   = { "unexpected `**`; no anonymous keyword rest parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_SPLAT_AFTER_ASSOC_SPLAT]   = { "unexpected `*` splat argument after a `**` keyword splat argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_SPLAT_AFTER_SPLAT]         = { "unexpected `*` splat argument after a `*` splat argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_TERM_PAREN]                = { "unexpected %s; expected a `)` to close the arguments", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARGUMENT_UNEXPECTED_BLOCK]          = { "unexpected '{' after a method call without parenthesis", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARRAY_ELEMENT]                      = { "expected an element for the array", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARRAY_EXPRESSION]                   = { "expected an expression for the array element", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARRAY_EXPRESSION_AFTER_STAR]        = { "expected an expression after `*` in the array", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARRAY_SEPARATOR]                    = { "unexpected %s; expected a `,` separator for the array elements", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ARRAY_TERM]                         = { "unexpected %s; expected a `]` to close the array", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BEGIN_LONELY_ELSE]                  = { "unexpected `else` in `begin` block; else without rescue is useless", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BEGIN_TERM]                         = { "expected an `end` to close the `begin` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BEGIN_UPCASE_BRACE]                 = { "expected a `{` after `BEGIN`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BEGIN_UPCASE_TERM]                  = { "expected a `}` to close the `BEGIN` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BEGIN_UPCASE_TOPLEVEL]              = { "BEGIN is permitted only at toplevel", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BLOCK_PARAM_LOCAL_VARIABLE]         = { "expected a local variable name in the block parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BLOCK_PARAM_PIPE_TERM]              = { "expected the block parameters to end with `|`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BLOCK_TERM_BRACE]                   = { "expected a block beginning with `{` to end with `}`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_BLOCK_TERM_END]                     = { "expected a block beginning with `do` to end with `end`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CANNOT_PARSE_STRING_PART]           = { "cannot parse the string part", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CASE_EXPRESSION_AFTER_CASE]         = { "expected an expression after `case`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CASE_EXPRESSION_AFTER_WHEN]         = { "expected an expression after `when`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CASE_MATCH_MISSING_PREDICATE]       = { "expected a predicate for a case matching statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CASE_MISSING_CONDITIONS]            = { "expected a `when` or `in` clause after `case`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CASE_TERM]                          = { "expected an `end` to close the `case` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_IN_METHOD]                    = { "unexpected class definition in method body", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_NAME]                         = { "unexpected constant path after `class`; class/module name must be CONSTANT", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_SUPERCLASS]                   = { "expected a superclass after `<`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_TERM]                         = { "expected an `end` to close the `class` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_UNEXPECTED_END]               = { "unexpected `end`, expecting ';' or '\\n'", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CLASS_VARIABLE_BARE]                = { "'@@' without identifiers is not allowed as a class variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_ELSIF_PREDICATE]        = { "expected a predicate expression for the `elsif` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_IF_PREDICATE]           = { "expected a predicate expression for the `if` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_PREDICATE_TERM]         = { "expected `then` or `;` or '\\n'", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_TERM]                   = { "expected an `end` to close the conditional clause", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_TERM_ELSE]              = { "expected an `end` to close the `else` clause", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_UNLESS_PREDICATE]       = { "expected a predicate expression for the `unless` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_UNTIL_PREDICATE]        = { "expected a predicate expression for the `until` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONDITIONAL_WHILE_PREDICATE]        = { "expected a predicate expression for the `while` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_CONSTANT_PATH_COLON_COLON_CONSTANT] = { "expected a constant after the `::` operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_ENDLESS]                        = { "could not parse the endless method body", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_ENDLESS_PARAMETERS]             = { "could not parse the endless method parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_ENDLESS_SETTER]                 = { "invalid method name; a setter method cannot be defined in an endless method definition", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_ENDLESS_DO_BLOCK]               = { "unexpected `do` for block in an endless method definition", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_NAME]                           = { "unexpected %s; expected a method name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_PARAMS_TERM]                    = { "expected a delimiter to close the parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_PARAMS_TERM_PAREN]              = { "unexpected %s; expected a `)` to close the parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_RECEIVER]                       = { "expected a receiver for the method definition", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_RECEIVER_TERM]                  = { "expected a `.` or `::` after the receiver in a method definition", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEF_TERM]                           = { "expected an `end` to close the `def` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_DEFINED_EXPRESSION]                 = { "expected an expression after `defined?`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EMBDOC_TERM]                        = { "embedded document meets end of file", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EMBEXPR_END]                        = { "expected a `}` to close the embedded expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EMBVAR_INVALID]                     = { "invalid embedded variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_END_UPCASE_BRACE]                   = { "expected a `{` after `END`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_END_UPCASE_TERM]                    = { "expected a `}` to close the `END` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_CONTROL]             = { "Invalid escape character syntax", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_CONTROL_REPEAT]      = { "invalid control escape sequence; control cannot be repeated", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_HEXADECIMAL]         = { "invalid hex escape sequence", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_META]                = { "Invalid escape character syntax", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_META_REPEAT]         = { "invalid meta escape sequence; meta cannot be repeated", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE]             = { "invalid Unicode escape sequence", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_CM_FLAGS]    = { "invalid Unicode escape sequence; Unicode cannot be combined with control or meta flags", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_LIST]        = { "invalid Unicode list: %.*s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_LITERAL]     = { "invalid Unicode escape sequence; Multiple codepoints at single character literal are disallowed", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_LONG]        = { "invalid Unicode escape sequence; maximum length is 6 digits", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_SHORT]       = { "too short escape sequence: %.*s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_ESCAPE_INVALID_UNICODE_TERM]        = { "unterminated Unicode escape", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_ARGUMENT]                    = { "unexpected %s; expected an argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EOL_AFTER_STATEMENT]         = { "unexpected %s, expecting end-of-input", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_AMPAMPEQ]   = { "expected an expression after `&&=`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_PIPEPIPEEQ] = { "expected an expression after `||=`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_COMMA]      = { "expected an expression after `,`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_EQUAL]      = { "expected an expression after `=`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_LESS_LESS]  = { "expected an expression after `<<`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_LPAREN]     = { "expected an expression after `(`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_OPERATOR]   = { "unexpected %s; expected an expression after the operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_SPLAT]      = { "expected an expression after `*` splat in an argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_SPLAT_HASH] = { "expected an expression after `**` in a hash", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_EXPRESSION_AFTER_STAR]       = { "expected an expression after `*`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_FOR_DELIMITER]               = { "unexpected %s; expected a 'do', newline, or ';' after the 'for' loop collection", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_IDENT_REQ_PARAMETER]         = { "expected an identifier for the required parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_IN_DELIMITER]                = { "expected a delimiter after the patterns of an `in` clause", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_LPAREN_AFTER_NOT_LPAREN]     = { "expected a `(` immediately after `not`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_LPAREN_AFTER_NOT_OTHER]      = { "expected a `(` after `not`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_LPAREN_REQ_PARAMETER]        = { "expected a `(` to start a required parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_MESSAGE]                     = { "unexpected %s; expecting a message to send to the receiver", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_RBRACKET]                    = { "expected a matching `]`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_RPAREN]                      = { "expected a matching `)`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_RPAREN_AFTER_MULTI]          = { "expected a `)` after multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_RPAREN_REQ_PARAMETER]        = { "expected a `)` to end a required parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_SINGLETON_CLASS_DELIMITER]   = { "unexpected %s; expected a newline or a ';' after the singleton class", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_STRING_CONTENT]              = { "expected string content after opening string delimiter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPECT_WHEN_DELIMITER]              = { "expected a delimiter after the predicates of a `when` clause", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_BARE_HASH]               = { "unexpected bare hash in expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE]            = { "unexpected '='; target cannot be written", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_ENCODING]   = { "Can't assign to __ENCODING__", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_FALSE]      = { "Can't assign to false", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_FILE]       = { "Can't assign to __FILE__", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_LINE]       = { "Can't assign to __LINE__", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_NIL]        = { "Can't assign to nil", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_NUMBERED]   = { "Can't assign to numbered parameter %.2s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_SELF]       = { "Can't change the value of self", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_EXPRESSION_NOT_WRITABLE_TRUE]       = { "Can't assign to true", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_FLOAT_PARSE]                        = { "could not parse the float '%.*s'", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_FOR_COLLECTION]                     = { "expected a collection after the `in` in a `for` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_FOR_INDEX]                          = { "expected an index after `for`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_FOR_IN]                             = { "expected an `in` after the index in a `for` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_FOR_TERM]                           = { "expected an `end` to close the `for` loop", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_GLOBAL_VARIABLE_BARE]               = { "'$' without identifiers is not allowed as a global variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HASH_EXPRESSION_AFTER_LABEL]        = { "expected an expression after the label in a hash", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HASH_KEY]                           = { "unexpected %s, expecting '}' or a key in the hash literal", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HASH_ROCKET]                        = { "expected a `=>` between the hash key and value", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HASH_TERM]                          = { "expected a `}` to close the hash literal", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HASH_VALUE]                         = { "unexpected %s; expected a value in the hash literal", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HEREDOC_IDENTIFIER]                 = { "unterminated here document identifier", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_HEREDOC_TERM]                       = { "unterminated heredoc; can't find string \"%.*s\" anywhere before EOF", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INCOMPLETE_QUESTION_MARK]           = { "incomplete expression at `?`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INCOMPLETE_VARIABLE_CLASS_3_3]      = { "`%.*s' is not allowed as a class variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INCOMPLETE_VARIABLE_CLASS]          = { "'%.*s' is not allowed as a class variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INCOMPLETE_VARIABLE_INSTANCE_3_3]   = { "`%.*s' is not allowed as an instance variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INCOMPLETE_VARIABLE_INSTANCE]       = { "'%.*s' is not allowed as an instance variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INSTANCE_VARIABLE_BARE]             = { "'@' without identifiers is not allowed as an instance variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_BLOCK_EXIT]                 = { "Invalid %s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_COMMA]                      = { "invalid comma", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_ESCAPE_CHARACTER]           = { "Invalid escape character syntax", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_FLOAT_EXPONENT]             = { "invalid exponent", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_LOCAL_VARIABLE_READ]        = { "identifier %.*s is not valid to get", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_LOCAL_VARIABLE_WRITE]       = { "identifier %.*s is not valid to set", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_BINARY]              = { "invalid binary number; numeric literal without digits", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_DECIMAL]             = { "invalid decimal number; numeric literal without digits", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_FRACTION]            = { "unexpected fraction part after numeric literal", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_HEXADECIMAL]         = { "invalid hexadecimal number; numeric literal without digits", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_OCTAL]               = { "invalid octal number; numeric literal without digits", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_UNDERSCORE_INNER]    = { "invalid underscore placement in number", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_NUMBER_UNDERSCORE_TRAILING] = { "trailing '_' in number", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_CHARACTER]                  = { "Invalid char '\\x%02X' in expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_MULTIBYTE_CHAR]             = { "invalid multibyte char (%s)", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_MULTIBYTE_CHARACTER]        = { "invalid multibyte character 0x%X", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_MULTIBYTE_ESCAPE]           = { "invalid multibyte escape: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_PRINTABLE_CHARACTER]        = { "invalid character `%c`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_PERCENT]                    = { "unknown type of %string", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_PERCENT_EOF]                = { "unterminated quoted string meets end of file", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_RETRY_AFTER_ELSE]           = { "Invalid retry after else", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_RETRY_AFTER_ENSURE]         = { "Invalid retry after ensure", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_RETRY_WITHOUT_RESCUE]       = { "Invalid retry without rescue", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_SYMBOL]                     = { "invalid symbol", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_VARIABLE_GLOBAL_3_3]        = { "`%.*s' is not allowed as a global variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_VARIABLE_GLOBAL]            = { "'%.*s' is not allowed as a global variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_INVALID_YIELD]                      = { "Invalid yield", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_IT_NOT_ALLOWED_NUMBERED]            = { "'it' is not allowed when a numbered parameter is already used", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_IT_NOT_ALLOWED_ORDINARY]            = { "'it' is not allowed when an ordinary parameter is defined", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LAMBDA_OPEN]                        = { "expected a `do` keyword or a `{` to open the lambda block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LAMBDA_TERM_BRACE]                  = { "expected a lambda block beginning with `{` to end with `}`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LAMBDA_TERM_END]                    = { "expected a lambda block beginning with `do` to end with `end`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_I_LOWER_ELEMENT]               = { "expected a symbol in a `%i` list", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_I_LOWER_TERM]                  = { "unterminated list; expected a closing delimiter for the `%i`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_I_UPPER_ELEMENT]               = { "expected a symbol in a `%I` list", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_I_UPPER_TERM]                  = { "unterminated list; expected a closing delimiter for the `%I`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_W_LOWER_ELEMENT]               = { "expected a string in a `%w` list", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_W_LOWER_TERM]                  = { "unterminated list; expected a closing delimiter for the `%w`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_W_UPPER_ELEMENT]               = { "expected a string in a `%W` list", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_LIST_W_UPPER_TERM]                  = { "unterminated list; expected a closing delimiter for the `%W`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MALLOC_FAILED]                      = { "failed to allocate memory", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MIXED_ENCODING]                     = { "UTF-8 mixed within %s source", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MODULE_IN_METHOD]                   = { "unexpected module definition in method body", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MODULE_NAME]                        = { "unexpected constant path after `module`; class/module name must be CONSTANT", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MODULE_TERM]                        = { "expected an `end` to close the `module` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MULTI_ASSIGN_MULTI_SPLATS]          = { "multiple splats in multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_MULTI_ASSIGN_UNEXPECTED_REST]       = { "unexpected '%.*s' resulting in multiple splats in multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NESTING_TOO_DEEP]                   = { "nesting too deep", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NO_LOCAL_VARIABLE]                  = { "%.*s: no such local variable", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NON_ASSOCIATIVE_OPERATOR]           = { "unexpected %s; %s is a non-associative operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NOT_EXPRESSION]                     = { "expected an expression after `not`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NUMBER_LITERAL_UNDERSCORE]          = { "number literal ending with a `_`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NUMBERED_PARAMETER_INNER_BLOCK]     = { "numbered parameter is already used in inner block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NUMBERED_PARAMETER_IT]              = { "numbered parameters are not allowed when 'it' is already used", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NUMBERED_PARAMETER_ORDINARY]        = { "numbered parameters are not allowed when an ordinary parameter is defined", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_NUMBERED_PARAMETER_OUTER_BLOCK]     = { "numbered parameter is already used in outer block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_OPERATOR_MULTI_ASSIGN]              = { "unexpected operator for a multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_OPERATOR_WRITE_ARGUMENTS]           = { "unexpected operator after a call with arguments", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_OPERATOR_WRITE_BLOCK]               = { "unexpected operator after a call with a block", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_ASSOC_SPLAT_MULTI]        = { "unexpected multiple `**` splat parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_BLOCK_MULTI]              = { "multiple block parameters; only one block is allowed", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_CIRCULAR]                 = { "circular argument reference - %.*s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_FORWARDING_AFTER_REST]    = { "... after rest argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_METHOD_NAME]              = { "unexpected name for a parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_NAME_DUPLICATED]          = { "duplicated argument name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_NO_DEFAULT]               = { "expected a default value for the parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_NO_DEFAULT_KW]            = { "expected a default value for the keyword parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_NUMBERED_RESERVED]        = { "%.2s is reserved for numbered parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_ORDER]                    = { "unexpected parameter order", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_SPLAT_MULTI]              = { "unexpected multiple `*` splat parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_STAR]                     = { "unexpected parameter `*`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_UNEXPECTED_FWD]           = { "unexpected `...` in parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_WILD_LOOSE_COMMA]         = { "unexpected `,` in parameters", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PARAMETER_UNEXPECTED_NO_KW]         = { "unexpected **nil; no keywords marker disallowed after keywords", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_ARRAY_MULTIPLE_RESTS]       = { "unexpected multiple '*' rest patterns in an array pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_CAPTURE_DUPLICATE]          = { "duplicated variable name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_CAPTURE_IN_ALTERNATIVE]     = { "variable capture in alternative pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_BRACKET]   = { "expected a pattern expression after the `[` operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_COMMA]     = { "expected a pattern expression after `,`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_HROCKET]   = { "expected a pattern expression after `=>`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_IN]        = { "expected a pattern expression after the `in` keyword", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_KEY]       = { "expected a pattern expression after the key", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_PAREN]     = { "expected a pattern expression after the `(` operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_PIN]       = { "expected a pattern expression after the `^` pin operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_PIPE]      = { "expected a pattern expression after the `|` operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_RANGE]     = { "expected a pattern expression after the range operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_EXPRESSION_AFTER_REST]      = { "unexpected pattern expression after the `**` expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_FIND_MISSING_INNER]         = { "find patterns need at least one required inner pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_IMPLICIT]              = { "unexpected implicit hash in pattern; use '{' to delineate", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_KEY]                   = { "unexpected %s; expected a key in the hash pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_KEY_DUPLICATE]         = { "duplicated key name", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_KEY_INTERPOLATED]      = { "symbol literal with interpolation is not allowed", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_KEY_LABEL]             = { "expected a label as the key in the hash pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_HASH_KEY_LOCALS]            = { "key must be valid as local variables", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_IDENT_AFTER_HROCKET]        = { "expected an identifier after the `=>` operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_LABEL_AFTER_COMMA]          = { "expected a label after the `,` in the hash pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_REST]                       = { "unexpected rest pattern", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_TERM_BRACE]                 = { "expected a `}` to close the pattern expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_TERM_BRACKET]               = { "expected a `]` to close the pattern expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PATTERN_TERM_PAREN]                 = { "expected a `)` to close the pattern expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_PIPEPIPEEQ_MULTI_ASSIGN]            = { "unexpected `||=` in a multiple assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_ENCODING_OPTION_MISMATCH]    = { "regexp encoding option '%c' differs from source encoding '%s'", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_ESCAPED_NON_ASCII_IN_UTF8]   = { "escaped non ASCII character in UTF-8 regexp: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_INCOMPAT_CHAR_ENCODING]      = { "incompatible character encoding: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_INVALID_CHAR_PROPERTY]       = { "invalid character property name {%.*s}: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_INVALID_UNICODE_RANGE]       = { "invalid Unicode range: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_NON_ESCAPED_MBC]             = { "/.../n has a non escaped non ASCII character in non ASCII-8BIT script: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_PARSE_ERROR]                 = { "%s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_UNKNOWN_OPTIONS]             = { "unknown regexp %s - %.*s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_TERM]                        = { "unterminated regexp meets end of file; expected a closing delimiter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_REGEXP_UTF8_CHAR_NON_UTF8_REGEXP]   = { "UTF-8 character in non UTF-8 regexp: /%.*s/", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_RESCUE_EXPRESSION]                  = { "expected a rescued expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_RESCUE_MODIFIER_VALUE]              = { "expected a value after the `rescue` modifier", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_RESCUE_TERM]                        = { "expected a closing delimiter for the `rescue` clause", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_RESCUE_VARIABLE]                    = { "expected an exception variable after `=>` in a rescue statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_RETURN_INVALID]                     = { "Invalid return in class/module body", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_SINGLETON_FOR_LITERALS]             = { "cannot define singleton method for literals", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STATEMENT_ALIAS]                    = { "unexpected an `alias` at a non-statement position", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STATEMENT_POSTEXE_END]              = { "unexpected an `END` at a non-statement position", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STATEMENT_PREEXE_BEGIN]             = { "unexpected a `BEGIN` at a non-statement position", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STATEMENT_UNDEF]                    = { "unexpected an `undef` at a non-statement position", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STRING_CONCATENATION]               = { "expected a string for concatenation", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STRING_INTERPOLATED_TERM]           = { "unterminated string; expected a closing delimiter for the interpolated string", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STRING_LITERAL_EOF]                 = { "unterminated string meets end of file", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_STRING_LITERAL_TERM]                = { "unexpected %s, expected a string literal terminator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_SYMBOL_INVALID]                     = { "invalid symbol", PM_ERROR_LEVEL_SYNTAX }, /* TODO expected symbol? prism.c ~9719 */
-    [PM_ERR_SYMBOL_TERM_DYNAMIC]                = { "unterminated quoted string; expected a closing delimiter for the dynamic symbol", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_SYMBOL_TERM_INTERPOLATED]           = { "unterminated symbol; expected a closing delimiter for the interpolated symbol", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_TERNARY_COLON]                      = { "expected a `:` after the true expression of a ternary operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_TERNARY_EXPRESSION_FALSE]           = { "expected an expression after `:` in the ternary operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_TERNARY_EXPRESSION_TRUE]            = { "expected an expression after `?` in the ternary operator", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNARY_RECEIVER]                     = { "unexpected %s, expected a receiver for unary `%c`", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNARY_DISALLOWED]                   = { "unexpected %s; unary calls are not allowed in this context", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNDEF_ARGUMENT]                     = { "invalid argument being passed to `undef`; expected a bare word, constant, or symbol argument", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_BLOCK_ARGUMENT]          = { "block argument should not be given", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_INDEX_BLOCK]             = { "unexpected block arg given in index assignment; blocks are not allowed in index assignment expressions", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_INDEX_KEYWORDS]          = { "unexpected keyword arg given in index assignment; keywords are not allowed in index assignment expressions", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_LABEL]                   = { "unexpected label", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_MULTI_WRITE]             = { "unexpected multiple assignment; multiple assignment is not allowed in this context", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_PARAMETER_DEFAULT_VALUE] = { "unexpected %s; expected a default value for a parameter", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_RANGE_OPERATOR]          = { "unexpected range operator; .. and ... are non-associative and cannot be chained", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_SAFE_NAVIGATION]         = { "&. inside multiple assignment destination", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_TOKEN_CLOSE_CONTEXT]     = { "unexpected %s, assuming it is closing the parent %s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNEXPECTED_TOKEN_IGNORE]            = { "unexpected %s, ignoring it", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_UNTIL_TERM]                         = { "expected an `end` to close the `until` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_VOID_EXPRESSION]                    = { "unexpected void value expression", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_WHILE_TERM]                         = { "expected an `end` to close the `while` statement", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_WRITE_TARGET_IN_METHOD]             = { "dynamic constant assignment", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_WRITE_TARGET_READONLY]              = { "Can't set variable %.*s", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_WRITE_TARGET_UNEXPECTED]            = { "unexpected write target", PM_ERROR_LEVEL_SYNTAX },
-    [PM_ERR_XSTRING_TERM]                       = { "expected a closing delimiter for the `%x` or backtick string", PM_ERROR_LEVEL_SYNTAX },
-
-    /* Warnings */
-    [PM_WARN_AMBIGUOUS_BINARY_OPERATOR]         = { "'%s' after local variable or literal is interpreted as binary operator even though it seems like %s", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_FIRST_ARGUMENT_MINUS]    = { "ambiguous first argument; put parentheses or a space even after `-` operator", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_FIRST_ARGUMENT_PLUS]     = { "ambiguous first argument; put parentheses or a space even after `+` operator", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_PREFIX_AMPERSAND]        = { "ambiguous `&` has been interpreted as an argument prefix", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_PREFIX_STAR]             = { "ambiguous `*` has been interpreted as an argument prefix", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_PREFIX_STAR_STAR]        = { "ambiguous `**` has been interpreted as an argument prefix", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_AMBIGUOUS_SLASH]                   = { "ambiguous `/`; wrap regexp in parentheses or add a space after `/` operator", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_COMPARISON_AFTER_COMPARISON]       = { "comparison '%.*s' after comparison", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_DOT_DOT_DOT_EOL]                   = { "... at EOL, should be parenthesized?", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_DUPLICATED_HASH_KEY]               = { "key %.*s is duplicated and overwritten on line %" PRIi32, PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_DUPLICATED_WHEN_CLAUSE]            = { "'when' clause on line %" PRIi32 " duplicates 'when' clause on line %" PRIi32 " and is ignored", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_EQUAL_IN_CONDITIONAL_3_3]          = { "found `= literal' in conditional, should be ==", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_EQUAL_IN_CONDITIONAL]              = { "found '= literal' in conditional, should be ==", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_END_IN_METHOD]                     = { "END in method; use at_exit", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_FLOAT_OUT_OF_RANGE]                = { "Float %.*s%s out of range", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_IGNORED_FROZEN_STRING_LITERAL]     = { "'frozen_string_literal' is ignored after any tokens", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_INDENTATION_MISMATCH]              = { "mismatched indentations at '%.*s' with '%.*s' at %" PRIi32, PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_INTEGER_IN_FLIP_FLOP]              = { "integer literal in flip-flop", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_INVALID_CHARACTER]                 = { "invalid character syntax; use %s%s%s", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_INVALID_MAGIC_COMMENT_VALUE]       = { "invalid value for %.*s: %.*s", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_INVALID_NUMBERED_REFERENCE]        = { "'%.*s' is too big for a number variable, always nil", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_KEYWORD_EOL]                       = { "`%.*s` at the end of line without an expression", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_LITERAL_IN_CONDITION_DEFAULT]      = { "%sliteral in %s", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_LITERAL_IN_CONDITION_VERBOSE]      = { "%sliteral in %s", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_SHAREABLE_CONSTANT_VALUE_LINE]     = { "'shareable_constant_value' is ignored unless in comment-only line", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_SHEBANG_CARRIAGE_RETURN]           = { "shebang line ending with \\r may cause problems", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_UNEXPECTED_CARRIAGE_RETURN]        = { "encountered \\r in middle of line, treated as a mere space", PM_WARNING_LEVEL_DEFAULT },
-    [PM_WARN_UNREACHABLE_STATEMENT]             = { "statement not reached", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_UNUSED_LOCAL_VARIABLE]             = { "assigned but unused variable - %.*s", PM_WARNING_LEVEL_VERBOSE },
-    [PM_WARN_VOID_STATEMENT]                    = { "possibly useless use of %.*s in void context", PM_WARNING_LEVEL_VERBOSE }
+static const pm_diagnostic_definition_t diagnostic_definitions[PM_DIAGNOSTIC_ID_MAX] = {
+    [PM_ERR_ALIAS_ARGUMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid argument being passed to `alias`; expected a bare word, symbol, constant, or global variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ALIAS_ARGUMENT_NUMBERED_REFERENCE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid argument being passed to `alias`; can't make alias for the number variables"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_AMPAMPEQ_MULTI_ASSIGN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `&&=` in a multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_AFTER_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected argument after a block argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_AFTER_FORWARDING_ELLIPSES] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected argument after `...`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_BARE_HASH] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected bare hash argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_BLOCK_MULTI] = {
+        PM_DIAGNOSTIC_MESSAGE_1("both block arg and actual block given; only one block is allowed"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_CONFLICT_AMPERSAND] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `&`; anonymous block parameter is also used within block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_CONFLICT_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `*`; anonymous rest parameter is also used within block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_CONFLICT_STAR_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `**`; anonymous keyword rest parameter is also used within block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_FORMAL_CLASS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid formal argument; formal argument cannot be a class variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_FORMAL_CONSTANT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid formal argument; formal argument cannot be a constant"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_FORMAL_GLOBAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid formal argument; formal argument cannot be a global variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_FORMAL_IVAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid formal argument; formal argument cannot be an instance variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_FORWARDING_UNBOUND] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `...` in an non-parenthesized call"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_AMPERSAND] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `&`; no anonymous block parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected ... when the parent method is not forwarding"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES_LAMBDA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected ... in lambda argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_ELLIPSES_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected ... in block argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `*`; no anonymous rest parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_NO_FORWARDING_STAR_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `**`; no anonymous keyword rest parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_SPLAT_AFTER_ASSOC_SPLAT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `*` splat argument after a `**` keyword splat argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_SPLAT_AFTER_SPLAT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `*` splat argument after a `*` splat argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARGUMENT_TERM_PAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a `)` to close the arguments"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_ARGUMENT_UNEXPECTED_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected '{' after a method call without parenthesis"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARRAY_ELEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an element for the array"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARRAY_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression for the array element"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARRAY_EXPRESSION_AFTER_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `*` in the array"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ARRAY_SEPARATOR] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a `,` separator for the array elements"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_ARRAY_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a `]` to close the array"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_BEGIN_LONELY_ELSE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `else` in `begin` block; else without rescue is useless"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BEGIN_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `begin` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BEGIN_UPCASE_BRACE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `{` after `BEGIN`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BEGIN_UPCASE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `}` to close the `BEGIN` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BEGIN_UPCASE_TOPLEVEL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("BEGIN is permitted only at toplevel"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BLOCK_PARAM_LOCAL_VARIABLE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a local variable name in the block parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BLOCK_PARAM_PIPE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected the block parameters to end with `|`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BLOCK_TERM_BRACE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a block beginning with `{` to end with `}`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_BLOCK_TERM_END] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a block beginning with `do` to end with `end`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CANNOT_PARSE_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("cannot parse the expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CANNOT_PARSE_STRING_PART] = {
+        PM_DIAGNOSTIC_MESSAGE_1("cannot parse the string part"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CASE_EXPRESSION_AFTER_CASE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `case`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CASE_EXPRESSION_AFTER_WHEN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `when`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CASE_MATCH_MISSING_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate for a case matching statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CASE_MISSING_CONDITIONS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `when` or `in` clause after `case`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CASE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `case` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_IN_METHOD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected class definition in method body"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_NAME] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected constant path after `class`; class/module name must be CONSTANT"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_SUPERCLASS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a superclass after `<`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `class` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_UNEXPECTED_END] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `end`, expecting ';' or '\\n'"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CLASS_VARIABLE_BARE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'@@' without identifiers is not allowed as a class variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_ELSIF_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate expression for the `elsif` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_IF_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate expression for the `if` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_PREDICATE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected `then` or `;` or '\\n'"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the conditional clause"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_TERM_ELSE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `else` clause"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_UNLESS_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate expression for the `unless` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_UNTIL_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate expression for the `until` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONDITIONAL_WHILE_PREDICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a predicate expression for the `while` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_CONSTANT_PATH_COLON_COLON_CONSTANT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a constant after the `::` operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_ENDLESS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("could not parse the endless method body"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_ENDLESS_PARAMETERS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("could not parse the endless method parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_ENDLESS_SETTER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid method name; a setter method cannot be defined in an endless method definition"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_ENDLESS_DO_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `do` for block in an endless method definition"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_NAME] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a method name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_DEF_PARAMS_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a delimiter to close the parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_PARAMS_TERM_PAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a `)` to close the parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_DEF_RECEIVER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a receiver for the method definition"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_RECEIVER_SETTER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("setter method name cannot be used as a receiver in a method definition"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_RECEIVER_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `.` or `::` after the receiver in a method definition"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEF_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `def` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_DEFINED_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `defined\?`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EMBDOC_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("embedded document meets end of file"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EMBEXPR_END] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `}` to close the embedded expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EMBVAR_INVALID] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid embedded variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_END_UPCASE_BRACE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `{` after `END`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_END_UPCASE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `}` to close the `END` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_CONTROL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid escape character syntax"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_CONTROL_REPEAT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid control escape sequence; control cannot be repeated"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_HEXADECIMAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid hex escape sequence"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_META] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid escape character syntax"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_META_REPEAT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid meta escape sequence; meta cannot be repeated"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid Unicode escape sequence"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_CM_FLAGS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid Unicode escape sequence; Unicode cannot be combined with control or meta flags"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_LIST] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid Unicode list: ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_LITERAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid Unicode escape sequence; Multiple codepoints at single character literal are disallowed"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_LONG] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid Unicode escape sequence; maximum length is 6 digits"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_SHORT] = {
+        PM_DIAGNOSTIC_MESSAGE_2("too short escape sequence: ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_ESCAPE_INVALID_UNICODE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated Unicode escape"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_ARGUMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected an argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_EOL_AFTER_STATEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", ", expecting end-of-input"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_AMPAMPEQ] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `&&=`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_COMMA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `,`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_EQUAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `=`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_LESS_LESS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `<<`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_LPAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `(`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_OPERATOR] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected an expression after the operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_PIPEPIPEEQ] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `||=`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_SPLAT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `*` splat in an argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_SPLAT_HASH] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `**` in a hash"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_EXPRESSION_AFTER_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `*`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_FOR_DELIMITER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a 'do', newline, or ';' after the 'for' loop collection"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_IDENT_REQ_PARAMETER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an identifier for the required parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_IN_DELIMITER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a delimiter after the patterns of an `in` clause"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_LPAREN_AFTER_NOT_LPAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `(` immediately after `not`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_LPAREN_AFTER_NOT_OTHER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `(` after `not`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_LPAREN_REQ_PARAMETER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `(` to start a required parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_MESSAGE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expecting a message to send to the receiver"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_RBRACKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a matching `]`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_RPAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a matching `)`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_RPAREN_AFTER_MULTI] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `)` after multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_RPAREN_REQ_PARAMETER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `)` to end a required parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_SINGLETON_CLASS_DELIMITER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a newline or a ';' after the singleton class"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPECT_STRING_CONTENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected string content after opening string delimiter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPECT_WHEN_DELIMITER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a delimiter after the predicates of a `when` clause"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_BARE_HASH] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected bare hash in expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected '='; target cannot be written"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_ENCODING] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to __ENCODING__"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_FALSE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to false"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_FILE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to __FILE__"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_LINE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to __LINE__"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_NIL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to nil"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_NUMBERED] = {
+        PM_DIAGNOSTIC_MESSAGE_2("Can't assign to numbered parameter ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_SELF] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't change the value of self"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_EXPRESSION_NOT_WRITABLE_TRUE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Can't assign to true"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_FOR_COLLECTION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a collection after the `in` in a `for` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_FOR_IN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `in` after the index in a `for` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_FOR_INDEX] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an index after `for`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_FOR_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `for` loop"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_GLOBAL_VARIABLE_BARE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'$' without identifiers is not allowed as a global variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_HASH_EXPRESSION_AFTER_LABEL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after the label in a hash"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_HASH_KEY] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", ", expecting '}' or a key in the hash literal"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_HASH_ROCKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `=>` between the hash key and value"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_HASH_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `}` to close the hash literal"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_HASH_VALUE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a value in the hash literal"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_HEREDOC_IDENTIFIER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated here document identifier"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_HEREDOC_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unterminated heredoc; can't find string \"", "\" anywhere before EOF"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INCOMPLETE_QUESTION_MARK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("incomplete expression at `\?`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INCOMPLETE_VARIABLE_CLASS] = {
+        PM_DIAGNOSTIC_MESSAGE_2("'", "' is not allowed as a class variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INCOMPLETE_VARIABLE_CLASS_3_3] = {
+        PM_DIAGNOSTIC_MESSAGE_2("`", "' is not allowed as a class variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INCOMPLETE_VARIABLE_INSTANCE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("'", "' is not allowed as an instance variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INCOMPLETE_VARIABLE_INSTANCE_3_3] = {
+        PM_DIAGNOSTIC_MESSAGE_2("`", "' is not allowed as an instance variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INSTANCE_VARIABLE_BARE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'@' without identifiers is not allowed as an instance variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_BLOCK_EXIT] = {
+        PM_DIAGNOSTIC_MESSAGE_2("Invalid ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_CHARACTER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("Invalid char '\\x", "' in expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_BYTE,
+        .byte_formats = { PM_DIAGNOSTIC_HEX2 },
+    },
+    [PM_ERR_INVALID_COMMA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid comma"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_ENCODING_MAGIC_COMMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unknown or invalid encoding in the magic comment"),
+        .level = PM_ERROR_LEVEL_ARGUMENT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_ESCAPE_CHARACTER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid escape character syntax"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_FLOAT_EXPONENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid exponent"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_CONSTANT_READ] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid constant name ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_LOCAL_VARIABLE_READ] = {
+        PM_DIAGNOSTIC_MESSAGE_2("identifier ", " is not valid to get"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_LOCAL_VARIABLE_WRITE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("identifier ", " is not valid to set"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_MULTIBYTE_CHAR] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid multibyte char (", ")"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_MULTIBYTE_CHARACTER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid multibyte character 0x", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_BYTE,
+        .byte_formats = { PM_DIAGNOSTIC_HEX },
+    },
+    [PM_ERR_INVALID_MULTIBYTE_ESCAPE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("invalid multibyte escape: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_INVALID_NUMBER_BINARY] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid binary number; numeric literal without digits"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_DECIMAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid decimal number; numeric literal without digits"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_FRACTION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected fraction part after numeric literal"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_HEXADECIMAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid hexadecimal number; numeric literal without digits"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_OCTAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid octal number; numeric literal without digits"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_UNDERSCORE_INNER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid underscore placement in number"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_NUMBER_UNDERSCORE_TRAILING] = {
+        PM_DIAGNOSTIC_MESSAGE_1("trailing '_' in number"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_PERCENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unknown type of %string"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_PERCENT_EOF] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated quoted string meets end of file"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_PRINTABLE_CHARACTER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid character `", "`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_BYTE,
+        .byte_formats = { PM_DIAGNOSTIC_BYTE },
+    },
+    [PM_ERR_INVALID_RETRY_AFTER_ELSE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid retry after else"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_RETRY_AFTER_ENSURE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid retry after ensure"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_RETRY_WITHOUT_RESCUE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid retry without rescue"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_SYMBOL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid symbol"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_INVALID_VARIABLE_GLOBAL] = {
+        PM_DIAGNOSTIC_MESSAGE_2("'", "' is not allowed as a global variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_VARIABLE_GLOBAL_3_3] = {
+        PM_DIAGNOSTIC_MESSAGE_2("`", "' is not allowed as a global variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_INVALID_YIELD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid yield"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_IT_NOT_ALLOWED_NUMBERED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'it' is not allowed when a numbered parameter is already used"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_IT_NOT_ALLOWED_ORDINARY] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'it' is not allowed when an ordinary parameter is defined"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LAMBDA_OPEN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `do` keyword or a `{` to open the lambda block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LAMBDA_TERM_BRACE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a lambda block beginning with `{` to end with `}`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LAMBDA_TERM_END] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a lambda block beginning with `do` to end with `end`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_I_LOWER_ELEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a symbol in a `%i` list"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_I_LOWER_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated list; expected a closing delimiter for the `%i`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_I_UPPER_ELEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a symbol in a `%I` list"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_I_UPPER_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated list; expected a closing delimiter for the `%I`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_W_LOWER_ELEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a string in a `%w` list"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_W_LOWER_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated list; expected a closing delimiter for the `%w`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_W_UPPER_ELEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a string in a `%W` list"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_LIST_W_UPPER_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated list; expected a closing delimiter for the `%W`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MALLOC_FAILED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("failed to allocate memory"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MIXED_ENCODING] = {
+        PM_DIAGNOSTIC_MESSAGE_2("UTF-8 mixed within ", " source"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_MODULE_IN_METHOD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected module definition in method body"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MODULE_NAME] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected constant path after `module`; class/module name must be CONSTANT"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MODULE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `module` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MULTI_ASSIGN_MULTI_SPLATS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("multiple splats in multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_MULTI_ASSIGN_UNEXPECTED_REST] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected '", "' resulting in multiple splats in multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_NESTING_TOO_DEEP] = {
+        PM_DIAGNOSTIC_MESSAGE_1("nesting too deep"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NO_LOCAL_VARIABLE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("", ": no such local variable"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_NON_ASSOCIATIVE_OPERATOR] = {
+        PM_DIAGNOSTIC_MESSAGE_3("unexpected ", "; ", " is a non-associative operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_NOT_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `not`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NUMBER_LITERAL_UNDERSCORE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("number literal ending with a `_`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NUMBERED_PARAMETER_INNER_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("numbered parameter is already used in inner block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NUMBERED_PARAMETER_IT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("numbered parameters are not allowed when 'it' is already used"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NUMBERED_PARAMETER_ORDINARY] = {
+        PM_DIAGNOSTIC_MESSAGE_1("numbered parameters are not allowed when an ordinary parameter is defined"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_NUMBERED_PARAMETER_OUTER_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("numbered parameter is already used in outer block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_OPERATOR_MULTI_ASSIGN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected operator for a multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_OPERATOR_WRITE_ARGUMENTS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected operator after a call with arguments"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_OPERATOR_WRITE_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected operator after a call with a block"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_ASSOC_SPLAT_MULTI] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected multiple `**` splat parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_BLOCK_MULTI] = {
+        PM_DIAGNOSTIC_MESSAGE_1("multiple block parameters; only one block is allowed"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_CIRCULAR] = {
+        PM_DIAGNOSTIC_MESSAGE_2("circular argument reference - ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_PARAMETER_FORWARDING_AFTER_REST] = {
+        PM_DIAGNOSTIC_MESSAGE_1("... after rest argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_METHOD_NAME] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected name for a parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_NAME_DUPLICATED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("duplicated argument name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_NO_DEFAULT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a default value for the parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_NO_DEFAULT_KW] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a default value for the keyword parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_NUMBERED_RESERVED] = {
+        PM_DIAGNOSTIC_MESSAGE_2("", " is reserved for numbered parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_PARAMETER_ORDER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected parameter order"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_SPLAT_MULTI] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected multiple `*` splat parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected parameter `*`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_UNEXPECTED_FWD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `...` in parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_UNEXPECTED_NO_KW] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected **nil; no keywords marker disallowed after keywords"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PARAMETER_WILD_LOOSE_COMMA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `,` in parameters"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_ARRAY_MULTIPLE_RESTS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected multiple '*' rest patterns in an array pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_CAPTURE_DUPLICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("duplicated variable name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_CAPTURE_IN_ALTERNATIVE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("variable capture in alternative pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_BRACKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the `[` operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_COMMA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after `,`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_HROCKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after `=>`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_IN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the `in` keyword"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_KEY] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the key"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_PAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the `(` operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_PIN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the `^` pin operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_PIPE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the `|` operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_RANGE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a pattern expression after the range operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_EXPRESSION_AFTER_REST] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected pattern expression after the `**` expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_FIND_MISSING_INNER] = {
+        PM_DIAGNOSTIC_MESSAGE_1("find patterns need at least one required inner pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_HASH_IMPLICIT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected implicit hash in pattern; use '{' to delineate"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_HASH_KEY] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a key in the hash pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_PATTERN_HASH_KEY_DUPLICATE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("duplicated key name"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_HASH_KEY_INTERPOLATED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("symbol literal with interpolation is not allowed"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_HASH_KEY_LABEL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a label as the key in the hash pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_HASH_KEY_LOCALS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("key must be valid as local variables"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_IDENT_AFTER_HROCKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an identifier after the `=>` operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_LABEL_AFTER_COMMA] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a label after the `,` in the hash pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_REST] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected rest pattern"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_TERM_BRACE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `}` to close the pattern expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_TERM_BRACKET] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `]` to close the pattern expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PATTERN_TERM_PAREN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `)` to close the pattern expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_PIPEPIPEEQ_MULTI_ASSIGN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected `||=` in a multiple assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_REGEXP_ENCODING_OPTION_MISMATCH] = {
+        PM_DIAGNOSTIC_MESSAGE_3("regexp encoding option '", "' differs from source encoding '", "'"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_BYTE_SLICE,
+        .byte_formats = { PM_DIAGNOSTIC_BYTE },
+    },
+    [PM_ERR_REGEXP_ESCAPED_NON_ASCII_IN_UTF8] = {
+        PM_DIAGNOSTIC_MESSAGE_3("escaped non ASCII character in UTF-8 regexp: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_INCOMPAT_CHAR_ENCODING] = {
+        PM_DIAGNOSTIC_MESSAGE_3("incompatible character encoding: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_INVALID_CHAR_PROPERTY] = {
+        PM_DIAGNOSTIC_MESSAGE_4("invalid character property name {", "}: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_INVALID_UNICODE_RANGE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("invalid Unicode range: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_NON_ESCAPED_MBC] = {
+        PM_DIAGNOSTIC_MESSAGE_3("/.../n has a non escaped non ASCII character in non ASCII-8BIT script: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_PARSE_ERROR] = {
+        PM_DIAGNOSTIC_MESSAGE_2("", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_REGEXP_INTERPOLATION_ENCODING] = {
+        PM_DIAGNOSTIC_MESSAGE_3("incompatible character encodings: ", " and ", ""),
+        .level = PM_ERROR_LEVEL_ENCODING_COMPATIBILITY,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated regexp meets end of file; expected a closing delimiter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_REGEXP_UNKNOWN_OPTIONS] = {
+        PM_DIAGNOSTIC_MESSAGE_3("unknown regexp ", " - ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_REGEXP_UTF8_CHAR_NON_UTF8_REGEXP] = {
+        PM_DIAGNOSTIC_MESSAGE_3("UTF-8 character in non UTF-8 regexp: /", "/", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_RESCUE_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a rescued expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_RESCUE_MODIFIER_VALUE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a value after the `rescue` modifier"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_RESCUE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a closing delimiter for the `rescue` clause"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_RESCUE_VARIABLE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an exception variable after `=>` in a rescue statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_RETURN_INVALID] = {
+        PM_DIAGNOSTIC_MESSAGE_1("Invalid return in class/module body"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_SCRIPT_NOT_FOUND] = {
+        PM_DIAGNOSTIC_MESSAGE_1("no Ruby script found in input"),
+        .level = PM_ERROR_LEVEL_LOAD,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_SINGLETON_FOR_LITERALS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("cannot define singleton method for literals"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STACK_EXHAUSTED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("stack level too deep"),
+        .level = PM_ERROR_LEVEL_STACK,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STATEMENT_ALIAS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected an `alias` at a non-statement position"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STATEMENT_POSTEXE_END] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected an `END` at a non-statement position"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STATEMENT_PREEXE_BEGIN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected a `BEGIN` at a non-statement position"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STATEMENT_UNDEF] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected an `undef` at a non-statement position"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STRING_CONCATENATION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a string for concatenation"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STRING_CONCATENATION_ENCODING] = {
+        PM_DIAGNOSTIC_MESSAGE_3("string literal encodings differ (", " / ", ")"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_STRING_INTERPOLATED_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated string; expected a closing delimiter for the interpolated string"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STRING_LITERAL_EOF] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated string meets end of file"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_STRING_LITERAL_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", ", expected a string literal terminator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_SYMBOL_INVALID] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid symbol"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_SYMBOL_TERM_DYNAMIC] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated quoted string; expected a closing delimiter for the dynamic symbol"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_SYMBOL_TERM_INTERPOLATED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unterminated symbol; expected a closing delimiter for the interpolated symbol"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_TERNARY_COLON] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a `:` after the true expression of a ternary operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_TERNARY_EXPRESSION_FALSE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `:` in the ternary operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_TERNARY_EXPRESSION_TRUE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an expression after `\?` in the ternary operator"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNARY_DISALLOWED] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; unary calls are not allowed in this context"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_UNARY_RECEIVER] = {
+        PM_DIAGNOSTIC_MESSAGE_3("unexpected ", ", expected a receiver for unary `", "`"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_BYTE,
+        .byte_formats = { PM_DIAGNOSTIC_BYTE },
+    },
+    [PM_ERR_UNDEF_ARGUMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("invalid argument being passed to `undef`; expected a bare word, constant, or symbol argument"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_BLOCK_ARGUMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("block argument should not be given"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_INDEX_BLOCK] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected block arg given in index assignment; blocks are not allowed in index assignment expressions"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_INDEX_KEYWORDS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected keyword arg given in index assignment; keywords are not allowed in index assignment expressions"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_LABEL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected label"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_MULTI_WRITE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected multiple assignment; multiple assignment is not allowed in this context"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_PARAMETER_DEFAULT_VALUE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", "; expected a default value for a parameter"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_UNEXPECTED_RANGE_OPERATOR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected range operator; .. and ... are non-associative and cannot be chained"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_SAFE_NAVIGATION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("&. inside multiple assignment destination"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_UNEXPECTED_TOKEN_CLOSE_CONTEXT] = {
+        PM_DIAGNOSTIC_MESSAGE_3("unexpected ", ", assuming it is closing the parent ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_ERR_UNEXPECTED_TOKEN_IGNORE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("unexpected ", ", ignoring it"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_UNTIL_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `until` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_VOID_EXPRESSION] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected void value expression"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_WHILE_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected an `end` to close the `while` statement"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_WRITE_TARGET_IN_METHOD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("dynamic constant assignment"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_WRITE_TARGET_READONLY] = {
+        PM_DIAGNOSTIC_MESSAGE_2("Can't set variable ", ""),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_ERR_WRITE_TARGET_UNEXPECTED] = {
+        PM_DIAGNOSTIC_MESSAGE_1("unexpected write target"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_ERR_XSTRING_TERM] = {
+        PM_DIAGNOSTIC_MESSAGE_1("expected a closing delimiter for the `%x` or backtick string"),
+        .level = PM_ERROR_LEVEL_SYNTAX,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_BINARY_OPERATOR] = {
+        PM_DIAGNOSTIC_MESSAGE_3("'", "' after local variable or literal is interpreted as binary operator even though it seems like ", ""),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_WARN_AMBIGUOUS_FIRST_ARGUMENT_MINUS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous first argument; put parentheses or a space even after `-` operator"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_FIRST_ARGUMENT_PLUS] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous first argument; put parentheses or a space even after `+` operator"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_PREFIX_AMPERSAND] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous `&` has been interpreted as an argument prefix"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_PREFIX_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous `*` has been interpreted as an argument prefix"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_PREFIX_STAR_STAR] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous `**` has been interpreted as an argument prefix"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_AMBIGUOUS_SLASH] = {
+        PM_DIAGNOSTIC_MESSAGE_1("ambiguous `/`; wrap regexp in parentheses or add a space after `/` operator"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_COMPARISON_AFTER_COMPARISON] = {
+        PM_DIAGNOSTIC_MESSAGE_2("comparison '", "' after comparison"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_WARN_DOT_DOT_DOT_EOL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("... at EOL, should be parenthesized\?"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_EQUAL_IN_CONDITIONAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("found '= literal' in conditional, should be =="),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_EQUAL_IN_CONDITIONAL_3_3] = {
+        PM_DIAGNOSTIC_MESSAGE_1("found `= literal' in conditional, should be =="),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_END_IN_METHOD] = {
+        PM_DIAGNOSTIC_MESSAGE_1("END in method; use at_exit"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_DUPLICATED_HASH_KEY] = {
+        PM_DIAGNOSTIC_MESSAGE_3("key ", " is duplicated and overwritten on line ", ""),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_LINE,
+    },
+    [PM_WARN_DUPLICATED_WHEN_CLAUSE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("'when' clause on line ", " duplicates 'when' clause on line ", " and is ignored"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_LINE_LINE,
+    },
+    [PM_WARN_FLOAT_OUT_OF_RANGE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("Float ", "", " out of range"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_WARN_IGNORED_FROZEN_STRING_LITERAL] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'frozen_string_literal' is ignored after any tokens"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_INDENTATION_MISMATCH] = {
+        PM_DIAGNOSTIC_MESSAGE_4("mismatched indentations at '", "' with '", "' at ", ""),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_LINE,
+    },
+    [PM_WARN_INTEGER_IN_FLIP_FLOP] = {
+        PM_DIAGNOSTIC_MESSAGE_1("integer literal in flip-flop"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_INVALID_CHARACTER] = {
+        PM_DIAGNOSTIC_MESSAGE_2("invalid character syntax; use ", ""),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_WARN_INVALID_MAGIC_COMMENT_VALUE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("invalid value for ", ": ", ""),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_WARN_INVALID_NUMBERED_REFERENCE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("'", "' is too big for a number variable, always nil"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_WARN_KEYWORD_EOL] = {
+        PM_DIAGNOSTIC_MESSAGE_2("`", "` at the end of line without an expression"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_WARN_LITERAL_IN_CONDITION_DEFAULT] = {
+        PM_DIAGNOSTIC_MESSAGE_3("", "literal in ", ""),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_WARN_LITERAL_IN_CONDITION_VERBOSE] = {
+        PM_DIAGNOSTIC_MESSAGE_3("", "literal in ", ""),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE,
+    },
+    [PM_WARN_SHAREABLE_CONSTANT_VALUE_LINE] = {
+        PM_DIAGNOSTIC_MESSAGE_1("'shareable_constant_value' is ignored unless in comment-only line"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_SHEBANG_CARRIAGE_RETURN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("shebang line ending with \\r may cause problems"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_UNEXPECTED_CARRIAGE_RETURN] = {
+        PM_DIAGNOSTIC_MESSAGE_1("encountered \\r in middle of line, treated as a mere space"),
+        .level = PM_WARNING_LEVEL_DEFAULT,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_UNREACHABLE_STATEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_1("statement not reached"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_NONE,
+    },
+    [PM_WARN_UNUSED_LOCAL_VARIABLE] = {
+        PM_DIAGNOSTIC_MESSAGE_2("assigned but unused variable - ", ""),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
+    [PM_WARN_VOID_STATEMENT] = {
+        PM_DIAGNOSTIC_MESSAGE_2("possibly useless use of ", " in void context"),
+        .level = PM_WARNING_LEVEL_VERBOSE,
+        .signature = PM_DIAGNOSTIC_SIGNATURE_SLICE,
+    },
 };
 
 /**
@@ -509,6 +1804,7 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_ERR_DEF_PARAMS_TERM: return "def_params_term";
         case PM_ERR_DEF_PARAMS_TERM_PAREN: return "def_params_term_paren";
         case PM_ERR_DEF_RECEIVER: return "def_receiver";
+        case PM_ERR_DEF_RECEIVER_SETTER: return "def_receiver_setter";
         case PM_ERR_DEF_RECEIVER_TERM: return "def_receiver_term";
         case PM_ERR_DEF_TERM: return "def_term";
         case PM_ERR_DEFINED_EXPRESSION: return "defined_expression";
@@ -565,7 +1861,6 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_ERR_EXPRESSION_NOT_WRITABLE_NUMBERED: return "expression_not_writable_numbered";
         case PM_ERR_EXPRESSION_NOT_WRITABLE_SELF: return "expression_not_writable_self";
         case PM_ERR_EXPRESSION_NOT_WRITABLE_TRUE: return "expression_not_writable_true";
-        case PM_ERR_FLOAT_PARSE: return "float_parse";
         case PM_ERR_FOR_COLLECTION: return "for_collection";
         case PM_ERR_FOR_IN: return "for_in";
         case PM_ERR_FOR_INDEX: return "for_index";
@@ -590,6 +1885,7 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_ERR_INVALID_ENCODING_MAGIC_COMMENT: return "invalid_encoding_magic_comment";
         case PM_ERR_INVALID_ESCAPE_CHARACTER: return "invalid_escape_character";
         case PM_ERR_INVALID_FLOAT_EXPONENT: return "invalid_float_exponent";
+        case PM_ERR_INVALID_CONSTANT_READ: return "invalid_constant_read";
         case PM_ERR_INVALID_LOCAL_VARIABLE_READ: return "invalid_local_variable_read";
         case PM_ERR_INVALID_LOCAL_VARIABLE_WRITE: return "invalid_local_variable_write";
         case PM_ERR_INVALID_MULTIBYTE_CHAR: return "invalid_multibyte_char";
@@ -693,6 +1989,7 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_ERR_REGEXP_INVALID_UNICODE_RANGE: return "regexp_invalid_unicode_range";
         case PM_ERR_REGEXP_NON_ESCAPED_MBC: return "regexp_non_escaped_mbc";
         case PM_ERR_REGEXP_PARSE_ERROR: return "regexp_parse_error";
+        case PM_ERR_REGEXP_INTERPOLATION_ENCODING: return "regexp_interpolation_encoding";
         case PM_ERR_REGEXP_TERM: return "regexp_term";
         case PM_ERR_REGEXP_UNKNOWN_OPTIONS: return "regexp_unknown_options";
         case PM_ERR_REGEXP_UTF8_CHAR_NON_UTF8_REGEXP: return "regexp_utf8_char_non_utf8_regexp";
@@ -703,11 +2000,13 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_ERR_RETURN_INVALID: return "return_invalid";
         case PM_ERR_SCRIPT_NOT_FOUND: return "script_not_found";
         case PM_ERR_SINGLETON_FOR_LITERALS: return "singleton_for_literals";
+        case PM_ERR_STACK_EXHAUSTED: return "stack_exhausted";
         case PM_ERR_STATEMENT_ALIAS: return "statement_alias";
         case PM_ERR_STATEMENT_POSTEXE_END: return "statement_postexe_end";
         case PM_ERR_STATEMENT_PREEXE_BEGIN: return "statement_preexe_begin";
         case PM_ERR_STATEMENT_UNDEF: return "statement_undef";
         case PM_ERR_STRING_CONCATENATION: return "string_concatenation";
+        case PM_ERR_STRING_CONCATENATION_ENCODING: return "string_concatenation_encoding";
         case PM_ERR_STRING_INTERPOLATED_TERM: return "string_interpolated_term";
         case PM_ERR_STRING_LITERAL_EOF: return "string_literal_eof";
         case PM_ERR_STRING_LITERAL_TERM: return "string_literal_term";
@@ -769,27 +2068,18 @@ pm_diagnostic_id_name(pm_diagnostic_id_t diag_id) {
         case PM_WARN_VOID_STATEMENT: return "void_statement";
     }
 
-    assert(false && "unreachable");
+    PRISM_ASSERT(false && "unreachable");
     return "";
 }
 
-static PRISM_INLINE const char *
-pm_diagnostic_id_message(pm_diagnostic_id_t diag_id) {
-    assert(diag_id < PM_DIAGNOSTIC_ID_MAX);
+static PRISM_INLINE const pm_diagnostic_definition_t *
+pm_diagnostic_definition(pm_diagnostic_id_t diag_id, PRISM_UNUSED pm_diagnostic_signature_t signature) {
+    PRISM_ASSERT(diag_id < PM_DIAGNOSTIC_ID_MAX);
     PRISM_ASSUME(diag_id < PM_DIAGNOSTIC_ID_MAX);
 
-    const char *message = diagnostic_messages[diag_id].message;
-    assert(message);
-
-    return message;
-}
-
-static PRISM_INLINE uint8_t
-pm_diagnostic_id_level(pm_diagnostic_id_t diag_id) {
-    assert(diag_id < PM_DIAGNOSTIC_ID_MAX);
-    PRISM_ASSUME(diag_id < PM_DIAGNOSTIC_ID_MAX);
-
-    return (uint8_t) diagnostic_messages[diag_id].level;
+    const pm_diagnostic_definition_t *definition = &diagnostic_definitions[diag_id];
+    PRISM_ASSERT(definition->signature == signature);
+    return definition;
 }
 
 /**
@@ -813,7 +2103,12 @@ pm_diagnostic_location(const pm_diagnostic_t *diagnostic) {
  */
 const char *
 pm_diagnostic_message(const pm_diagnostic_t *diagnostic) {
-    return diagnostic->message;
+    return (const char *) diagnostic->message.source;
+}
+
+uint8_t
+pm_diagnostic_level(const pm_diagnostic_t *diagnostic) {
+    return diagnostic_definitions[diagnostic->diag_id].level;
 }
 
 /**
@@ -821,7 +2116,7 @@ pm_diagnostic_message(const pm_diagnostic_t *diagnostic) {
  */
 pm_error_level_t
 pm_diagnostic_error_level(const pm_diagnostic_t *diagnostic) {
-    return (pm_error_level_t) pm_diagnostic_id_level(diagnostic->diag_id);
+    return (pm_error_level_t) pm_diagnostic_level(diagnostic);
 }
 
 /**
@@ -829,58 +2124,211 @@ pm_diagnostic_error_level(const pm_diagnostic_t *diagnostic) {
  */
 pm_warning_level_t
 pm_diagnostic_warning_level(const pm_diagnostic_t *diagnostic) {
-    return (pm_warning_level_t) pm_diagnostic_id_level(diagnostic->diag_id);
+    return (pm_warning_level_t) pm_diagnostic_level(diagnostic);
 }
 
 /**
- * Append an error to the given list of diagnostic.
+ * Get the diagnostic that follows the given diagnostic.
  */
+const pm_diagnostic_t *
+pm_diagnostic_next(const pm_diagnostic_t *diagnostic) {
+    return (const pm_diagnostic_t *) diagnostic->node.next;
+}
+
+/* Store a diagnostic whose message is static or already in the arena. */
+static void
+pm_diagnostic_list_append_message(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t message) {
+    pm_diagnostic_t *diagnostic = PM_ARENA_ZALLOC(arena, pm_diagnostic_t);
+
+    *diagnostic = (pm_diagnostic_t) {
+        .location = { .start = start, .length = length },
+        .diag_id = diag_id,
+        .message = message
+    };
+
+    pm_list_append(list, (pm_list_node_t *) diagnostic);
+}
+
+/* A diagnostic without substitutions can refer directly to its static text. */
 void
 pm_diagnostic_list_append(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id) {
-    pm_diagnostic_t *diagnostic = (pm_diagnostic_t *) pm_arena_zalloc(arena, sizeof(pm_diagnostic_t), PRISM_ALIGNOF(pm_diagnostic_t));
-
-    *diagnostic = (pm_diagnostic_t) {
-        .location = { .start = start, .length = length },
-        .diag_id = diag_id,
-        .message = pm_diagnostic_id_message(diag_id),
-        .level = pm_diagnostic_id_level(diag_id)
-    };
-
-    pm_list_append(list, (pm_list_node_t *) diagnostic);
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_NONE);
+    pm_string_t message = { (const uint8_t *) definition->message, definition->literal_ends[0] };
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
 }
 
-/**
- * Append a diagnostic to the given list of diagnostics that is using a format
- * string for its message.
- */
-void
-pm_diagnostic_list_append_format(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, ...) {
-    va_list arguments;
-    va_start(arguments, diag_id);
-
-    const char *format = pm_diagnostic_id_message(diag_id);
-    int result = vsnprintf(NULL, 0, format, arguments);
-    va_end(arguments);
-
-    if (result < 0) {
-        return;
+/* Render a byte either as a character or as uppercase hexadecimal digits. */
+static pm_string_t
+pm_diagnostic_render_byte(pm_diagnostic_byte_format_t format, const uint8_t *byte, char digits[2]) {
+    if (format == PM_DIAGNOSTIC_BYTE) {
+        return (pm_string_t) { .source = byte, .length = 1 };
     }
 
-    pm_diagnostic_t *diagnostic = (pm_diagnostic_t *) pm_arena_zalloc(arena, sizeof(pm_diagnostic_t), PRISM_ALIGNOF(pm_diagnostic_t));
+    pm_buffer_hexadecimal_byte_digits(*byte, digits);
+    size_t offset = (format == PM_DIAGNOSTIC_HEX && *byte < 16) ? 1 : 0;
 
-    size_t message_length = (size_t) (result + 1);
-    char *message = (char *) pm_arena_alloc(arena, message_length, 1);
+    return (pm_string_t) { .source = (const uint8_t *) digits + offset, .length = 2 - offset };
+}
 
-    va_start(arguments, diag_id);
-    vsnprintf(message, message_length, format, arguments);
-    va_end(arguments);
+static pm_string_t
+pm_diagnostic_render_line(int32_t line, char digits[11]) {
+    uint8_t length = pm_buffer_line_number_digits(line, digits);
 
-    *diagnostic = (pm_diagnostic_t) {
-        .location = { .start = start, .length = length },
-        .diag_id = diag_id,
-        .message = message,
-        .level = pm_diagnostic_id_level(diag_id)
+    return (pm_string_t) { .source = (const uint8_t *) digits + 11 - length, .length = length };
+}
+
+/* Interleave the literal pieces with the arguments in one arena allocation. */
+static pm_string_t
+pm_diagnostic_render_message(pm_arena_t *arena, const pm_diagnostic_definition_t *definition, const pm_string_t *args, size_t count) {
+    const char *literals = definition->message;
+    size_t size = (size_t) definition->literal_ends[count] + 1;
+    for (size_t index = 0; index < count; index++) {
+        if (PRISM_UNLIKELY(args[index].length > SIZE_MAX - size)) pm_overflow();
+        size += args[index].length;
+    }
+
+    uint8_t *message = PM_ARENA_ALLOC_ARRAY(arena, uint8_t, size);
+    uint8_t *cursor = message;
+    size_t offset = 0;
+
+    for (size_t index = 0; index < count; index++) {
+        size_t end = definition->literal_ends[index];
+        memcpy(cursor, literals + offset, end - offset);
+
+        cursor += end - offset;
+        offset = end;
+
+        if (args[index].length) {
+            memcpy(cursor, args[index].source, args[index].length);
+            cursor += args[index].length;
+        }
+    }
+
+    /* The final literal includes the terminating NUL. */
+    memcpy(cursor, literals + offset, (size_t) definition->literal_ends[count] - offset + 1);
+    return (pm_string_t) { .source = message, .length = size - 1 };
+}
+
+void
+pm_diagnostic_list_append_byte(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, uint8_t arg0) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_BYTE);
+
+    char digits0[2];
+    const pm_string_t args[] = {
+        pm_diagnostic_render_byte(definition->byte_formats[0], &arg0, digits0),
     };
 
-    pm_list_append(list, (pm_list_node_t *) diagnostic);
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 1);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_byte_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, uint8_t arg0, pm_string_t arg1) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_BYTE_SLICE);
+
+    char digits0[2];
+    const pm_string_t args[] = {
+        pm_diagnostic_render_byte(definition->byte_formats[0], &arg0, digits0),
+        arg1,
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 2);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_line_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, int32_t arg0, int32_t arg1) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_LINE_LINE);
+
+    char digits0[11];
+    char digits1[11];
+    const pm_string_t args[] = {
+        pm_diagnostic_render_line(arg0, digits0),
+        pm_diagnostic_render_line(arg1, digits1),
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 2);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE);
+
+    const pm_string_t args[] = {
+        arg0,
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 1);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice_byte(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, uint8_t arg1) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE_BYTE);
+
+    char digits1[2];
+    const pm_string_t args[] = {
+        arg0,
+        pm_diagnostic_render_byte(definition->byte_formats[0], &arg1, digits1),
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 2);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, int32_t arg1) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE_LINE);
+
+    char digits1[11];
+    const pm_string_t args[] = {
+        arg0,
+        pm_diagnostic_render_line(arg1, digits1),
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 2);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE);
+
+    const pm_string_t args[] = {
+        arg0,
+        arg1,
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 2);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice_slice_line(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1, int32_t arg2) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_LINE);
+
+    char digits2[11];
+    const pm_string_t args[] = {
+        arg0,
+        arg1,
+        pm_diagnostic_render_line(arg2, digits2),
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 3);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
+}
+
+void
+pm_diagnostic_list_append_slice_slice_slice(pm_arena_t *arena, pm_list_t *list, uint32_t start, uint32_t length, pm_diagnostic_id_t diag_id, pm_string_t arg0, pm_string_t arg1, pm_string_t arg2) {
+    const pm_diagnostic_definition_t *definition = pm_diagnostic_definition(diag_id, PM_DIAGNOSTIC_SIGNATURE_SLICE_SLICE_SLICE);
+
+    const pm_string_t args[] = {
+        arg0,
+        arg1,
+        arg2,
+    };
+
+    pm_string_t message = pm_diagnostic_render_message(arena, definition, args, 3);
+    pm_diagnostic_list_append_message(arena, list, start, length, diag_id, message);
 }

@@ -1322,6 +1322,8 @@ mark_load_arg(void *ptr)
     struct load_arg *p = ptr;
     if (!p->has_symbols)
         return;
+    rb_gc_mark(p->src);
+    rb_gc_mark(p->proc);
     rb_mark_tbl(&p->symbols);
     if (p->has_data) rb_mark_tbl(&p->data);
     if (p->has_partial_objects) rb_mark_tbl(&p->partial_objects);
@@ -1929,6 +1931,10 @@ r_object0(struct load_arg *arg, bool partial, int *ivp, VALUE extmod)
     return r_object_for(arg, partial, ivp, 0, extmod, type);
 }
 
+/* klass: the Class from an enclosing TYPE_UCLASS record, or 0.
+ * A TYPE_* `case` which allocates its object using `klass` must first check that `klass` is
+ * valid subclass of that type e.g. with `rb_class_inherited_p(klass, rb_cRegexp)`,
+ * because the check in TYPE_UCLASS won't notice if `klass` was used. */
 static VALUE
 r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE klass, VALUE extmod, int type)
 {
@@ -2012,7 +2018,11 @@ r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE klass, VALUE ex
                 hash_new_capa = rb_ident_hash_new_capa;
                 goto type_hash;
             }
-            v = r_object_for(arg, partial, 0, c, extmod, type);
+            /* Load as a partial and run r_leave() only after the class is set
+             * below: interning a bare frozen String returns the shared global
+             * fstring, and retagging that shared object would corrupt every
+             * other reference to it. */
+            v = r_object_for(arg, true, 0, c, extmod, type);
             if (RB_SPECIAL_CONST_P(v) || RB_TYPE_P(v, T_OBJECT) || RB_TYPE_P(v, T_CLASS) || RB_TYPE_P(v, T_MODULE)) {
                 goto format_error;
             }
@@ -2027,6 +2037,7 @@ r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE klass, VALUE ex
                          rb_class_name(c));
             }
             RBASIC_SET_CLASS(v, c);
+            v = r_leave(v, arg, partial);
         }
         break;
 
@@ -2159,6 +2170,9 @@ r_object_for(struct load_arg *arg, bool partial, int *ivp, VALUE klass, VALUE ex
             }
             if (!klass) {
                 klass = rb_cRegexp;
+            }
+            else if (!RTEST(rb_class_inherited_p(klass, rb_cRegexp))) {
+                goto format_error;
             }
             VALUE regexp = rb_reg_init_str(rb_reg_s_alloc(klass), str, options);
             r_copy_ivar(regexp, str);

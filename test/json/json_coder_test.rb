@@ -64,6 +64,54 @@ class JSONCoderTest < Test::Unit::TestCase
     assert_equal "Integer not allowed as object key in JSON", error.message
   end
 
+  def test_json_coder_rfc8785_converted_keys
+    time = Time.utc(1999)
+    calls = []
+    coder = JSON::Coder.new(rfc8785: true) do |object, is_key|
+      calls << [object, is_key]
+      object.year.to_s
+    end
+    input = { time => 1, '1999!' => 2, Time.utc(2000) => 3 }
+    assert_equal '{"1999":1,"1999!":2,"2000":3}', coder.dump(input)
+    assert_equal [[time, true], [Time.utc(2000), true]], calls
+    assert_equal [time, '1999!', Time.utc(2000)], input.keys
+  end
+
+  def test_json_coder_rfc8785_converted_key_validation
+    object = Object.new
+    coder = JSON::Coder.new(rfc8785: true) { 42 }
+    error = assert_raise(JSON::GeneratorError) { coder.dump(object => 1) }
+    assert_equal 'Integer not allowed as object key in JSON', error.message
+    assert_equal 42, error.invalid_object
+
+    coder = JSON::Coder.new(rfc8785: true) { :a }
+    assert_equal '{"a":1,"b":2}', coder.dump('b' => 2, object => 1)
+
+    invalid = "\xFF"
+    calls = 0
+    coder = JSON::Coder.new(rfc8785: true) { calls += 1; invalid }
+    error = assert_raise(JSON::GeneratorError) { coder.dump(object => 1) }
+    assert_same invalid, error.invalid_object
+    assert_equal 1, calls
+  end
+
+  def test_json_coder_rfc8785_converted_key_collision
+    coder = JSON::Coder.new(rfc8785: true) { 'a' }
+    assert_raise(JSON::GeneratorError) { coder.dump(Object.new => 1, 'a' => 2) }
+    assert_raise(JSON::GeneratorError) { coder.dump(Object.new => 1, Object.new => 2) }
+    assert_raise(JSON::GeneratorError) { coder.dump(Object.new => 1, :a => 2) }
+  end
+
+  def test_json_coder_rfc8785_invalid_encoding_key
+    calls = []
+    coder = JSON::Coder.new(rfc8785: true) do |object, is_key|
+      calls << [object, is_key]
+      'a'
+    end
+    assert_equal '{"a":1,"b":2}', coder.dump('b' => 2, "\xFF" => 1)
+    assert_equal [["\xFF", true]], calls
+  end
+
   def test_json_coder_options
     coder = JSON::Coder.new(array_nl: "\n") do |object|
       42
@@ -190,13 +238,11 @@ class JSONCoderTest < Test::Unit::TestCase
     coder = JSON::Coder.new { |object, is_key| Object.new }
     assert_raise(JSON::GeneratorError) { coder.dump([symbol]) }
 
-    if RUBY_ENGINE == "ruby"
-      coder = JSON::Coder.new { |object, is_key| symbol }
-      error = assert_raise JSON::GeneratorError do
-        coder.dump([symbol])
-      end
-      assert_equal "source sequence is illegal/malformed utf-8", error.message
+    coder = JSON::Coder.new { |object, is_key| symbol }
+    error = assert_raise JSON::GeneratorError do
+      coder.dump([symbol])
     end
+    assert_equal "source sequence is illegal/malformed utf-8", error.message
   end
 
   def test_depth
@@ -212,5 +258,73 @@ class JSONCoderTest < Test::Unit::TestCase
       coder.dump(ary)
     end
     assert_equal '{"a":1}', coder.dump({ a: 1 })
+  end
+
+  def test_dump_concurrently
+    coder = JSON::Coder.new
+    expected = '{"a":{"b":[1,{"c":2}]}}'
+    results = run_concurrently(20, 1000) { coder.dump({ a: { b: [1, { c: 2 }] } }) }
+    assert_equal [expected], results.uniq
+    assert_equal "[[]]", coder.dump([[]])
+  end
+
+  def test_dump_concurrently_with_thread_pass
+    custom = Struct.new(:value)
+    coder = JSON::Coder.new do |object|
+      Thread.pass
+      object.value
+    end
+    expected = '{"a":[{"b":[1]},2]}'
+    results = run_concurrently(10, 200) do
+      coder.dump({ a: [{ b: [custom.new(1)] }, custom.new(2)] })
+    end
+    assert_equal [expected], results.uniq
+    assert_equal "[[]]", coder.dump([[]])
+  end
+
+  def test_dump_concurrently_with_depth
+    coder = JSON::Coder.new(depth: 1, max_nesting: 3)
+    results = run_concurrently(10, 500) { coder.dump([[1]]) }
+    assert_equal ["[[1]]"], results.uniq
+    assert_raise(JSON::NestingError) { coder.dump([[[1]]]) }
+  end
+
+  def test_frozen_state_depth_unchanged
+    state = JSON::State.new.freeze
+    assert_equal "[[1]]", state.generate([[1]])
+    assert_equal 0, state.depth
+
+    ary = []
+    ary << ary
+    assert_raise(JSON::NestingError) { state.generate(ary) }
+    assert_equal 0, state.depth
+
+    results = run_concurrently(10, 500) { state.generate({ a: [1, { b: 2 }] }) }
+    assert_equal ['{"a":[1,{"b":2}]}'], results.uniq
+    assert_equal 0, state.depth
+  end
+
+  private
+
+  def run_concurrently(thread_count, iterations)
+    threads = thread_count.times.map do
+      Thread.new do
+        Thread.current.report_on_exception = false
+        Array.new(iterations) { yield }
+      end
+    end
+
+    begin
+      threads.flat_map(&:value)
+    rescue
+      threads.each do |thread|
+        if thread.alive?
+          thread.kill
+          thread.join rescue nil
+        end
+      end
+
+      raise
+    end
   end
 end

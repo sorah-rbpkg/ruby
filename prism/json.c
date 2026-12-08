@@ -15,10 +15,9 @@ typedef int pm_json_unused_t;
 
 #include "prism/internal/buffer.h"
 #include "prism/internal/constant_pool.h"
+#include "prism/internal/double.h"
 #include "prism/internal/integer.h"
 #include "prism/internal/parser.h"
-
-#include <inttypes.h>
 
 static void
 pm_dump_json_constant(pm_buffer_t *buffer, const pm_parser_t *parser, pm_constant_id_t constant_id) {
@@ -30,7 +29,11 @@ pm_dump_json_constant(pm_buffer_t *buffer, const pm_parser_t *parser, pm_constan
 
 static void
 pm_dump_json_location(pm_buffer_t *buffer, const pm_location_t *location) {
-    pm_buffer_append_format(buffer, "{\"start\":%" PRIu32 ",\"length\":%" PRIu32 "}", location->start, location->length);
+    PM_BUFFER_APPEND_LITERAL(buffer, "{\"start\":");
+    pm_buffer_append_decimal(buffer, location->start);
+    PM_BUFFER_APPEND_LITERAL(buffer, ",\"length\":");
+    pm_buffer_append_decimal(buffer, location->length);
+    pm_buffer_append_byte(buffer, '}');
 }
 
 /**
@@ -40,142 +43,142 @@ void
 pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *node) {
     switch (PM_NODE_TYPE(node)) {
         case PM_ALIAS_GLOBAL_VARIABLE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AliasGlobalVariableNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AliasGlobalVariableNode\",\"location\":");
 
             const pm_alias_global_variable_node_t *cast = (const pm_alias_global_variable_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the new_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"new_name\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"new_name\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->new_name);
 
             // Dump the old_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"old_name\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"old_name\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->old_name);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ALIAS_METHOD_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AliasMethodNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AliasMethodNode\",\"location\":");
 
             const pm_alias_method_node_t *cast = (const pm_alias_method_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the new_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"new_name\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"new_name\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->new_name);
 
             // Dump the old_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"old_name\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"old_name\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->old_name);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ALTERNATION_PATTERN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AlternationPatternNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AlternationPatternNode\",\"location\":");
 
             const pm_alternation_pattern_node_t *cast = (const pm_alternation_pattern_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_AND_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AndNode\",\"location\":", 29);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AndNode\",\"location\":");
 
             const pm_and_node_t *cast = (const pm_and_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ARGUMENTS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ArgumentsNode\",\"location\":", 35);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ArgumentsNode\",\"location\":");
 
             const pm_arguments_node_t *cast = (const pm_arguments_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ArgumentsNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_ARGUMENTS_NODE_FLAGS_CONTAINS_FORWARDING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_FORWARDING\"", 21);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_FORWARDING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_ARGUMENTS_NODE_FLAGS_CONTAINS_KEYWORDS)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_KEYWORDS\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_KEYWORDS\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_ARGUMENTS_NODE_FLAGS_CONTAINS_KEYWORD_SPLAT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_KEYWORD_SPLAT\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_KEYWORD_SPLAT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_ARGUMENTS_NODE_FLAGS_CONTAINS_SPLAT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_SPLAT\"", 16);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_SPLAT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_ARGUMENTS_NODE_FLAGS_CONTAINS_MULTIPLE_SPLATS)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_MULTIPLE_SPLATS\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_MULTIPLE_SPLATS\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             const pm_node_list_t *arguments = &cast->arguments;
             pm_buffer_append_byte(buffer, '[');
 
@@ -189,26 +192,26 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_ARRAY_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ArrayNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ArrayNode\",\"location\":");
 
             const pm_array_node_t *cast = (const pm_array_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ArrayNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_ARRAY_NODE_FLAGS_CONTAINS_SPLAT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"CONTAINS_SPLAT\"", 16);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_SPLAT\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the elements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"elements\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"elements\":");
             const pm_node_list_t *elements = &cast->elements;
             pm_buffer_append_byte(buffer, '[');
 
@@ -219,44 +222,44 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ARRAY_PATTERN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ArrayPatternNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ArrayPatternNode\",\"location\":");
 
             const pm_array_pattern_node_t *cast = (const pm_array_pattern_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the constant field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"constant\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"constant\":");
             if (cast->constant != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->constant);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the requireds field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"requireds\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"requireds\":");
             const pm_node_list_t *requireds = &cast->requireds;
             pm_buffer_append_byte(buffer, '[');
 
@@ -267,17 +270,17 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rest\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rest\":");
             if (cast->rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the posts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"posts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"posts\":");
             const pm_node_list_t *posts = &cast->posts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -288,212 +291,212 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ASSOC_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AssocNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AssocNode\",\"location\":");
 
             const pm_assoc_node_t *cast = (const pm_assoc_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the key field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"key\":", 6);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"key\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->key);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             if (cast->operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ASSOC_SPLAT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"AssocSplatNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"AssocSplatNode\",\"location\":");
 
             const pm_assoc_splat_node_t *cast = (const pm_assoc_splat_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             if (cast->value != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BACK_REFERENCE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BackReferenceReadNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BackReferenceReadNode\",\"location\":");
 
             const pm_back_reference_read_node_t *cast = (const pm_back_reference_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BEGIN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BeginNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BeginNode\",\"location\":");
 
             const pm_begin_node_t *cast = (const pm_begin_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the begin_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"begin_keyword_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"begin_keyword_loc\":");
             if (cast->begin_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->begin_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rescue_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rescue_clause\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rescue_clause\":");
             if (cast->rescue_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rescue_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the else_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"else_clause\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"else_clause\":");
             if (cast->else_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->else_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the ensure_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"ensure_clause\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"ensure_clause\":");
             if (cast->ensure_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->ensure_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BLOCK_ARGUMENT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BlockArgumentNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BlockArgumentNode\",\"location\":");
 
             const pm_block_argument_node_t *cast = (const pm_block_argument_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"expression\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"expression\":");
             if (cast->expression != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->expression);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BLOCK_LOCAL_VARIABLE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BlockLocalVariableNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BlockLocalVariableNode\",\"location\":");
 
             const pm_block_local_variable_node_t *cast = (const pm_block_local_variable_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BLOCK_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BlockNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BlockNode\",\"location\":");
 
             const pm_block_node_t *cast = (const pm_block_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -504,98 +507,98 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the parameters field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parameters\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parameters\":");
             if (cast->parameters != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parameters);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BLOCK_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BlockParameterNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BlockParameterNode\",\"location\":");
 
             const pm_block_parameter_node_t *cast = (const pm_block_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             if (cast->name != PM_CONSTANT_ID_UNSET) {
                 pm_dump_json_constant(buffer, parser, cast->name);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             if (cast->name_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->name_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BLOCK_PARAMETERS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BlockParametersNode\",\"location\":", 41);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BlockParametersNode\",\"location\":");
 
             const pm_block_parameters_node_t *cast = (const pm_block_parameters_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the parameters field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parameters\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parameters\":");
             if (cast->parameters != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parameters);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_node_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -606,514 +609,514 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_BREAK_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"BreakNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"BreakNode\",\"location\":");
 
             const pm_break_node_t *cast = (const pm_break_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CALL_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CallAndWriteNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CallAndWriteNode\",\"location\":");
 
             const pm_call_and_write_node_t *cast = (const pm_call_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the message_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"message_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"message_loc\":");
             if (cast->message_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->message_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the read_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"read_name\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"read_name\":");
             pm_dump_json_constant(buffer, parser, cast->read_name);
 
             // Dump the write_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"write_name\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"write_name\":");
             pm_dump_json_constant(buffer, parser, cast->write_name);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CALL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CallNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CallNode\",\"location\":");
 
             const pm_call_node_t *cast = (const pm_call_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the message_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"message_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"message_loc\":");
             if (cast->message_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->message_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the equal_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"equal_loc\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"equal_loc\":");
             if (cast->equal_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->equal_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CALL_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CallOperatorWriteNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CallOperatorWriteNode\",\"location\":");
 
             const pm_call_operator_write_node_t *cast = (const pm_call_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the message_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"message_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"message_loc\":");
             if (cast->message_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->message_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the read_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"read_name\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"read_name\":");
             pm_dump_json_constant(buffer, parser, cast->read_name);
 
             // Dump the write_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"write_name\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"write_name\":");
             pm_dump_json_constant(buffer, parser, cast->write_name);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CALL_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CallOrWriteNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CallOrWriteNode\",\"location\":");
 
             const pm_call_or_write_node_t *cast = (const pm_call_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the message_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"message_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"message_loc\":");
             if (cast->message_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->message_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the read_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"read_name\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"read_name\":");
             pm_dump_json_constant(buffer, parser, cast->read_name);
 
             // Dump the write_name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"write_name\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"write_name\":");
             pm_dump_json_constant(buffer, parser, cast->write_name);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CALL_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CallTargetNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CallTargetNode\",\"location\":");
 
             const pm_call_target_node_t *cast = (const pm_call_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             pm_dump_json_location(buffer, &cast->call_operator_loc);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the message_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"message_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"message_loc\":");
             pm_dump_json_location(buffer, &cast->message_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CAPTURE_PATTERN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CapturePatternNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CapturePatternNode\",\"location\":");
 
             const pm_capture_pattern_node_t *cast = (const pm_capture_pattern_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the target field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"target\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"target\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->target);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CASE_MATCH_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CaseMatchNode\",\"location\":", 35);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CaseMatchNode\",\"location\":");
 
             const pm_case_match_node_t *cast = (const pm_case_match_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             if (cast->predicate != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the conditions field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"conditions\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"conditions\":");
             const pm_node_list_t *conditions = &cast->conditions;
             pm_buffer_append_byte(buffer, '[');
 
@@ -1124,45 +1127,45 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the else_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"else_clause\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"else_clause\":");
             if (cast->else_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->else_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the case_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"case_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"case_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->case_keyword_loc);
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CASE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"CaseNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"CaseNode\",\"location\":");
 
             const pm_case_node_t *cast = (const pm_case_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             if (cast->predicate != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the conditions field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"conditions\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"conditions\":");
             const pm_node_list_t *conditions = &cast->conditions;
             pm_buffer_append_byte(buffer, '[');
 
@@ -1173,36 +1176,36 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the else_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"else_clause\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"else_clause\":");
             if (cast->else_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->else_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the case_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"case_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"case_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->case_keyword_loc);
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassNode\",\"location\":");
 
             const pm_class_node_t *cast = (const pm_class_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -1213,574 +1216,574 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the class_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"class_keyword_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"class_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->class_keyword_loc);
 
             // Dump the constant_path field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"constant_path\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"constant_path\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->constant_path);
 
             // Dump the inheritance_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"inheritance_operator_loc\":", 27);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"inheritance_operator_loc\":");
             if (cast->inheritance_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->inheritance_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the superclass field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"superclass\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"superclass\":");
             if (cast->superclass != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->superclass);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableAndWriteNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableAndWriteNode\",\"location\":");
 
             const pm_class_variable_and_write_node_t *cast = (const pm_class_variable_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableOperatorWriteNode\",\"location\":", 52);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableOperatorWriteNode\",\"location\":");
 
             const pm_class_variable_operator_write_node_t *cast = (const pm_class_variable_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableOrWriteNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableOrWriteNode\",\"location\":");
 
             const pm_class_variable_or_write_node_t *cast = (const pm_class_variable_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableReadNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableReadNode\",\"location\":");
 
             const pm_class_variable_read_node_t *cast = (const pm_class_variable_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableTargetNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableTargetNode\",\"location\":");
 
             const pm_class_variable_target_node_t *cast = (const pm_class_variable_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CLASS_VARIABLE_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ClassVariableWriteNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ClassVariableWriteNode\",\"location\":");
 
             const pm_class_variable_write_node_t *cast = (const pm_class_variable_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantAndWriteNode\",\"location\":", 42);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantAndWriteNode\",\"location\":");
 
             const pm_constant_and_write_node_t *cast = (const pm_constant_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantOperatorWriteNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantOperatorWriteNode\",\"location\":");
 
             const pm_constant_operator_write_node_t *cast = (const pm_constant_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantOrWriteNode\",\"location\":", 41);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantOrWriteNode\",\"location\":");
 
             const pm_constant_or_write_node_t *cast = (const pm_constant_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathAndWriteNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathAndWriteNode\",\"location\":");
 
             const pm_constant_path_and_write_node_t *cast = (const pm_constant_path_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the target field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"target\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"target\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->target);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathNode\",\"location\":");
 
             const pm_constant_path_node_t *cast = (const pm_constant_path_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the parent field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parent\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parent\":");
             if (cast->parent != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parent);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             if (cast->name != PM_CONSTANT_ID_UNSET) {
                 pm_dump_json_constant(buffer, parser, cast->name);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the delimiter_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"delimiter_loc\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"delimiter_loc\":");
             pm_dump_json_location(buffer, &cast->delimiter_loc);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathOperatorWriteNode\",\"location\":", 51);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathOperatorWriteNode\",\"location\":");
 
             const pm_constant_path_operator_write_node_t *cast = (const pm_constant_path_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the target field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"target\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"target\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->target);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathOrWriteNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathOrWriteNode\",\"location\":");
 
             const pm_constant_path_or_write_node_t *cast = (const pm_constant_path_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the target field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"target\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"target\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->target);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathTargetNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathTargetNode\",\"location\":");
 
             const pm_constant_path_target_node_t *cast = (const pm_constant_path_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the parent field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parent\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parent\":");
             if (cast->parent != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parent);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             if (cast->name != PM_CONSTANT_ID_UNSET) {
                 pm_dump_json_constant(buffer, parser, cast->name);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the delimiter_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"delimiter_loc\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"delimiter_loc\":");
             pm_dump_json_location(buffer, &cast->delimiter_loc);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_PATH_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantPathWriteNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantPathWriteNode\",\"location\":");
 
             const pm_constant_path_write_node_t *cast = (const pm_constant_path_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the target field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"target\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"target\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->target);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantReadNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantReadNode\",\"location\":");
 
             const pm_constant_read_node_t *cast = (const pm_constant_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantTargetNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantTargetNode\",\"location\":");
 
             const pm_constant_target_node_t *cast = (const pm_constant_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_CONSTANT_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ConstantWriteNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ConstantWriteNode\",\"location\":");
 
             const pm_constant_write_node_t *cast = (const pm_constant_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_DEF_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"DefNode\",\"location\":", 29);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"DefNode\",\"location\":");
 
             const pm_def_node_t *cast = (const pm_def_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the parameters field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parameters\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parameters\":");
             if (cast->parameters != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parameters);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -1791,222 +1794,222 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the def_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"def_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"def_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->def_keyword_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             if (cast->operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the equal_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"equal_loc\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"equal_loc\":");
             if (cast->equal_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->equal_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_DEFINED_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"DefinedNode\",\"location\":", 33);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"DefinedNode\",\"location\":");
 
             const pm_defined_node_t *cast = (const pm_defined_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ELSE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ElseNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ElseNode\",\"location\":");
 
             const pm_else_node_t *cast = (const pm_else_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the else_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"else_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"else_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->else_keyword_loc);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_EMBEDDED_STATEMENTS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"EmbeddedStatementsNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"EmbeddedStatementsNode\",\"location\":");
 
             const pm_embedded_statements_node_t *cast = (const pm_embedded_statements_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_EMBEDDED_VARIABLE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"EmbeddedVariableNode\",\"location\":", 42);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"EmbeddedVariableNode\",\"location\":");
 
             const pm_embedded_variable_node_t *cast = (const pm_embedded_variable_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the variable field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"variable\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"variable\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->variable);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ENSURE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"EnsureNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"EnsureNode\",\"location\":");
 
             const pm_ensure_node_t *cast = (const pm_ensure_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ensure_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"ensure_keyword_loc\":", 21);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"ensure_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->ensure_keyword_loc);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_ERROR_RECOVERY_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ErrorRecoveryNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ErrorRecoveryNode\",\"location\":");
 
             const pm_error_recovery_node_t *cast = (const pm_error_recovery_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the unexpected field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unexpected\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unexpected\":");
             if (cast->unexpected != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->unexpected);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_FALSE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"FalseNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"FalseNode\",\"location\":");
 
             const pm_false_node_t *cast = (const pm_false_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -2015,28 +2018,28 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_FIND_PATTERN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"FindPatternNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"FindPatternNode\",\"location\":");
 
             const pm_find_pattern_node_t *cast = (const pm_find_pattern_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the constant field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"constant\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"constant\":");
             if (cast->constant != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->constant);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
 
             // Dump the requireds field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"requireds\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"requireds\":");
             const pm_node_list_t *requireds = &cast->requireds;
             pm_buffer_append_byte(buffer, '[');
 
@@ -2047,143 +2050,146 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_FLIP_FLOP_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"FlipFlopNode\",\"location\":", 34);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"FlipFlopNode\",\"location\":");
 
             const pm_flip_flop_node_t *cast = (const pm_flip_flop_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RangeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_RANGE_FLAGS_EXCLUDE_END)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXCLUDE_END\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXCLUDE_END\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             if (cast->left != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             if (cast->right != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_FLOAT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"FloatNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"FloatNode\",\"location\":");
 
             const pm_float_node_t *cast = (const pm_float_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
-            pm_buffer_append_format(buffer, "%f", cast->value);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
+            bool value_finite = pm_double_finite_p(cast->value);
+            if (!value_finite) pm_buffer_append_byte(buffer, '"');
+            pm_double_string(buffer, cast->value);
+            if (!value_finite) pm_buffer_append_byte(buffer, '"');
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_FOR_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ForNode\",\"location\":", 29);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ForNode\",\"location\":");
 
             const pm_for_node_t *cast = (const pm_for_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the index field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"index\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"index\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->index);
 
             // Dump the collection field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"collection\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"collection\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->collection);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the for_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"for_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"for_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->for_keyword_loc);
 
             // Dump the in_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"in_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"in_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->in_keyword_loc);
 
             // Dump the do_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"do_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"do_keyword_loc\":");
             if (cast->do_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->do_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_FORWARDING_ARGUMENTS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ForwardingArgumentsNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ForwardingArgumentsNode\",\"location\":");
 
             const pm_forwarding_arguments_node_t *cast = (const pm_forwarding_arguments_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -2192,7 +2198,7 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_FORWARDING_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ForwardingParameterNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ForwardingParameterNode\",\"location\":");
 
             const pm_forwarding_parameter_node_t *cast = (const pm_forwarding_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -2201,191 +2207,191 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_FORWARDING_SUPER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ForwardingSuperNode\",\"location\":", 41);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ForwardingSuperNode\",\"location\":");
 
             const pm_forwarding_super_node_t *cast = (const pm_forwarding_super_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableAndWriteNode\",\"location\":", 48);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableAndWriteNode\",\"location\":");
 
             const pm_global_variable_and_write_node_t *cast = (const pm_global_variable_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableOperatorWriteNode\",\"location\":", 53);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableOperatorWriteNode\",\"location\":");
 
             const pm_global_variable_operator_write_node_t *cast = (const pm_global_variable_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableOrWriteNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableOrWriteNode\",\"location\":");
 
             const pm_global_variable_or_write_node_t *cast = (const pm_global_variable_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableReadNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableReadNode\",\"location\":");
 
             const pm_global_variable_read_node_t *cast = (const pm_global_variable_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableTargetNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableTargetNode\",\"location\":");
 
             const pm_global_variable_target_node_t *cast = (const pm_global_variable_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_GLOBAL_VARIABLE_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"GlobalVariableWriteNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"GlobalVariableWriteNode\",\"location\":");
 
             const pm_global_variable_write_node_t *cast = (const pm_global_variable_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_HASH_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"HashNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"HashNode\",\"location\":");
 
             const pm_hash_node_t *cast = (const pm_hash_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the elements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"elements\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"elements\":");
             const pm_node_list_t *elements = &cast->elements;
             pm_buffer_append_byte(buffer, '[');
 
@@ -2396,31 +2402,31 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_HASH_PATTERN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"HashPatternNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"HashPatternNode\",\"location\":");
 
             const pm_hash_pattern_node_t *cast = (const pm_hash_pattern_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the constant field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"constant\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"constant\":");
             if (cast->constant != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->constant);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the elements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"elements\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"elements\":");
             const pm_node_list_t *elements = &cast->elements;
             pm_buffer_append_byte(buffer, '[');
 
@@ -2431,124 +2437,124 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rest\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rest\":");
             if (cast->rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_IF_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IfNode\",\"location\":", 28);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IfNode\",\"location\":");
 
             const pm_if_node_t *cast = (const pm_if_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the if_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"if_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"if_keyword_loc\":");
             if (cast->if_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->if_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
 
             // Dump the then_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"then_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"then_keyword_loc\":");
             if (cast->then_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->then_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the subsequent field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"subsequent\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"subsequent\":");
             if (cast->subsequent != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->subsequent);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_IMAGINARY_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ImaginaryNode\",\"location\":", 35);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ImaginaryNode\",\"location\":");
 
             const pm_imaginary_node_t *cast = (const pm_imaginary_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the numeric field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"numeric\":", 10);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"numeric\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->numeric);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_IMPLICIT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ImplicitNode\",\"location\":", 34);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ImplicitNode\",\"location\":");
 
             const pm_implicit_node_t *cast = (const pm_implicit_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_IMPLICIT_REST_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ImplicitRestNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ImplicitRestNode\",\"location\":");
 
             const pm_implicit_rest_node_t *cast = (const pm_implicit_rest_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -2557,658 +2563,658 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_IN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InNode\",\"location\":", 28);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InNode\",\"location\":");
 
             const pm_in_node_t *cast = (const pm_in_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the pattern field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"pattern\":", 10);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"pattern\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->pattern);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the in_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"in_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"in_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->in_keyword_loc);
 
             // Dump the then_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"then_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"then_keyword_loc\":");
             if (cast->then_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->then_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INDEX_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IndexAndWriteNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IndexAndWriteNode\",\"location\":");
 
             const pm_index_and_write_node_t *cast = (const pm_index_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INDEX_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IndexOperatorWriteNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IndexOperatorWriteNode\",\"location\":");
 
             const pm_index_operator_write_node_t *cast = (const pm_index_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INDEX_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IndexOrWriteNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IndexOrWriteNode\",\"location\":");
 
             const pm_index_or_write_node_t *cast = (const pm_index_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             if (cast->receiver != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the call_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call_operator_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call_operator_loc\":");
             if (cast->call_operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->call_operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INDEX_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IndexTargetNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IndexTargetNode\",\"location\":");
 
             const pm_index_target_node_t *cast = (const pm_index_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the CallNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_SAFE_NAVIGATION)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SAFE_NAVIGATION\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SAFE_NAVIGATION\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_VARIABLE_CALL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"VARIABLE_CALL\"", 15);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"VARIABLE_CALL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_ATTRIBUTE_WRITE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ATTRIBUTE_WRITE\"", 17);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ATTRIBUTE_WRITE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_CALL_NODE_FLAGS_IGNORE_VISIBILITY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_VISIBILITY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_VISIBILITY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the receiver field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"receiver\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"receiver\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->receiver);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableAndWriteNode\",\"location\":", 50);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableAndWriteNode\",\"location\":");
 
             const pm_instance_variable_and_write_node_t *cast = (const pm_instance_variable_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableOperatorWriteNode\",\"location\":", 55);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableOperatorWriteNode\",\"location\":");
 
             const pm_instance_variable_operator_write_node_t *cast = (const pm_instance_variable_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableOrWriteNode\",\"location\":", 49);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableOrWriteNode\",\"location\":");
 
             const pm_instance_variable_or_write_node_t *cast = (const pm_instance_variable_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableReadNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableReadNode\",\"location\":");
 
             const pm_instance_variable_read_node_t *cast = (const pm_instance_variable_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableTargetNode\",\"location\":", 48);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableTargetNode\",\"location\":");
 
             const pm_instance_variable_target_node_t *cast = (const pm_instance_variable_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INSTANCE_VARIABLE_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InstanceVariableWriteNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InstanceVariableWriteNode\",\"location\":");
 
             const pm_instance_variable_write_node_t *cast = (const pm_instance_variable_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTEGER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"IntegerNode\",\"location\":", 33);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"IntegerNode\",\"location\":");
 
             const pm_integer_node_t *cast = (const pm_integer_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the IntegerBaseFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_BINARY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"BINARY\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"BINARY\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_DECIMAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"DECIMAL\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"DECIMAL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_OCTAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"OCTAL\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"OCTAL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_HEXADECIMAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"HEXADECIMAL\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"HEXADECIMAL\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_integer_string(buffer, &cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTERPOLATED_MATCH_LAST_LINE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InterpolatedMatchLastLineNode\",\"location\":", 51);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InterpolatedMatchLastLineNode\",\"location\":");
 
             const pm_interpolated_match_last_line_node_t *cast = (const pm_interpolated_match_last_line_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RegularExpressionFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_IGNORE_CASE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_CASE\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_CASE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EXTENDED)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXTENDED\"", 10);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXTENDED\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_MULTI_LINE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MULTI_LINE\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MULTI_LINE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ONCE\"", 6);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ONCE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EUC_JP)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EUC_JP\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EUC_JP\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ASCII_8BIT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ASCII_8BIT\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ASCII_8BIT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_WINDOWS_31J)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"WINDOWS_31J\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"WINDOWS_31J\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_UTF_8)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"UTF_8\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"UTF_8\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_US_ASCII_ENCODING\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the parts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parts\":");
             const pm_node_list_t *parts = &cast->parts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3219,89 +3225,89 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTERPOLATED_REGULAR_EXPRESSION_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InterpolatedRegularExpressionNode\",\"location\":", 55);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InterpolatedRegularExpressionNode\",\"location\":");
 
             const pm_interpolated_regular_expression_node_t *cast = (const pm_interpolated_regular_expression_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RegularExpressionFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_IGNORE_CASE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_CASE\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_CASE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EXTENDED)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXTENDED\"", 10);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXTENDED\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_MULTI_LINE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MULTI_LINE\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MULTI_LINE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ONCE\"", 6);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ONCE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EUC_JP)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EUC_JP\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EUC_JP\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ASCII_8BIT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ASCII_8BIT\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ASCII_8BIT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_WINDOWS_31J)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"WINDOWS_31J\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"WINDOWS_31J\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_UTF_8)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"UTF_8\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"UTF_8\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_US_ASCII_ENCODING\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the parts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parts\":");
             const pm_node_list_t *parts = &cast->parts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3312,48 +3318,48 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTERPOLATED_STRING_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InterpolatedStringNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InterpolatedStringNode\",\"location\":");
 
             const pm_interpolated_string_node_t *cast = (const pm_interpolated_string_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the InterpolatedStringNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_INTERPOLATED_STRING_NODE_FLAGS_FROZEN)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FROZEN\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FROZEN\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTERPOLATED_STRING_NODE_FLAGS_MUTABLE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MUTABLE\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MUTABLE\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the parts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parts\":");
             const pm_node_list_t *parts = &cast->parts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3364,35 +3370,35 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTERPOLATED_SYMBOL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InterpolatedSymbolNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InterpolatedSymbolNode\",\"location\":");
 
             const pm_interpolated_symbol_node_t *cast = (const pm_interpolated_symbol_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the parts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parts\":");
             const pm_node_list_t *parts = &cast->parts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3403,31 +3409,31 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_INTERPOLATED_X_STRING_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"InterpolatedXStringNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"InterpolatedXStringNode\",\"location\":");
 
             const pm_interpolated_x_string_node_t *cast = (const pm_interpolated_x_string_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the parts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parts\":");
             const pm_node_list_t *parts = &cast->parts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3438,15 +3444,15 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_IT_LOCAL_VARIABLE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ItLocalVariableReadNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ItLocalVariableReadNode\",\"location\":");
 
             const pm_it_local_variable_read_node_t *cast = (const pm_it_local_variable_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -3455,7 +3461,7 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_IT_PARAMETERS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ItParametersNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ItParametersNode\",\"location\":");
 
             const pm_it_parameters_node_t *cast = (const pm_it_parameters_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -3464,26 +3470,26 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_KEYWORD_HASH_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"KeywordHashNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"KeywordHashNode\",\"location\":");
 
             const pm_keyword_hash_node_t *cast = (const pm_keyword_hash_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the KeywordHashNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_KEYWORD_HASH_NODE_FLAGS_SYMBOL_KEYS)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"SYMBOL_KEYS\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"SYMBOL_KEYS\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the elements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"elements\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"elements\":");
             const pm_node_list_t *elements = &cast->elements;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3497,58 +3503,58 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_KEYWORD_REST_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"KeywordRestParameterNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"KeywordRestParameterNode\",\"location\":");
 
             const pm_keyword_rest_parameter_node_t *cast = (const pm_keyword_rest_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             if (cast->name != PM_CONSTANT_ID_UNSET) {
                 pm_dump_json_constant(buffer, parser, cast->name);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             if (cast->name_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->name_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LAMBDA_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LambdaNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LambdaNode\",\"location\":");
 
             const pm_lambda_node_t *cast = (const pm_lambda_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3559,306 +3565,306 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the parameters field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"parameters\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"parameters\":");
             if (cast->parameters != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->parameters);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_AND_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableAndWriteNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableAndWriteNode\",\"location\":");
 
             const pm_local_variable_and_write_node_t *cast = (const pm_local_variable_and_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_OPERATOR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableOperatorWriteNode\",\"location\":", 52);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableOperatorWriteNode\",\"location\":");
 
             const pm_local_variable_operator_write_node_t *cast = (const pm_local_variable_operator_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the binary_operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator_loc\":", 22);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator_loc\":");
             pm_dump_json_location(buffer, &cast->binary_operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the binary_operator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"binary_operator\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"binary_operator\":");
             pm_dump_json_constant(buffer, parser, cast->binary_operator);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_OR_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableOrWriteNode\",\"location\":", 46);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableOrWriteNode\",\"location\":");
 
             const pm_local_variable_or_write_node_t *cast = (const pm_local_variable_or_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableReadNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableReadNode\",\"location\":");
 
             const pm_local_variable_read_node_t *cast = (const pm_local_variable_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableTargetNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableTargetNode\",\"location\":");
 
             const pm_local_variable_target_node_t *cast = (const pm_local_variable_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_LOCAL_VARIABLE_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"LocalVariableWriteNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"LocalVariableWriteNode\",\"location\":");
 
             const pm_local_variable_write_node_t *cast = (const pm_local_variable_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the depth field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"depth\":", 8);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->depth);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"depth\":");
+            pm_buffer_append_decimal(buffer, cast->depth);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_MATCH_LAST_LINE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MatchLastLineNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MatchLastLineNode\",\"location\":");
 
             const pm_match_last_line_node_t *cast = (const pm_match_last_line_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RegularExpressionFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_IGNORE_CASE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_CASE\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_CASE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EXTENDED)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXTENDED\"", 10);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXTENDED\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_MULTI_LINE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MULTI_LINE\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MULTI_LINE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ONCE\"", 6);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ONCE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EUC_JP)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EUC_JP\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EUC_JP\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ASCII_8BIT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ASCII_8BIT\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ASCII_8BIT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_WINDOWS_31J)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"WINDOWS_31J\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"WINDOWS_31J\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_UTF_8)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"UTF_8\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"UTF_8\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_US_ASCII_ENCODING\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the content_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"content_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"content_loc\":");
             pm_dump_json_location(buffer, &cast->content_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the unescaped field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unescaped\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unescaped\":");
             const pm_string_t *unescaped = &cast->unescaped;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(unescaped), pm_string_length(unescaped), PM_BUFFER_ESCAPING_JSON);
@@ -3868,67 +3874,67 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_MATCH_PREDICATE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MatchPredicateNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MatchPredicateNode\",\"location\":");
 
             const pm_match_predicate_node_t *cast = (const pm_match_predicate_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the pattern field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"pattern\":", 10);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"pattern\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->pattern);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_MATCH_REQUIRED_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MatchRequiredNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MatchRequiredNode\",\"location\":");
 
             const pm_match_required_node_t *cast = (const pm_match_required_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             // Dump the pattern field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"pattern\":", 10);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"pattern\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->pattern);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_MATCH_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MatchWriteNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MatchWriteNode\",\"location\":");
 
             const pm_match_write_node_t *cast = (const pm_match_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the call field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"call\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"call\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->call);
 
             // Dump the targets field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"targets\":", 10);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"targets\":");
             const pm_node_list_t *targets = &cast->targets;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3942,14 +3948,14 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_MODULE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ModuleNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ModuleNode\",\"location\":");
 
             const pm_module_node_t *cast = (const pm_module_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -3960,46 +3966,46 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the module_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"module_keyword_loc\":", 21);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"module_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->module_keyword_loc);
 
             // Dump the constant_path field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"constant_path\":", 16);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"constant_path\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->constant_path);
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_MULTI_TARGET_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MultiTargetNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MultiTargetNode\",\"location\":");
 
             const pm_multi_target_node_t *cast = (const pm_multi_target_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the lefts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lefts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lefts\":");
             const pm_node_list_t *lefts = &cast->lefts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4010,17 +4016,17 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rest\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rest\":");
             if (cast->rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rights field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rights\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rights\":");
             const pm_node_list_t *rights = &cast->rights;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4031,35 +4037,35 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_MULTI_WRITE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"MultiWriteNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"MultiWriteNode\",\"location\":");
 
             const pm_multi_write_node_t *cast = (const pm_multi_write_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the lefts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lefts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lefts\":");
             const pm_node_list_t *lefts = &cast->lefts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4070,17 +4076,17 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rest\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rest\":");
             if (cast->rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rights field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rights\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rights\":");
             const pm_node_list_t *rights = &cast->rights;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4091,61 +4097,61 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_NEXT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NextNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NextNode\",\"location\":");
 
             const pm_next_node_t *cast = (const pm_next_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_NIL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NilNode\",\"location\":", 29);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NilNode\",\"location\":");
 
             const pm_nil_node_t *cast = (const pm_nil_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -4154,181 +4160,181 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_NO_BLOCK_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NoBlockParameterNode\",\"location\":", 42);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NoBlockParameterNode\",\"location\":");
 
             const pm_no_block_parameter_node_t *cast = (const pm_no_block_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_NO_KEYWORDS_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NoKeywordsParameterNode\",\"location\":", 45);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NoKeywordsParameterNode\",\"location\":");
 
             const pm_no_keywords_parameter_node_t *cast = (const pm_no_keywords_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_NUMBERED_PARAMETERS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NumberedParametersNode\",\"location\":", 44);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NumberedParametersNode\",\"location\":");
 
             const pm_numbered_parameters_node_t *cast = (const pm_numbered_parameters_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the maximum field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"maximum\":", 10);
-            pm_buffer_append_format(buffer, "%" PRIu8, cast->maximum);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"maximum\":");
+            pm_buffer_append_decimal(buffer, cast->maximum);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_NUMBERED_REFERENCE_READ_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"NumberedReferenceReadNode\",\"location\":", 47);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"NumberedReferenceReadNode\",\"location\":");
 
             const pm_numbered_reference_read_node_t *cast = (const pm_numbered_reference_read_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the number field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"number\":", 9);
-            pm_buffer_append_format(buffer, "%" PRIu32, cast->number);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"number\":");
+            pm_buffer_append_decimal(buffer, cast->number);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_OPTIONAL_KEYWORD_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"OptionalKeywordParameterNode\",\"location\":", 50);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"OptionalKeywordParameterNode\",\"location\":");
 
             const pm_optional_keyword_parameter_node_t *cast = (const pm_optional_keyword_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_OPTIONAL_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"OptionalParameterNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"OptionalParameterNode\",\"location\":");
 
             const pm_optional_parameter_node_t *cast = (const pm_optional_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the value field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"value\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"value\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->value);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_OR_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"OrNode\",\"location\":", 28);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"OrNode\",\"location\":");
 
             const pm_or_node_t *cast = (const pm_or_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PARAMETERS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ParametersNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ParametersNode\",\"location\":");
 
             const pm_parameters_node_t *cast = (const pm_parameters_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the requireds field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"requireds\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"requireds\":");
             const pm_node_list_t *requireds = &cast->requireds;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4339,8 +4345,8 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the optionals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"optionals\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"optionals\":");
             const pm_node_list_t *optionals = &cast->optionals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4351,17 +4357,17 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rest\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rest\":");
             if (cast->rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the posts field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"posts\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"posts\":");
             const pm_node_list_t *posts = &cast->posts;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4372,8 +4378,8 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the keywords field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keywords\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keywords\":");
             const pm_node_list_t *keywords = &cast->keywords;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4384,189 +4390,189 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the keyword_rest field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_rest\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_rest\":");
             if (cast->keyword_rest != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->keyword_rest);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PARENTHESES_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ParenthesesNode\",\"location\":", 37);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ParenthesesNode\",\"location\":");
 
             const pm_parentheses_node_t *cast = (const pm_parentheses_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParenthesesNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARENTHESES_NODE_FLAGS_MULTIPLE_STATEMENTS)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MULTIPLE_STATEMENTS\"", 21);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MULTIPLE_STATEMENTS\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PINNED_EXPRESSION_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"PinnedExpressionNode\",\"location\":", 42);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"PinnedExpressionNode\",\"location\":");
 
             const pm_pinned_expression_node_t *cast = (const pm_pinned_expression_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"expression\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"expression\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->expression);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             pm_dump_json_location(buffer, &cast->lparen_loc);
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             pm_dump_json_location(buffer, &cast->rparen_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PINNED_VARIABLE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"PinnedVariableNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"PinnedVariableNode\",\"location\":");
 
             const pm_pinned_variable_node_t *cast = (const pm_pinned_variable_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the variable field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"variable\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"variable\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->variable);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_POST_EXECUTION_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"PostExecutionNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"PostExecutionNode\",\"location\":");
 
             const pm_post_execution_node_t *cast = (const pm_post_execution_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PRE_EXECUTION_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"PreExecutionNode\",\"location\":", 38);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"PreExecutionNode\",\"location\":");
 
             const pm_pre_execution_node_t *cast = (const pm_pre_execution_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_PROGRAM_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ProgramNode\",\"location\":", 33);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ProgramNode\",\"location\":");
 
             const pm_program_node_t *cast = (const pm_program_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4577,105 +4583,105 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_RANGE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RangeNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RangeNode\",\"location\":");
 
             const pm_range_node_t *cast = (const pm_range_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RangeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_RANGE_FLAGS_EXCLUDE_END)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXCLUDE_END\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXCLUDE_END\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the left field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"left\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"left\":");
             if (cast->left != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->left);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the right field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"right\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"right\":");
             if (cast->right != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->right);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_RATIONAL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RationalNode\",\"location\":", 34);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RationalNode\",\"location\":");
 
             const pm_rational_node_t *cast = (const pm_rational_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the IntegerBaseFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_BINARY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"BINARY\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"BINARY\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_DECIMAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"DECIMAL\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"DECIMAL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_OCTAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"OCTAL\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"OCTAL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_INTEGER_BASE_FLAGS_HEXADECIMAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"HEXADECIMAL\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"HEXADECIMAL\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the numerator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"numerator\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"numerator\":");
             pm_integer_string(buffer, &cast->numerator);
 
             // Dump the denominator field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"denominator\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"denominator\":");
             pm_integer_string(buffer, &cast->denominator);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_REDO_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RedoNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RedoNode\",\"location\":");
 
             const pm_redo_node_t *cast = (const pm_redo_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -4684,91 +4690,91 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_REGULAR_EXPRESSION_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RegularExpressionNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RegularExpressionNode\",\"location\":");
 
             const pm_regular_expression_node_t *cast = (const pm_regular_expression_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the RegularExpressionFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_IGNORE_CASE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"IGNORE_CASE\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"IGNORE_CASE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EXTENDED)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXTENDED\"", 10);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXTENDED\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_MULTI_LINE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MULTI_LINE\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MULTI_LINE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ONCE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ONCE\"", 6);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ONCE\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_EUC_JP)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EUC_JP\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EUC_JP\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_ASCII_8BIT)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"ASCII_8BIT\"", 12);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"ASCII_8BIT\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_WINDOWS_31J)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"WINDOWS_31J\"", 13);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"WINDOWS_31J\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_UTF_8)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"UTF_8\"", 7);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"UTF_8\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_US_ASCII_ENCODING\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the content_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"content_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"content_loc\":");
             pm_dump_json_location(buffer, &cast->content_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the unescaped field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unescaped\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unescaped\":");
             const pm_string_t *unescaped = &cast->unescaped;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(unescaped), pm_string_length(unescaped), PM_BUFFER_ESCAPING_JSON);
@@ -4778,100 +4784,100 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_REQUIRED_KEYWORD_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RequiredKeywordParameterNode\",\"location\":", 50);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RequiredKeywordParameterNode\",\"location\":");
 
             const pm_required_keyword_parameter_node_t *cast = (const pm_required_keyword_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             pm_dump_json_location(buffer, &cast->name_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_REQUIRED_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RequiredParameterNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RequiredParameterNode\",\"location\":");
 
             const pm_required_parameter_node_t *cast = (const pm_required_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             pm_dump_json_constant(buffer, parser, cast->name);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_RESCUE_MODIFIER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RescueModifierNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RescueModifierNode\",\"location\":");
 
             const pm_rescue_modifier_node_t *cast = (const pm_rescue_modifier_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"expression\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"expression\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->expression);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the rescue_expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rescue_expression\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rescue_expression\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->rescue_expression);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_RESCUE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RescueNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RescueNode\",\"location\":");
 
             const pm_rescue_node_t *cast = (const pm_rescue_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the exceptions field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"exceptions\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"exceptions\":");
             const pm_node_list_t *exceptions = &cast->exceptions;
             pm_buffer_append_byte(buffer, '[');
 
@@ -4882,99 +4888,99 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             if (cast->operator_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->operator_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the reference field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"reference\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"reference\":");
             if (cast->reference != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->reference);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the then_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"then_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"then_keyword_loc\":");
             if (cast->then_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->then_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the subsequent field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"subsequent\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"subsequent\":");
             if (cast->subsequent != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->subsequent);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_REST_PARAMETER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RestParameterNode\",\"location\":", 39);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RestParameterNode\",\"location\":");
 
             const pm_rest_parameter_node_t *cast = (const pm_rest_parameter_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ParameterFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_PARAMETER_FLAGS_REPEATED_PARAMETER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"REPEATED_PARAMETER\"", 20);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"REPEATED_PARAMETER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the name field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name\":");
             if (cast->name != PM_CONSTANT_ID_UNSET) {
                 pm_dump_json_constant(buffer, parser, cast->name);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the name_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"name_loc\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"name_loc\":");
             if (cast->name_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->name_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_RETRY_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"RetryNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"RetryNode\",\"location\":");
 
             const pm_retry_node_t *cast = (const pm_retry_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -4983,30 +4989,30 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_RETURN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ReturnNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ReturnNode\",\"location\":");
 
             const pm_return_node_t *cast = (const pm_return_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_SELF_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SelfNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SelfNode\",\"location\":");
 
             const pm_self_node_t *cast = (const pm_self_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -5015,50 +5021,50 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_SHAREABLE_CONSTANT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"ShareableConstantNode\",\"location\":", 43);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"ShareableConstantNode\",\"location\":");
 
             const pm_shareable_constant_node_t *cast = (const pm_shareable_constant_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the ShareableConstantNodeFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_SHAREABLE_CONSTANT_NODE_FLAGS_LITERAL)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"LITERAL\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"LITERAL\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_SHAREABLE_CONSTANT_NODE_FLAGS_EXPERIMENTAL_EVERYTHING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXPERIMENTAL_EVERYTHING\"", 25);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXPERIMENTAL_EVERYTHING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_SHAREABLE_CONSTANT_NODE_FLAGS_EXPERIMENTAL_COPY)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"EXPERIMENTAL_COPY\"", 19);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"EXPERIMENTAL_COPY\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the write field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"write\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"write\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->write);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_SINGLETON_CLASS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SingletonClassNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SingletonClassNode\",\"location\":");
 
             const pm_singleton_class_node_t *cast = (const pm_singleton_class_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the locals field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"locals\":", 9);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"locals\":");
             const pm_constant_id_list_t *locals = &cast->locals;
             pm_buffer_append_byte(buffer, '[');
 
@@ -5069,39 +5075,39 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the class_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"class_keyword_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"class_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->class_keyword_loc);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"expression\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"expression\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->expression);
 
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             if (cast->body != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->body);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->end_keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_SOURCE_ENCODING_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SourceEncodingNode\",\"location\":", 40);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SourceEncodingNode\",\"location\":");
 
             const pm_source_encoding_node_t *cast = (const pm_source_encoding_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -5110,41 +5116,41 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_SOURCE_FILE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SourceFileNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SourceFileNode\",\"location\":");
 
             const pm_source_file_node_t *cast = (const pm_source_file_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the StringFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FROZEN)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FROZEN\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FROZEN\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_MUTABLE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MUTABLE\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MUTABLE\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the filepath field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"filepath\":", 11);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"filepath\":");
             const pm_string_t *filepath = &cast->filepath;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(filepath), pm_string_length(filepath), PM_BUFFER_ESCAPING_JSON);
@@ -5154,7 +5160,7 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_SOURCE_LINE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SourceLineNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SourceLineNode\",\"location\":");
 
             const pm_source_line_node_t *cast = (const pm_source_line_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -5163,37 +5169,54 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_SPLAT_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SplatNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SplatNode\",\"location\":");
 
             const pm_splat_node_t *cast = (const pm_splat_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the operator_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"operator_loc\":", 15);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"operator_loc\":");
             pm_dump_json_location(buffer, &cast->operator_loc);
 
             // Dump the expression field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"expression\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"expression\":");
             if (cast->expression != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->expression);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_STATEMENTS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"StatementsNode\",\"location\":", 36);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"StatementsNode\",\"location\":");
 
             const pm_statements_node_t *cast = (const pm_statements_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
+            // Dump the StatementsFlags field
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
+            size_t flags = 0;
+            pm_buffer_append_byte(buffer, '[');
+            if (PM_NODE_FLAG_P(cast, PM_STATEMENTS_FLAGS_CONTAINS_PRE_EXECUTION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_PRE_EXECUTION\"");
+                flags++;
+            }
+            if (PM_NODE_FLAG_P(cast, PM_STATEMENTS_FLAGS_LEADING_SEMICOLON)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"LEADING_SEMICOLON\"");
+                flags++;
+            }
+            pm_buffer_append_byte(buffer, ']');
+
             // Dump the body field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"body\":", 7);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"body\":");
             const pm_node_list_t *body = &cast->body;
             pm_buffer_append_byte(buffer, '[');
 
@@ -5207,64 +5230,64 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_STRING_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"StringNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"StringNode\",\"location\":");
 
             const pm_string_node_t *cast = (const pm_string_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the StringFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_FROZEN)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FROZEN\"", 8);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FROZEN\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_STRING_FLAGS_MUTABLE)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"MUTABLE\"", 9);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"MUTABLE\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the content_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"content_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"content_loc\":");
             pm_dump_json_location(buffer, &cast->content_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the unescaped field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unescaped\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unescaped\":");
             const pm_string_t *unescaped = &cast->unescaped;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(unescaped), pm_string_length(unescaped), PM_BUFFER_ESCAPING_JSON);
@@ -5274,109 +5297,109 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_SUPER_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SuperNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SuperNode\",\"location\":");
 
             const pm_super_node_t *cast = (const pm_super_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the block field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"block\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"block\":");
             if (cast->block != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->block);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_SYMBOL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"SymbolNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"SymbolNode\",\"location\":");
 
             const pm_symbol_node_t *cast = (const pm_symbol_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the SymbolFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_SYMBOL_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_SYMBOL_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_SYMBOL_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_US_ASCII_ENCODING\"", 26);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             if (cast->opening_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->opening_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the content_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"content_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"content_loc\":");
             pm_dump_json_location(buffer, &cast->content_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             if (cast->closing_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->closing_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the unescaped field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unescaped\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unescaped\":");
             const pm_string_t *unescaped = &cast->unescaped;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(unescaped), pm_string_length(unescaped), PM_BUFFER_ESCAPING_JSON);
@@ -5386,7 +5409,7 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_TRUE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"TrueNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"TrueNode\",\"location\":");
 
             const pm_true_node_t *cast = (const pm_true_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
@@ -5395,14 +5418,14 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_UNDEF_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"UndefNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"UndefNode\",\"location\":");
 
             const pm_undef_node_t *cast = (const pm_undef_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the names field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"names\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"names\":");
             const pm_node_list_t *names = &cast->names;
             pm_buffer_append_byte(buffer, '[');
 
@@ -5413,140 +5436,140 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_UNLESS_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"UnlessNode\",\"location\":", 32);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"UnlessNode\",\"location\":");
 
             const pm_unless_node_t *cast = (const pm_unless_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the unless_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unless_keyword_loc\":", 21);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unless_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->unless_keyword_loc);
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
 
             // Dump the then_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"then_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"then_keyword_loc\":");
             if (cast->then_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->then_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the else_clause field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"else_clause\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"else_clause\":");
             if (cast->else_clause != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->else_clause);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_UNTIL_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"UntilNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"UntilNode\",\"location\":");
 
             const pm_until_node_t *cast = (const pm_until_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the LoopFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_LOOP_FLAGS_BEGIN_MODIFIER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"BEGIN_MODIFIER\"", 16);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"BEGIN_MODIFIER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the until_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"until_keyword_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"until_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->until_keyword_loc);
 
             // Dump the do_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"do_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"do_keyword_loc\":");
             if (cast->do_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->do_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_WHEN_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"WhenNode\",\"location\":", 30);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"WhenNode\",\"location\":");
 
             const pm_when_node_t *cast = (const pm_when_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the when_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"when_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"when_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->when_keyword_loc);
 
             // Dump the conditions field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"conditions\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"conditions\":");
             const pm_node_list_t *conditions = &cast->conditions;
             pm_buffer_append_byte(buffer, '[');
 
@@ -5557,125 +5580,125 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the then_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"then_keyword_loc\":", 19);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"then_keyword_loc\":");
             if (cast->then_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->then_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_WHILE_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"WhileNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"WhileNode\",\"location\":");
 
             const pm_while_node_t *cast = (const pm_while_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the LoopFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_LOOP_FLAGS_BEGIN_MODIFIER)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"BEGIN_MODIFIER\"", 16);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"BEGIN_MODIFIER\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the while_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"while_keyword_loc\":", 20);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"while_keyword_loc\":");
             pm_dump_json_location(buffer, &cast->while_keyword_loc);
 
             // Dump the do_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"do_keyword_loc\":", 17);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"do_keyword_loc\":");
             if (cast->do_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->do_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the end_keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"end_keyword_loc\":", 18);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"end_keyword_loc\":");
             if (cast->end_keyword_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->end_keyword_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the predicate field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"predicate\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"predicate\":");
             pm_dump_json(buffer, parser, (const pm_node_t *) cast->predicate);
 
             // Dump the statements field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"statements\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"statements\":");
             if (cast->statements != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->statements);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');
             break;
         }
         case PM_X_STRING_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"XStringNode\",\"location\":", 33);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"XStringNode\",\"location\":");
 
             const pm_x_string_node_t *cast = (const pm_x_string_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the EncodingFlags field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"flags\":", 8);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
             size_t flags = 0;
             pm_buffer_append_byte(buffer, '[');
             if (PM_NODE_FLAG_P(cast, PM_ENCODING_FLAGS_FORCED_UTF8_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_UTF8_ENCODING\"", 22);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_UTF8_ENCODING\"");
                 flags++;
             }
             if (PM_NODE_FLAG_P(cast, PM_ENCODING_FLAGS_FORCED_BINARY_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
-                pm_buffer_append_string(buffer, "\"FORCED_BINARY_ENCODING\"", 24);
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_BINARY_ENCODING\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"opening_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
             pm_dump_json_location(buffer, &cast->opening_loc);
 
             // Dump the content_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"content_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"content_loc\":");
             pm_dump_json_location(buffer, &cast->content_loc);
 
             // Dump the closing_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"closing_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"closing_loc\":");
             pm_dump_json_location(buffer, &cast->closing_loc);
 
             // Dump the unescaped field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"unescaped\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"unescaped\":");
             const pm_string_t *unescaped = &cast->unescaped;
             pm_buffer_append_byte(buffer, '"');
             pm_buffer_append_source(buffer, pm_string_source(unescaped), pm_string_length(unescaped), PM_BUFFER_ESCAPING_JSON);
@@ -5685,41 +5708,41 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             break;
         }
         case PM_YIELD_NODE: {
-            pm_buffer_append_string(buffer, "{\"type\":\"YieldNode\",\"location\":", 31);
+            PM_BUFFER_APPEND_LITERAL(buffer, "{\"type\":\"YieldNode\",\"location\":");
 
             const pm_yield_node_t *cast = (const pm_yield_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
             // Dump the keyword_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"keyword_loc\":", 14);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"keyword_loc\":");
             pm_dump_json_location(buffer, &cast->keyword_loc);
 
             // Dump the lparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"lparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"lparen_loc\":");
             if (cast->lparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->lparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the arguments field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"arguments\":", 12);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"arguments\":");
             if (cast->arguments != NULL) {
                 pm_dump_json(buffer, parser, (const pm_node_t *) cast->arguments);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             // Dump the rparen_loc field
-            pm_buffer_append_byte(buffer, ',');
-            pm_buffer_append_string(buffer, "\"rparen_loc\":", 13);
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"rparen_loc\":");
             if (cast->rparen_loc.length != 0) {
                 pm_dump_json_location(buffer, &cast->rparen_loc);
             } else {
-                pm_buffer_append_string(buffer, "null", 4);
+                PM_BUFFER_APPEND_LITERAL(buffer, "null");
             }
 
             pm_buffer_append_byte(buffer, '}');

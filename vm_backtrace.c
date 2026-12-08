@@ -18,6 +18,7 @@
 #include "internal/ruby_parser.h"
 #include "internal/vm.h"
 #include "iseq.h"
+#include "prism_compile.h"
 #include "ruby/debug.h"
 #include "ruby/encoding.h"
 #include "ruby/internal/intern/io.h"
@@ -48,9 +49,7 @@ calc_pos(const rb_iseq_t *iseq, const VALUE *pc, int *lineno, int *node_id)
             return 0;
         }
         if (lineno) *lineno = ISEQ_BODY(iseq)->location.first_lineno;
-#ifdef USE_ISEQ_NODE_ID
         if (node_id) *node_id = ISEQ_BODY(iseq)->location.node_id;
-#endif
         return 1;
     }
     else {
@@ -66,21 +65,22 @@ calc_pos(const rb_iseq_t *iseq, const VALUE *pc, int *lineno, int *node_id)
         VM_ASSERT((unsigned int)n <= ISEQ_BODY(iseq)->iseq_size);
         ASSUME(n >= 0);
         size_t pos = n; /* no overflow */
+        int line;
         if (LIKELY(pos)) {
-            /* use pos-1 because PC points next instruction at the beginning of instruction */
+            /* PC points to the next instruction, so use the one ending at pos */
+            line = rb_iseq_previous_lineno(iseq, pos);
             pos--;
         }
-#if VMDEBUG && defined(HAVE_BUILTIN___BUILTIN_TRAP)
         else {
+#if VMDEBUG && defined(HAVE_BUILTIN___BUILTIN_TRAP)
             /* SDR() is not possible; that causes infinite loop. */
             rb_print_backtrace(stderr);
             __builtin_trap();
+#endif
+            line = rb_iseq_line_no(iseq, pos);
         }
-#endif
-        if (lineno) *lineno = rb_iseq_line_no(iseq, pos);
-#ifdef USE_ISEQ_NODE_ID
+        if (lineno) *lineno = line;
         if (node_id) *node_id = rb_iseq_node_id(iseq, pos);
-#endif
         return 1;
     }
 }
@@ -93,7 +93,6 @@ calc_lineno(const rb_iseq_t *iseq, const VALUE *pc)
     return 0;
 }
 
-#ifdef USE_ISEQ_NODE_ID
 inline static int
 calc_node_id(const rb_iseq_t *iseq, const VALUE *pc)
 {
@@ -101,7 +100,6 @@ calc_node_id(const rb_iseq_t *iseq, const VALUE *pc)
     if (calc_pos(iseq, pc, NULL, &node_id)) return node_id;
     return -1;
 }
-#endif
 
 int
 rb_vm_get_sourceline(const rb_control_frame_t *cfp)
@@ -198,7 +196,7 @@ location_lineno(rb_backtrace_location_t *loc)
 static VALUE
 location_lineno_m(VALUE self)
 {
-    return INT2FIX(location_lineno(location_ptr(self)));
+    return INT2NUM(location_lineno(location_ptr(self)));
 }
 
 VALUE rb_mod_name0(VALUE klass, bool *permanent);
@@ -430,7 +428,6 @@ location_path_m(VALUE self)
     return iseq ? rb_iseq_path(iseq) : Qnil;
 }
 
-#ifdef USE_ISEQ_NODE_ID
 static int
 location_node_id(rb_backtrace_location_t *loc)
 {
@@ -521,7 +518,10 @@ iseq_from_e_script_p(const rb_iseq_t *iseq, VALUE path, uint64_t source_hash)
         !RTEST(rb_e_script)) {
         return false;
     }
-    if (!location_source_hash_matches(rb_e_script, source_hash)) return false;
+    bool matches = ISEQ_BODY(iseq)->prism ?
+        pm_source_hash_matches(rb_e_script, path, source_hash) :
+        location_source_hash_matches(rb_e_script, source_hash);
+    if (!matches) return false;
 
     const rb_iseq_t *source_iseq = iseq;
     for (; source_iseq; source_iseq = ISEQ_BODY(source_iseq)->parent_iseq) {
@@ -535,7 +535,7 @@ iseq_from_e_script_p(const rb_iseq_t *iseq, VALUE path, uint64_t source_hash)
     rb_code_location_t source_location;
     bool found;
     if (ISEQ_BODY(iseq)->prism) {
-        found = pm_node_source_location(rb_e_script, path, 1, node_id, &source_location);
+        found = pm_node_source_location(rb_e_script, path, 1, node_id, source_hash, &source_location);
     }
     else {
         found = rb_ast_node_source_location(
@@ -566,7 +566,6 @@ location_source_first_lineno(const rb_iseq_t *iseq, VALUE script_lines)
 
     return ISEQ_BODY(source_iseq)->location.first_lineno;
 }
-#endif
 
 /*
  * call-seq:
@@ -589,7 +588,6 @@ location_source_first_lineno(const rb_iseq_t *iseq, VALUE script_lines)
 static VALUE
 location_source_range_m(VALUE self)
 {
-#ifdef USE_ISEQ_NODE_ID
     rb_backtrace_location_t *backtrace_location = location_ptr(self);
     const rb_iseq_t *iseq = location_iseq(backtrace_location);
     if (!iseq) {
@@ -631,7 +629,9 @@ location_source_range_m(VALUE self)
     if (NIL_P(parser_path)) {
         parser_path = rb_str_new_cstr("(eval)");
     }
-    if (!location_source_hash_matches(source, source_hash)) {
+    // Prism hashes the source itself, so for prism-compiled code the source
+    // hash is checked by pm_node_source_location.
+    if (!ISEQ_BODY(iseq)->prism && !location_source_hash_matches(source, source_hash)) {
         rb_raise(rb_eRuntimeError, "source has been modified");
     }
 
@@ -644,6 +644,7 @@ location_source_range_m(VALUE self)
             parser_path,
             first_lineno,
             node_id,
+            source_hash,
             &code_location
         );
     }
@@ -664,20 +665,13 @@ location_source_range_m(VALUE self)
     }
 
     return rb_source_range_new(path, absolute_path, &code_location);
-#else
-    rb_raise(rb_eRuntimeError, "cannot get source range because node IDs are disabled");
-#endif
 }
 
 int
 rb_get_node_id_from_frame_info(VALUE obj)
 {
-#ifdef USE_ISEQ_NODE_ID
     rb_backtrace_location_t *loc = location_ptr(obj);
     return location_node_id(loc);
-#else
-    return -1;
-#endif
 }
 
 const rb_iseq_t *
@@ -869,8 +863,8 @@ rb_backtrace_dup(VALUE btobj)
 
 /* Copy a backtrace's frames into an off-heap blob for a Ractor copy courier.  A frame
  * only references shareable iseq / method-entry imemos, so the blob can carry them as
- * they are.  It has no compaction update hook, so rb_backtrace_blob_mark pins them
- * (rb_gc_mark, not _movable) for as long as the message is in flight. */
+ * they are.  It has no compaction update hook, so rb_backtrace_blob_mark_ctx pins them
+ * (rb_gc_mark_ctx, not _movable) for as long as the message is in flight. */
 void *
 rb_backtrace_blob_dump(VALUE btobj, int *size_out)
 {
@@ -903,12 +897,12 @@ rb_backtrace_blob_load(const void *blob_, int size)
 }
 
 void
-rb_backtrace_blob_mark(const void *blob_, int size)
+rb_backtrace_blob_mark_ctx(const struct rb_gc_mark_ctx *ctx, const void *blob_, int size)
 {
     const rb_backtrace_location_t *blob = blob_;
     for (int i = 0; i < size; i++) {
-        if (blob[i].cme) rb_gc_mark((VALUE)blob[i].cme);
-        if (blob[i].iseq) rb_gc_mark((VALUE)blob[i].iseq);
+        if (blob[i].cme) rb_gc_mark_ctx(ctx, (VALUE)blob[i].cme);
+        if (blob[i].iseq) rb_gc_mark_ctx(ctx, (VALUE)blob[i].iseq);
     }
 }
 

@@ -121,7 +121,7 @@ fn emit_jmp_ptr(cb: &mut CodeBlock, dst_ptr: CodePtr, padding: bool) {
         b(cb, InstructionOffset::from_bytes((dst_addr - src_addr) as i32));
         1
     } else {
-        let num_insns = emit_load_value(cb, Assembler::SCRATCH0, dst_addr as u64);
+        let num_insns = emit_load_value(cb, Assembler::SCRATCH0, dst_ptr.raw_addr(cb) as u64);
         br(cb, Assembler::SCRATCH0);
         num_insns + 1
     };
@@ -618,6 +618,9 @@ impl Assembler
                         }
                     };
                 },
+                Insn::Lea { opnd, .. } => {
+                    split_lea_operand(asm, *opnd);
+                }
                 Insn::Mov { dest, src } => {
                     match (&dest, &src) {
                         // If we're attempting to load into a memory operand, then
@@ -1472,6 +1475,21 @@ mod tests {
     }
 
     #[test]
+    fn test_emit_jmp_ptr_out_of_b_range() {
+        let (mut asm, mut cb) = setup_asm();
+
+        let target = cb.get_write_ptr().add_bytes(1 << 28);
+        asm.jmp(Target::SideExitPtr(target));
+        asm.compile_with_num_regs(&mut cb, 0);
+
+        // A b can't reach 256MiB away, so the absolute address must be loaded for br.
+        let mut expected = CodeBlock::new_dummy(1024);
+        emit_load_value(&mut expected, Assembler::SCRATCH0, target.raw_addr(&cb) as u64);
+        br(&mut expected, Assembler::SCRATCH0);
+        assert_eq!(format!("{:x}", expected), format!("{:x}", cb));
+    }
+
+    #[test]
     fn test_emit_lea_label() {
         let (mut asm, mut cb) = setup_asm();
 
@@ -1772,6 +1790,27 @@ mod tests {
                 "expected to disassemble to movk",
             )),
         }
+    }
+
+    #[test]
+    fn test_lea_with_large_displacement() {
+        let (mut asm, mut cb) = setup_asm();
+
+        // This is a regression test for [Bug #22546].
+        // To trigger the issue, the constant needs to
+        // unencodable in a single add instruction with a
+        // a shifted immediate, which is u12 with shifts.
+        let displacement = 0x10001;
+        let addr = asm.lea(Opnd::mem(64, SP, displacement));
+        asm.mov(EC, addr);
+        asm.compile_with_num_regs(&mut cb, 1);
+
+        assert_disasm!(cb, "2b0080d22b00a0f2ab020babf4030baa", "
+            0x0: mov x11, #1
+            0x4: movk x11, #1, lsl #16
+            0x8: adds x11, x21, x11
+            0xc: mov x20, x11
+        ");
     }
 
     #[test]

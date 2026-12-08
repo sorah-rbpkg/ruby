@@ -354,9 +354,8 @@ pub fn iseq_supports_jit_entry(iseq: IseqPtr) -> bool {
 
 /// Index of the local variable that has a rest parameter if any
 pub fn iseq_rest_param_idx(params: &IseqParameters) -> Option<i32> {
-    // TODO(alan): replace with `params.rest_start`
     if params.flags.has_rest() != 0 {
-        Some(params.opt_num + params.lead_num)
+        Some(params.rest_start())
     } else {
         None
     }
@@ -850,6 +849,16 @@ impl IseqAccess for IseqPtr {
 }
 
 impl IseqParameters {
+    /// `rb_iseq_param_rest_start(const struct rb_iseq_constant_body *body)`.
+    pub fn rest_start(&self) -> i32 {
+        self.lead_num + self.opt_num
+    }
+
+    /// `rb_iseq_param_post_start(const struct rb_iseq_constant_body *body)`.
+    pub fn post_start(&self) -> i32 {
+        self.rest_start() + self.flags.has_rest() as i32
+    }
+
     /// The `opt_table` is a mapping where `opt_table[number_of_optional_parameters_filled]`
     /// gives the YARV entry point of ISeq as an index of the iseq_encoded array.
     /// This method gives over the table that additionally works when `opt_num==0`,
@@ -996,6 +1005,16 @@ pub fn cstr_to_rust_string(c_char_ptr: *const c_char) -> Option<String> {
         Ok(rust_str) => Some(rust_str.to_string()),
         Err(_) => None
     }
+}
+
+pub fn const_path_ids(const_path: rb_const_path_t) -> impl Iterator<Item = ID> {
+    (0..)
+        .map(move |idx| unsafe { rb_jit_const_path_aref(const_path, idx) })
+        .take_while(|id| id.0 != 0)
+}
+
+pub fn const_path_absolute_p(const_path: rb_const_path_t) -> bool {
+    unsafe { rb_jit_const_path_absolute_p(const_path) }
 }
 
 pub fn iseq_name(iseq: IseqPtr) -> String {
@@ -1262,6 +1281,9 @@ mod manual_defs {
     // Constants from iseq_inline_constant_cache (IC) and iseq_inline_constant_cache_entry (ICE) in vm_core.h
     pub const RUBY_OFFSET_IC_ENTRY: i32 = 0;
     pub const RUBY_OFFSET_ICE_VALUE: i32 = 8;
+
+    // IVAR_CACHE_INIT in shape.h
+    pub const IVAR_CACHE_INIT: u64 = u64::MAX;
 }
 pub use manual_defs::*;
 
@@ -1407,7 +1429,17 @@ pub mod test_utils {
         ZJITState::enable_assert_compiles();
         let result = inspect(program);
         ZJITState::disable_assert_compiles();
+        assert_side_exit_count_matches_exit_counters();
         result
+    }
+
+    /// Assert that side_exit_count, which is counted by materialize_exit_trampoline, increased
+    /// by the same amount as the per-reason exit counters.
+    #[track_caller]
+    pub fn assert_side_exit_count_matches_exit_counters() {
+        let exits = crate::stats::total_exit_count();
+        let side_exit_count = crate::state::ZJITState::get_counters().side_exit_count;
+        assert_eq!(exits, side_exit_count, "side_exit_count should match the sum of exit counters");
     }
 
     /// Like inspect, but also asserts that all compilations triggered by this program succeed and
@@ -1415,12 +1447,16 @@ pub mod test_utils {
     #[track_caller]
     pub fn assert_compiles(program: &str) -> String {
         use crate::state::ZJITState;
+        fn non_entry_point_side_exit_count() -> u64 {
+            let counters = ZJITState::get_counters();
+            counters.side_exit_count
+        }
         ensure_rubyvm(); // ZJITState is not available until the VM is booted
-        let exits_before = crate::stats::total_exit_count();
+        let side_exit_count_before = ZJITState::get_counters().side_exit_count;
         ZJITState::enable_assert_compiles();
         let result = inspect(program);
         ZJITState::disable_assert_compiles();
-        assert_eq!(exits_before, crate::stats::total_exit_count(), "Program side-exited");
+        assert_eq!(side_exit_count_before, ZJITState::get_counters().side_exit_count, "Program side-exited");
         result
     }
 
@@ -1554,8 +1590,24 @@ pub mod test_utils {
 pub use test_utils::*;
 
 /// Get class name from a class pointer. For anonymous classes, includes the
-/// superclass name for context (e.g. `#<Class(String):0x00007f...>`).
+/// superclass name for context (e.g. `#<Class(String):0x00007f...>`). For
+/// singleton classes, includes the attached object (e.g. `#<Class:Foo>`)
+/// instead of collapsing to `Class` like `rb_class2name` does.
 pub fn get_class_name(class: VALUE) -> String {
+    // For singleton classes, rb_class2name resolves through rb_class_real and
+    // would just say "Class". Mirror Ruby's inspect instead: #<Class:Foo> for the
+    // singleton class of a class/module, #<Class:#<Foo>> for that of an instance.
+    if class.is_singleton_class() {
+        let attached = unsafe { rb_class_attached_object(class) };
+        let attached_name = if unsafe { RB_TYPE_P(attached, RUBY_T_CLASS) || RB_TYPE_P(attached, RUBY_T_MODULE) } {
+            get_class_name(attached)
+        } else {
+            // rb_obj_class skips singleton classes; class_of() would return `class` and recurse forever.
+            format!("#<{}>", get_class_name(unsafe { rb_obj_class(attached) }))
+        };
+        return format!("#<Class:{attached_name}>");
+    }
+
     // type checks for rb_class2name()
     let name = if unsafe { RB_TYPE_P(class, RUBY_T_MODULE) || RB_TYPE_P(class, RUBY_T_CLASS) } {
         Some(class)
@@ -1637,13 +1689,46 @@ mod class_name_tests {
         });
     }
 
+    #[test]
+    fn singleton_class_of_class() {
+        with_rubyvm(|| {
+            assert_eq!(get_class_name(eval("String.singleton_class")), "#<Class:String>");
+        });
+    }
+
+    #[test]
+    fn singleton_class_of_module() {
+        with_rubyvm(|| {
+            assert_eq!(get_class_name(eval("Kernel.singleton_class")), "#<Class:Kernel>");
+        });
+    }
+
+    #[test]
+    fn singleton_class_of_singleton_class() {
+        with_rubyvm(|| {
+            assert_eq!(get_class_name(eval("String.singleton_class.singleton_class")), "#<Class:#<Class:String>>");
+        });
+    }
+
+    #[test]
+    fn singleton_class_of_instance() {
+        with_rubyvm(|| {
+            assert_eq!(get_class_name(eval("Object.new.singleton_class")), "#<Class:#<Object>>");
+        });
+    }
+
+    #[test]
+    fn singleton_class_of_anonymous_class() {
+        with_rubyvm(|| {
+            let name = get_class_name(eval("Class.new(String).singleton_class"));
+            assert!(name.starts_with("#<Class:#<Class(String):0x"), "got: {name}");
+        });
+    }
+
 }
 
 pub fn class_has_leaf_allocator(class: VALUE) -> bool {
-    // We need to check if the class is initialized and not a singleton before
-    // trying to read the allocator, otherwise it will raise.
-    // Because of this they should be considered non-leaf anyways.
-    if !unsafe { rb_zjit_class_initialized_p(class) } { return false; }
+    // Reading a singleton class's allocator raises, which makes it non-leaf.
     if unsafe { rb_zjit_singleton_class_p(class) } { return false; }
 
     // empty_hash_alloc
@@ -1654,9 +1739,8 @@ pub fn class_has_leaf_allocator(class: VALUE) -> bool {
     if class == unsafe { rb_cString } { return true; }
     // rb_reg_s_alloc
     if class == unsafe { rb_cRegexp } { return true; }
-    // struct_alloc, used by every Struct subclass, is leaf: it reads the hidden __members__ ivar
-    // and allocates, without calling into Ruby. It does modify the class's __members__ ivar once
-    // to cache the members, but without a Ractor check.
+    // struct_alloc, used by every Struct subclass, is leaf: it reads the members kept in the
+    // inline field of the class and allocates, without calling into Ruby or writing anything.
     if unsafe { rb_zjit_class_has_struct_allocator(class) } { return true; }
     // rb_class_allocate_instance
     unsafe { rb_zjit_class_has_default_allocator(class) }
@@ -1681,10 +1765,9 @@ pub fn class_has_leaf_allocator(class: VALUE) -> bool {
 pub fn iseq_self_is_heap_object(iseq: IseqPtr, owner: VALUE) -> bool {
     if unsafe { rb_get_iseq_body_type(iseq) } != ISEQ_TYPE_METHOD { return false; }
     if !unsafe { RB_TYPE_P(owner, RUBY_T_CLASS) } { return false; }
-    // Check initialized + non-singleton before reading the allocator (reading it otherwise
+    // Check non-singleton before reading the allocator (reading it otherwise
     // aborts).
     // TODO(max): Determine if we can loosen this to allow methods defined on singleton classes.
-    if !unsafe { rb_zjit_class_initialized_p(owner) } { return false; }
     if unsafe { rb_zjit_singleton_class_p(owner) } { return false; }
     if !unsafe { rb_zjit_class_has_default_allocator(owner) } { return false; }
     // Exclude Object/BasicObject/Numeric and friends: classes that use the default
@@ -1728,11 +1811,14 @@ pub(crate) mod ids {
     def_ids! {
         name: NULL               content: b""
         name: respond_to_missing content: b"respond_to_missing?"
+        name: respond_to         content: b"respond_to?"
+        name: method_missing
         name: eq                 content: b"=="
         name: string_eq          content: b"String#=="
         name: include_p          content: b"include?"
         name: to_ary
         name: to_s
+        name: to_str
         name: compile
         name: eval
         name: plus               content: b"+"
@@ -1752,9 +1838,16 @@ pub(crate) mod ids {
         name: minusat            content: b"-@"
         name: aref               content: b"[]"
         name: rb_ivar_get_at_no_ractor_check
+        name: rb_jit_io_buffer_readable_ptr
         name: rb_jit_ruby2_keywords_splat_p
+        name: rb_mod_name
         name: RUBY_FL_FREEZE
         name: RUBY_ELTS_SHARED
+        name: U8
+        name: u16
+        name: U16
+        name: u32
+        name: U32
         name: RubyVM
         name: ZJIT
         name: induce_side_exit_bang       content: b"induce_side_exit!"

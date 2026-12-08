@@ -27,6 +27,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * This enum represents every type of token in the Ruby source.
  */
@@ -42,6 +46,9 @@ typedef enum pm_token_type {
 
     /** } */
     PM_TOKEN_EMBEXPR_END,
+
+    /** the end of a heredoc */
+    PM_TOKEN_HEREDOC_END,
 
     /** do */
     PM_TOKEN_KEYWORD_DO,
@@ -228,9 +235,6 @@ typedef enum pm_token_type {
 
     /** \>\>= */
     PM_TOKEN_GREATER_GREATER_EQUAL,
-
-    /** the end of a heredoc */
-    PM_TOKEN_HEREDOC_END,
 
     /** the start of a heredoc */
     PM_TOKEN_HEREDOC_START,
@@ -591,11 +595,12 @@ struct pm_node;
  * A list of nodes in the source, most often used for lists of children.
  */
 typedef struct pm_node_list {
-    /** The number of nodes in the list. */
-    size_t size;
-
-    /** The capacity of the list that has been allocated. */
-    size_t capacity;
+    /**
+     * The number of nodes in the list. Source offsets are 32 bits, so the
+     * source is less than 4 GiB, and a list built from it stays far below what
+     * this can count.
+     */
+    uint32_t size;
 
     /** The nodes in the list. */
     struct pm_node **nodes;
@@ -1103,7 +1108,9 @@ typedef struct pm_node {
 
     /**
      * The unique identifier for this node, which is deterministic based on the
-     * source. It is used to identify unique nodes across parses.
+     * source. It is used to identify unique nodes across parses. Nodes created
+     * outside of parsing have no position in the source and can use 0, which
+     * no parsed node uses.
      */
     uint32_t node_id;
 
@@ -7444,6 +7451,10 @@ typedef struct pm_splat_node {
  *     ^^^^^^^^^^^^^
  *
  * Type: ::PM_STATEMENTS_NODE
+
+ * Flags (#pm_statements_flags):
+ * * ::PM_STATEMENTS_FLAGS_CONTAINS_PRE_EXECUTION
+ * * ::PM_STATEMENTS_FLAGS_LEADING_SEMICOLON
  *
  * @extends pm_node_t
  */
@@ -8145,6 +8156,19 @@ typedef enum pm_shareable_constant_node_flags {
 
     PM_SHAREABLE_CONSTANT_NODE_FLAGS_LAST,
 } pm_shareable_constant_node_flags_t;
+
+/**
+ * Flags for statement lists.
+ */
+typedef enum pm_statements_flags {
+    /** the statement list directly contains a `BEGIN` block */
+    PM_STATEMENTS_FLAGS_CONTAINS_PRE_EXECUTION = 4,
+
+    /** a semicolon precedes the first statement in the list */
+    PM_STATEMENTS_FLAGS_LEADING_SEMICOLON = 8,
+
+    PM_STATEMENTS_FLAGS_LAST,
+} pm_statements_flags_t;
 
 /**
  * Flags for string nodes.
@@ -10367,5 +10391,9 @@ PRISM_EXPORTED_FUNCTION pm_yield_node_t * pm_yield_node_new(pm_arena_t *arena, u
  * those build systems.
  */
 #define PRISM_SERIALIZE_ONLY_SEMANTICS_FIELDS 0
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

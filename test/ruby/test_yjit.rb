@@ -49,10 +49,16 @@ class TestYJIT < Test::Unit::TestCase
   def test_command_line_switches
     assert_in_out_err('--yjit-', '', [], /invalid option --yjit-/)
     assert_in_out_err('--yjithello', '', [], /invalid option --yjithello/)
-    limit = /mswin/ =~ RUBY_PLATFORM ? 3 : 5
+    limit = /x64-mswin/ =~ RUBY_PLATFORM ? 3 : 5
     assert_in_out_err("--yjit-temp-regs=#{limit + 1}", '', [], /--yjit-temp-regs must be <= #{limit}\n.*invalid YJIT option 'temp-regs=#{limit + 1}'/m)
     #assert_in_out_err('--yjit-call-threshold', '', [], /--yjit-call-threshold needs an argument/)
     #assert_in_out_err('--yjit-call-threshold=', '', [], /--yjit-call-threshold needs an argument/)
+  end
+
+  def test_exec_mem_size_rejects_sizes_that_overflow_u32
+    # 4095 MiB is the largest size whose byte count fits in u32.
+    assert_in_out_err(%w[--yjit --yjit-exec-mem-size=4095 -e] + ['p RubyVM::YJIT.enabled?'], '', ['true'], [])
+    assert_in_out_err(%w[--yjit-exec-mem-size=4096 -e] + [''], '', [], /invalid YJIT option 'exec-mem-size=4096'/)
   end
 
   def test_perf_map_on_windows
@@ -1046,6 +1052,41 @@ class TestYJIT < Test::Unit::TestCase
     RUBY
   end
 
+  def test_super_with_nil_block_arg_and_receiver_like_arg
+    # [Bug #22712]
+    # The first argument is an instance of the class with the method
+    assert_compiles(<<~'RUBY', insns: %i[invokesuper], result: %i[no_block no_block])
+      class A
+        def foo(x) = block_given? ? yield : :no_block
+      end
+
+      class B < A
+        def foo(x) = super(x, &nil)
+      end
+
+      b = B.new
+      [b.foo(b) { :from_caller }, b.foo(1) { :from_caller }]
+    RUBY
+  end
+
+  def test_super_with_block_arg_checks_self_not_first_arg
+    # [Bug #22712]
+    # With a block argument, the first argument used to be checked in place
+    # of `self`, running Array#include? on an Integer.
+    assert_compiles(<<~'RUBY', result: "Integer (expected Sub)")
+      class Sub < Array
+        def include?(x) = 0x6f56.instance_exec { super(x, &nil) }
+      end
+
+      sub = Sub.new
+      begin
+        sub.include?(sub)
+      rescue TypeError => e
+        e.message[/\w+ \(expected \w+\)/]
+      end
+    RUBY
+  end
+
   def test_super_bmethod
     # Bmethod defined at class scope
     assert_compiles(<<~'RUBY', insns: %i[invokesuper], result: true, exits: {})
@@ -1526,6 +1567,22 @@ class TestYJIT < Test::Unit::TestCase
     RUBY
   end
 
+  def test_invokeblock_ifunc_keywords
+    assert_compiles(<<~'RUBY', result: [[[[], {key: 1}], [[], {key: 2}]], [[[], {key: 3}]]])
+      class Items
+        include Enumerable
+        def each
+          i = 1
+          while i <= 3
+            yield [], key: i
+            i += 1
+          end
+        end
+      end
+      Items.new.each_slice(2).to_a
+    RUBY
+  end
+
   def test_bug_19316
     n = 2 ** 64
     # foo's extra param and the splats are relevant
@@ -1772,6 +1829,82 @@ class TestYJIT < Test::Unit::TestCase
     RUBY
   end
 
+  # [Bug #22551]
+  def test_str_concat_keeps_coderange
+    # String#valid_encoding? and such can't tell whether the code range is
+    # cached since they scan the string when it isn't, so look at the flags.
+    assert_compiles(<<~'RUBY', insns: %i[opt_ltlt], result: %w[7bit valid valid valid valid broken unknown unknown], exits: :any)
+      require 'objspace'
+
+      # The script runs in the C locale, so say which encoding every string is in.
+      def coderange(str) = ObjectSpace.dump(str)[/"coderange":"(\w+)"/, 1]
+      def scanned(str) = str.dup.force_encoding("UTF-8").tap(&:valid_encoding?)
+      def unscanned(str) = [str].pack("a*").force_encoding("UTF-8")
+      def append(a, b) = a << b
+
+      [
+        append(scanned("abc"), scanned("def")),
+        append(scanned("abc"), scanned("\u00e9")),
+        append(scanned("\u00e9"), scanned("abc")),
+        append(scanned("\u00e9"), scanned("\u00e9")),
+        append(scanned("\u00e9"), unscanned("\u00e9")),
+        append(scanned("\u00e9"), scanned("\xE3")),
+        # A receiver that hasn't been scanned might be broken, so it stays unscanned.
+        append(unscanned("\u00e9"), scanned("\u00e9")),
+        append(unscanned("\xE3"), scanned("\u00e9")),
+      ].map { |str| coderange(str) }
+    RUBY
+  end
+
+  def test_str_concat_encodings_with_same_inline_bits
+    # Every encoding with an index of 127 or more has the same encoding bits in
+    # the flags of its strings, so those bits can't tell two of them apart.
+    assert_compiles(<<~'RUBY', insns: %i[opt_ltlt], result: :compatibility_error)
+      def append(a, b) = a << b
+
+      require "-test-/string"
+
+      padding = [127 - Encoding.list.size, 0].max
+      enc1, enc2 = Array.new(padding + 2) { |i| Bug::String.rb_define_dummy_encoding("YJIT_DUMMY_#{i}") }.last(2)
+
+      append(+"a", "b")
+      begin
+        append("a".dup.force_encoding(enc1), "b".dup.force_encoding(enc2).tap(&:valid_encoding?))
+        :no_error
+      rescue Encoding::CompatibilityError
+        :compatibility_error
+      end
+    RUBY
+  end
+
+  def test_str_concat_broken_strings_into_valid
+    # Two halves of one character. The result must not be left marked broken.
+    assert_compiles(<<~'RUBY', insns: %i[opt_ltlt], result: [false, false, true, "\u3042"])
+      def append(a, b) = a << b
+
+      head = "\xE3".dup.force_encoding("UTF-8")
+      tail = "\x81\x82".dup.force_encoding("UTF-8")
+      head_valid = head.valid_encoding?
+      tail_valid = tail.valid_encoding?
+      append(head, tail)
+      [head_valid, tail_valid, head.valid_encoding?, head]
+    RUBY
+  end
+
+  def test_str_concat_empty_string_to_frozen
+    assert_compiles(<<~'RUBY', insns: %i[opt_ltlt], result: :frozen_error)
+      def append(a, b) = a << b
+
+      append(+"a", "b")
+      begin
+        append("a".freeze, "")
+        :no_error
+      rescue FrozenError
+        :frozen_error
+      end
+    RUBY
+  end
+
   def test_io_reopen_clobbering_singleton_class
     assert_compiles(<<~RUBY, result: [:ok, :ok], exits: { definesmethod: 1, opt_eq: 2 })
       def $stderr.to_i = :i
@@ -1878,6 +2011,43 @@ class TestYJIT < Test::Unit::TestCase
       def use(empty) = foo(*empty)
 
       use([])
+    RUBY
+  end
+
+  def test_cfunc_splat_at_vm_stack_limit
+    # A splat into a variadic C function right below the VM stack limit must
+    # side-exit and raise SystemStackError instead of writing the array over
+    # the control frames.
+    assert_separately(["--yjit", "--yjit-call-threshold=1"], <<~'RUBY')
+      class SplatArray < Array
+        def rec(depth, args) = depth == 0 ? push(*args) : rec(depth - 1, args)
+      end
+      ary = SplatArray.new
+      overflows = ->(depth) do
+        ary.rec(depth, [])
+        false
+      rescue SystemStackError
+        true
+      end
+
+      # Find the depth at which the recursion itself overflows the VM stack
+      hi = 1
+      hi *= 2 until overflows[hi]
+      lo = hi / 2
+      while hi - lo > 1
+        mid = (lo + hi) / 2
+        overflows[mid] ? hi = mid : lo = mid
+      end
+
+      # Splat the largest array that stays on the stack at every depth near the limit
+      raised = false
+      args = Array.new(126, nil)
+      (hi - 100).upto(hi + 10) do |depth|
+        ary.rec(depth, args)
+      rescue SystemStackError
+        raised = true
+      end
+      assert_true(raised)
     RUBY
   end
 
@@ -2084,6 +2254,29 @@ class TestYJIT < Test::Unit::TestCase
     assert_separately(%w[--yjit-call-threshold=1 --yjit-temp-regs=3], <<~RUBY)
       def foo(a) = [a, a, a, a]
       assert_equal([1, 1, 1, 1], foo(1))
+    RUBY
+  end
+
+  def test_invalidate_after_failed_block_series
+    assert_ruby_status(%w[--disable-all --yjit --yjit-call-threshold=2 --yjit-exec-mem-size=1], <<~'RUBY')
+      class A; def m(esc) = esc ? 2 : 1; end
+      class B; eval "def m(esc); a = b = 1; #{'b = a; a = b; ' * 2000}binding if esc; a; end"; end
+      B.new.m(true)
+
+      def call_site(o, esc)
+        v = o.m(false)
+        binding if esc
+        v
+      end
+
+      call_site(A.new, false)
+      call_site(A.new, false)
+
+      i = 0
+      eval "def f#{i += 1}(a) = a + 1; f#{i}(1); f#{i}(1)" while RubyVM::YJIT.runtime_stats[:code_region_size] < 1024 * 1024 - 32 * 1024
+
+      call_site(B.new, false)
+      call_site(A.new, true)
     RUBY
   end
 

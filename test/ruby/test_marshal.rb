@@ -355,6 +355,11 @@ class TestMarshal < Test::Unit::TestCase
     assert_same(ModuleUTF8, Marshal.load(Marshal.dump(ModuleUTF8)))
   end
 
+  def test_uclass_regexp_with_non_regexp_class
+    assert_raise(ArgumentError) { Marshal.load("\x04\x08C:\x0bString/\x06a\x00".b) }
+    assert_raise(ArgumentError) { Marshal.load("\x04\x08C:\x0aArray/\x06a\x00".b) }
+  end
+
   def test_regexp2
     assert_equal(/\\u/, Marshal.load("\004\b/\b\\\\u\000"))
     assert_equal(/u/, Marshal.load("\004\b/\a\\u\000"))
@@ -693,7 +698,7 @@ class TestMarshal < Test::Unit::TestCase
 
   def test_continuation
     EnvUtil.suppress_warning {require "continuation"}
-    omit 'requires callcc support' unless respond_to?(:callcc)
+    omit 'requires callcc support' unless respond_to?(:callcc, true)
 
     c = Bug9523.new
     assert_raise_with_message(RuntimeError, /Marshal\.dump reentered at marshal_dump/) do
@@ -1122,6 +1127,26 @@ class TestMarshal < Test::Unit::TestCase
       assert_same objects[0], objects[0].instance_variable_get(:@self)
       assert_same objects[1], objects[1].instance_variable_get(:@self)
       assert_same objects[0].instance_variable_get(:@self), objects[1].instance_variable_get(:@self)
+    end
+
+    class StringSubclass < String
+    end
+
+    def test_uclass_fstring
+      interned = -("fstring".b)
+      assert_instance_of(String, interned)
+
+      # TYPE_UCLASS ('C') wrapping a bare (binary, no ivar) String.
+      payload = "\x04\x08C".b +
+                Marshal.dump(StringSubclass.name.to_sym)[2..] +
+                Marshal.dump("fstring".b)[2..]
+      loaded = Marshal.load(payload, freeze: true)
+
+      assert_instance_of(StringSubclass, loaded)
+      assert_predicate(loaded, :frozen?)
+      assert_not_same(interned, loaded)
+      assert_instance_of(String, interned)
+      assert_instance_of(String, -("fstring".b))
     end
   end
 end

@@ -3,7 +3,7 @@
 
 Gem::Specification.new do |s|
   s.name = "win32-registry".freeze
-  s.version = "0.1.2"
+  s.version = "0.1.2".freeze
 
   s.required_rubygems_version = Gem::Requirement.new(">= 0".freeze) if s.respond_to? :required_rubygems_version=
   s.metadata = { "homepage_uri" => "https://github.com/ruby/win32-registry", "source_code_uri" => "https://github.com/ruby/win32-registry" } if s.respond_to? :metadata=
@@ -16,10 +16,10 @@ Gem::Specification.new do |s|
   s.files = [".document".freeze, ".rdoc_options".freeze, "BSDL".freeze, "COPYING".freeze, "README.md".freeze, "docs/win32.rb".freeze, "lib/win32/registry.rb".freeze, "sig/win32/registry.rbs".freeze, "win32-registry.gemspec".freeze]
   s.homepage = "https://github.com/ruby/win32-registry".freeze
   s.required_ruby_version = Gem::Requirement.new(">= 2.6.0".freeze)
-  s.rubygems_version = "3.4.20".freeze
+  s.rubygems_version = "3.5.11".freeze
   s.summary = "Provides an interface to the Windows Registry in Ruby".freeze
 
   s.specification_version = 4
 
-  s.add_runtime_dependency(%q<fiddle>.freeze, ["~> 1.0"])
+  s.add_runtime_dependency(%q<fiddle>.freeze, ["~> 1.0".freeze])
 end

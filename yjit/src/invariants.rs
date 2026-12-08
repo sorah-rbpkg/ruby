@@ -224,17 +224,9 @@ pub fn track_single_ractor_assumption(uninit_block: BlockRef) {
 
 /// Track that a block will assume that the name components of a constant path expression
 /// has not changed since the block's full initialization.
-pub fn track_stable_constant_names_assumption(uninit_block: BlockRef, idlist: *const ID) {
-    fn assume_stable_constant_name(
-        uninit_block: BlockRef,
-        id: ID,
-    ) {
-        if id == ID!(NULL) {
-            // Used for :: prefix
-            return;
-        }
-
-        let invariants = Invariants::get_instance();
+pub fn track_stable_constant_names_assumption(uninit_block: BlockRef, const_path: rb_const_path_t) {
+    let invariants = Invariants::get_instance();
+    for id in const_path_ids(const_path) {
         invariants
             .constant_state_blocks
             .entry(id)
@@ -245,14 +237,6 @@ pub fn track_stable_constant_names_assumption(uninit_block: BlockRef, idlist: *c
             .entry(uninit_block)
             .or_default()
             .insert(id);
-    }
-
-
-    for i in 0.. {
-        match unsafe { *idlist.offset(i) } {
-            0 => break, // End of NULL terminated list
-            id => assume_stable_constant_name(uninit_block, id),
-        }
     }
 }
 
@@ -493,7 +477,9 @@ pub extern "C" fn rb_yjit_constant_ic_update(iseq: *const rb_iseq_t, ic: IC, ins
         return;
     };
 
-    if !unsafe { (*(*ic).entry).ic_cref }.is_null() || unsafe { rb_jit_multi_ractor_p() } {
+    // Check for other Ractors before reading ic->entry: one of them may have cleared it
+    // since vm_ic_update set it, as the IC is filled without the VM lock.
+    if unsafe { rb_jit_multi_ractor_p() } || !unsafe { (*(*ic).entry).ic_cref }.is_null() {
         // We can't generate code in these situations, so no need to invalidate.
         // See gen_opt_getinlinecache.
         return;
