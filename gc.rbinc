@@ -9,52 +9,52 @@
 #include "builtin.h"                /* for RB_BUILTIN_FUNCTION */
 struct rb_execution_context_struct; /* in vm_core.h */
 
-static VALUE builtin_inline_class_535(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_558(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) hash = ec->cfp->ep[-3];
-#line 535 "gc.rb"
+#line 558 "gc.rb"
 return RBOOL(RB_TYPE_P(hash, T_HASH));
 #line 18 "gc.rbinc"
 }
 
-static VALUE builtin_inline_class_593(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_616(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) hash_or_key = ec->cfp->ep[-3];
-#line 593 "gc.rb"
+#line 616 "gc.rb"
 return RBOOL(!SYMBOL_P(hash_or_key) && !RB_TYPE_P(hash_or_key, T_HASH));
 #line 26 "gc.rbinc"
 }
 
-static VALUE builtin_inline_class_597(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_620(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) hash_or_key = ec->cfp->ep[-3];
-#line 597 "gc.rb"
+#line 620 "gc.rb"
 
       return rb_gc_latest_gc_info(hash_or_key);
 #line 35 "gc.rbinc"
 }
 
-static VALUE builtin_inline_class_632(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_655(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) flag = ec->cfp->ep[-3];
-#line 632 "gc.rb"
+#line 655 "gc.rb"
 
       rb_gc_impl_set_measure_total_time(rb_gc_get_objspace(), flag);
       return flag;
 #line 45 "gc.rbinc"
 }
 
-static VALUE builtin_inline_class_646(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_669(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 646 "gc.rb"
+#line 669 "gc.rb"
 return 
       RBOOL(rb_gc_impl_get_measure_total_time(rb_gc_get_objspace()));
 #line 53 "gc.rbinc"
 }
 
-static VALUE builtin_inline_class_685(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_708(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 685 "gc.rb"
+#line 708 "gc.rb"
 return 
       ULL2NUM(rb_gc_impl_get_total_time(rb_gc_get_objspace()));
 #line 61 "gc.rbinc"
@@ -72,14 +72,14 @@ void Init_builtin_gc(void)
     RB_BUILTIN_FUNCTION(5, gc_count, gc_count, 0),
     RB_BUILTIN_FUNCTION(6, gc_stat, gc_stat, 2),
     RB_BUILTIN_FUNCTION(7, gc_stat_heap, gc_stat_heap, 2),
-    RB_BUILTIN_FUNCTION(8, _bi535, builtin_inline_class_535, 0),
+    RB_BUILTIN_FUNCTION(8, _bi558, builtin_inline_class_558, 0),
     RB_BUILTIN_FUNCTION(9, gc_config_set, gc_config_set, 1),
     RB_BUILTIN_FUNCTION(10, gc_config_get, gc_config_get, 0),
-    RB_BUILTIN_FUNCTION(11, _bi593, builtin_inline_class_593, 0),
-    RB_BUILTIN_FUNCTION(12, _bi597, builtin_inline_class_597, 0),
-    RB_BUILTIN_FUNCTION(13, _bi632, builtin_inline_class_632, 0),
-    RB_BUILTIN_FUNCTION(14, _bi646, builtin_inline_class_646, 0),
-    RB_BUILTIN_FUNCTION(15, _bi685, builtin_inline_class_685, 0),
+    RB_BUILTIN_FUNCTION(11, _bi616, builtin_inline_class_616, 0),
+    RB_BUILTIN_FUNCTION(12, _bi620, builtin_inline_class_620, 0),
+    RB_BUILTIN_FUNCTION(13, _bi655, builtin_inline_class_655, 0),
+    RB_BUILTIN_FUNCTION(14, _bi669, builtin_inline_class_669, 0),
+    RB_BUILTIN_FUNCTION(15, _bi708, builtin_inline_class_708, 0),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -96,14 +96,14 @@ COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
   if (0) rb_builtin_function_check_arity0(gc_count);
   if (0) rb_builtin_function_check_arity2(gc_stat);
   if (0) rb_builtin_function_check_arity2(gc_stat_heap);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_535);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_558);
   if (0) rb_builtin_function_check_arity1(gc_config_set);
   if (0) rb_builtin_function_check_arity0(gc_config_get);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_593);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_597);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_632);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_646);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_685);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_616);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_620);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_655);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_669);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_708);
 COMPILER_WARNING_POP
 
   // load

@@ -12,10 +12,10 @@ Updated by John Paul Adrian Glaubitz <glaubitz@physik.fu-berlin.de> on
  1 file changed, 3 insertions(+)
 
 diff --git a/configure.ac b/configure.ac
-index d64e597..55b5da4 100644
+index 64a84ce..511e4ab 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -2733,6 +2733,9 @@ AS_CASE([$coroutine_type], [yes|''], [
+@@ -2752,6 +2752,9 @@ AS_CASE([$coroutine_type], [yes|''], [
          [arm64-darwin*], [
              coroutine_type=arm64
          ],

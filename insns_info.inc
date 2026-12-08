@@ -46,7 +46,6 @@ enum ruby_insn_type_chars {
     TS_IVC = 'A',
     TS_ICVARC = 'J',
     TS_ID = 'I',
-    TS_ISE = 'T',
     TS_ISEQ = 'S',
     TS_OFFSET = 'O',
     TS_VALUE = 'V',
@@ -56,23 +55,34 @@ enum ruby_insn_type_chars {
     TS_BUILTIN = 'R',
 };
 
-static inline union iseq_inline_storage_entry *
-ISEQ_IS_ENTRY_START(const struct rb_iseq_constant_body *body, char op_type)
+static inline void *
+ISEQ_IS_ENTRY(const struct rb_iseq_constant_body *body, char op_type, unsigned int index)
 {
-    unsigned int relative_ic_offset = 0;
     switch (op_type) {
-      case TS_IC:
-        relative_ic_offset += body->ise_size;
-      case TS_ISE:
-        relative_ic_offset += body->icvarc_size;
-      case TS_ICVARC:
-        relative_ic_offset += body->ivc_size;
       case TS_IVC:
-        break;
+        return &ISEQ_IS_IVC_ENTRIES(body)[index];
+      case TS_ICVARC:
+        return &ISEQ_IS_ICVARC_ENTRIES(body)[index];
+      case TS_IC:
+        return &ISEQ_IS_IC_ENTRIES(body)[index];
       default:
         rb_bug("Wrong op type");
     }
-    return &body->is_entries[relative_ic_offset];
+}
+
+static inline unsigned int
+ISEQ_IS_ENTRY_INDEX(const struct rb_iseq_constant_body *body, char op_type, const void *entry)
+{
+    switch (op_type) {
+      case TS_IVC:
+        return (unsigned int)((const struct iseq_inline_iv_cache_entry *)entry - ISEQ_IS_IVC_ENTRIES(body));
+      case TS_ICVARC:
+        return (unsigned int)((const struct iseq_inline_cvar_cache_entry *)entry - ISEQ_IS_ICVARC_ENTRIES(body));
+      case TS_IC:
+        return (unsigned int)((const struct iseq_inline_constant_cache *)entry - ISEQ_IS_IC_ENTRIES(body));
+      default:
+        rb_bug("Wrong op type");
+    }
 }
 
 CONSTFUNC(MAYBE_UNUSED(static const char *insn_name(VALUE insn)));
@@ -87,6 +97,33 @@ RUBY_SYMBOL_EXPORT_END
 const int rb_vm_max_insn_name_size = 38;
 
 const char rb_vm_insn_name_base[] =
+    "getlocal_WC_0" "\0"
+    "getlocal_WC_1" "\0"
+    "setlocal_WC_0" "\0"
+    "setlocal_WC_1" "\0"
+    "putobject_INT2FIX_0_" "\0"
+    "putobject_INT2FIX_1_" "\0"
+    "opt_send_without_block" "\0"
+    "putobject" "\0"
+    "putself" "\0"
+    "pop" "\0"
+    "leave" "\0"
+    "opt_getconstant_path" "\0"
+    "dupchilledstring" "\0"
+    "dupstring" "\0"
+    "putnil" "\0"
+    "branchunless" "\0"
+    "putspecialobject" "\0"
+    "definemethod" "\0"
+    "dup" "\0"
+    "opt_aref" "\0"
+    "defineclass" "\0"
+    "branchif" "\0"
+    "getinstancevariable" "\0"
+    "jump" "\0"
+    "setinstancevariable" "\0"
+    "send" "\0"
+    "newhash" "\0"
     "nop" "\0"
     "getlocal" "\0"
     "setlocal" "\0"
@@ -95,21 +132,12 @@ const char rb_vm_insn_name_base[] =
     "getblockparamproxy" "\0"
     "getspecial" "\0"
     "setspecial" "\0"
-    "getinstancevariable" "\0"
-    "setinstancevariable" "\0"
     "getclassvariable" "\0"
     "setclassvariable" "\0"
-    "opt_getconstant_path" "\0"
     "getconstant" "\0"
     "setconstant" "\0"
     "getglobal" "\0"
     "setglobal" "\0"
-    "putnil" "\0"
-    "putself" "\0"
-    "putobject" "\0"
-    "putspecialobject" "\0"
-    "dupstring" "\0"
-    "dupchilledstring" "\0"
     "concatstrings" "\0"
     "anytostring" "\0"
     "toregexp" "\0"
@@ -124,10 +152,7 @@ const char rb_vm_insn_name_base[] =
     "pushtoarray" "\0"
     "splatarray" "\0"
     "splatkw" "\0"
-    "newhash" "\0"
     "newrange" "\0"
-    "pop" "\0"
-    "dup" "\0"
     "dupn" "\0"
     "swap" "\0"
     "opt_reverse" "\0"
@@ -139,12 +164,8 @@ const char rb_vm_insn_name_base[] =
     "checkmatch" "\0"
     "checkkeyword" "\0"
     "checktype" "\0"
-    "defineclass" "\0"
-    "definemethod" "\0"
     "definesmethod" "\0"
-    "send" "\0"
     "sendforward" "\0"
-    "opt_send_without_block" "\0"
     "opt_new" "\0"
     "objtostring" "\0"
     "opt_ary_freeze" "\0"
@@ -157,11 +178,7 @@ const char rb_vm_insn_name_base[] =
     "invokesuper" "\0"
     "invokesuperforward" "\0"
     "invokeblock" "\0"
-    "leave" "\0"
     "throw" "\0"
-    "jump" "\0"
-    "branchif" "\0"
-    "branchunless" "\0"
     "branchnil" "\0"
     "jump_without_ints" "\0"
     "branchif_without_ints" "\0"
@@ -183,7 +200,6 @@ const char rb_vm_insn_name_base[] =
     "opt_ltlt" "\0"
     "opt_and" "\0"
     "opt_or" "\0"
-    "opt_aref" "\0"
     "opt_aset" "\0"
     "opt_length" "\0"
     "opt_size" "\0"
@@ -194,12 +210,33 @@ const char rb_vm_insn_name_base[] =
     "invokebuiltin" "\0"
     "opt_invokebuiltin_delegate" "\0"
     "opt_invokebuiltin_delegate_leave" "\0"
-    "getlocal_WC_0" "\0"
-    "getlocal_WC_1" "\0"
-    "setlocal_WC_0" "\0"
-    "setlocal_WC_1" "\0"
-    "putobject_INT2FIX_0_" "\0"
-    "putobject_INT2FIX_1_" "\0"
+    "trace_getlocal_WC_0" "\0"
+    "trace_getlocal_WC_1" "\0"
+    "trace_setlocal_WC_0" "\0"
+    "trace_setlocal_WC_1" "\0"
+    "trace_putobject_INT2FIX_0_" "\0"
+    "trace_putobject_INT2FIX_1_" "\0"
+    "trace_opt_send_without_block" "\0"
+    "trace_putobject" "\0"
+    "trace_putself" "\0"
+    "trace_pop" "\0"
+    "trace_leave" "\0"
+    "trace_opt_getconstant_path" "\0"
+    "trace_dupchilledstring" "\0"
+    "trace_dupstring" "\0"
+    "trace_putnil" "\0"
+    "trace_branchunless" "\0"
+    "trace_putspecialobject" "\0"
+    "trace_definemethod" "\0"
+    "trace_dup" "\0"
+    "trace_opt_aref" "\0"
+    "trace_defineclass" "\0"
+    "trace_branchif" "\0"
+    "trace_getinstancevariable" "\0"
+    "trace_jump" "\0"
+    "trace_setinstancevariable" "\0"
+    "trace_send" "\0"
+    "trace_newhash" "\0"
     "trace_nop" "\0"
     "trace_getlocal" "\0"
     "trace_setlocal" "\0"
@@ -208,21 +245,12 @@ const char rb_vm_insn_name_base[] =
     "trace_getblockparamproxy" "\0"
     "trace_getspecial" "\0"
     "trace_setspecial" "\0"
-    "trace_getinstancevariable" "\0"
-    "trace_setinstancevariable" "\0"
     "trace_getclassvariable" "\0"
     "trace_setclassvariable" "\0"
-    "trace_opt_getconstant_path" "\0"
     "trace_getconstant" "\0"
     "trace_setconstant" "\0"
     "trace_getglobal" "\0"
     "trace_setglobal" "\0"
-    "trace_putnil" "\0"
-    "trace_putself" "\0"
-    "trace_putobject" "\0"
-    "trace_putspecialobject" "\0"
-    "trace_dupstring" "\0"
-    "trace_dupchilledstring" "\0"
     "trace_concatstrings" "\0"
     "trace_anytostring" "\0"
     "trace_toregexp" "\0"
@@ -237,10 +265,7 @@ const char rb_vm_insn_name_base[] =
     "trace_pushtoarray" "\0"
     "trace_splatarray" "\0"
     "trace_splatkw" "\0"
-    "trace_newhash" "\0"
     "trace_newrange" "\0"
-    "trace_pop" "\0"
-    "trace_dup" "\0"
     "trace_dupn" "\0"
     "trace_swap" "\0"
     "trace_opt_reverse" "\0"
@@ -252,12 +277,8 @@ const char rb_vm_insn_name_base[] =
     "trace_checkmatch" "\0"
     "trace_checkkeyword" "\0"
     "trace_checktype" "\0"
-    "trace_defineclass" "\0"
-    "trace_definemethod" "\0"
     "trace_definesmethod" "\0"
-    "trace_send" "\0"
     "trace_sendforward" "\0"
-    "trace_opt_send_without_block" "\0"
     "trace_opt_new" "\0"
     "trace_objtostring" "\0"
     "trace_opt_ary_freeze" "\0"
@@ -270,11 +291,7 @@ const char rb_vm_insn_name_base[] =
     "trace_invokesuper" "\0"
     "trace_invokesuperforward" "\0"
     "trace_invokeblock" "\0"
-    "trace_leave" "\0"
     "trace_throw" "\0"
-    "trace_jump" "\0"
-    "trace_branchif" "\0"
-    "trace_branchunless" "\0"
     "trace_branchnil" "\0"
     "trace_jump_without_ints" "\0"
     "trace_branchif_without_ints" "\0"
@@ -296,7 +313,6 @@ const char rb_vm_insn_name_base[] =
     "trace_opt_ltlt" "\0"
     "trace_opt_and" "\0"
     "trace_opt_or" "\0"
-    "trace_opt_aref" "\0"
     "trace_opt_aset" "\0"
     "trace_opt_length" "\0"
     "trace_opt_size" "\0"
@@ -307,19 +323,15 @@ const char rb_vm_insn_name_base[] =
     "trace_invokebuiltin" "\0"
     "trace_opt_invokebuiltin_delegate" "\0"
     "trace_opt_invokebuiltin_delegate_leave" "\0"
-    "trace_getlocal_WC_0" "\0"
-    "trace_getlocal_WC_1" "\0"
-    "trace_setlocal_WC_0" "\0"
-    "trace_setlocal_WC_1" "\0"
-    "trace_putobject_INT2FIX_0_" "\0"
-    "trace_putobject_INT2FIX_1_" "\0"
 #if USE_ZJIT
+    "zjit_opt_send_without_block" "\0"
+    "zjit_opt_aref" "\0"
     "zjit_getinstancevariable" "\0"
     "zjit_setinstancevariable" "\0"
-    "zjit_splatkw" "\0"
-    "zjit_definedivar" "\0"
     "zjit_send" "\0"
-    "zjit_opt_send_without_block" "\0"
+    "zjit_expandarray" "\0"
+    "zjit_newrange" "\0"
+    "zjit_definedivar" "\0"
     "zjit_objtostring" "\0"
     "zjit_opt_nil_p" "\0"
     "zjit_invokesuper" "\0"
@@ -339,7 +351,6 @@ const char rb_vm_insn_name_base[] =
     "zjit_opt_ltlt" "\0"
     "zjit_opt_and" "\0"
     "zjit_opt_or" "\0"
-    "zjit_opt_aref" "\0"
     "zjit_opt_aset" "\0"
     "zjit_opt_length" "\0"
     "zjit_opt_size" "\0"
@@ -351,29 +362,29 @@ const char rb_vm_insn_name_base[] =
     ;
 
 const unsigned short rb_vm_insn_name_offset[] = {
-       0,    4,   13,   22,   36,   50,   69,   80,   91,  111,  131,  148,
-     165,  186,  198,  210,  220,  230,  237,  245,  255,  272,  282,  299,
-     313,  325,  334,  341,  350,  369,  378,  386,  398,  410,  424,  436,
-     447,  455,  463,  472,  476,  480,  485,  490,  502,  507,  512,  524,
-     532,  544,  555,  568,  578,  590,  603,  617,  622,  634,  657,  665,
-     677,  692,  708,  723,  733,  748,  766,  784,  796,  815,  827,  833,
-     839,  844,  853,  866,  876,  894,  916,  942,  965,  970,  988,  997,
-    1007, 1016, 1024, 1032, 1039, 1047, 1054, 1061, 1068, 1075, 1084, 1092,
-    1099, 1108, 1117, 1128, 1137, 1149, 1158, 1166, 1183, 1197, 1224, 1257,
-    1271, 1285, 1299, 1313, 1334, 1355, 1365, 1380, 1395, 1415, 1435, 1460,
-    1477, 1494, 1520, 1546, 1569, 1592, 1619, 1637, 1655, 1671, 1687, 1700,
-    1714, 1730, 1753, 1769, 1792, 1812, 1830, 1845, 1858, 1873, 1898, 1913,
-    1927, 1945, 1963, 1983, 2001, 2018, 2032, 2046, 2061, 2071, 2081, 2092,
-    2103, 2121, 2132, 2143, 2161, 2175, 2193, 2210, 2229, 2245, 2263, 2282,
-    2302, 2313, 2331, 2360, 2374, 2392, 2413, 2435, 2456, 2472, 2493, 2517,
-    2541, 2559, 2584, 2602, 2614, 2626, 2637, 2652, 2671, 2687, 2711, 2739,
-    2771, 2800, 2811, 2835, 2850, 2866, 2881, 2895, 2909, 2922, 2936, 2949,
-    2962, 2975, 2988, 3003, 3017, 3030, 3045, 3060, 3077, 3092, 3110, 3125,
-    3139, 3162, 3182, 3215, 3254, 3274, 3294, 3314, 3334, 3361,
+       0,   14,   28,   42,   56,   77,   98,  121,  131,  139,  143,  149,
+     170,  187,  197,  204,  217,  234,  247,  251,  260,  272,  281,  301,
+     306,  326,  331,  339,  343,  352,  361,  375,  389,  408,  419,  430,
+     447,  464,  476,  488,  498,  508,  522,  534,  543,  550,  559,  578,
+     587,  595,  607,  619,  633,  645,  656,  664,  673,  678,  683,  695,
+     700,  705,  717,  725,  737,  748,  761,  771,  785,  797,  805,  817,
+     832,  848,  863,  873,  888,  906,  924,  936,  955,  967,  973,  983,
+    1001, 1023, 1049, 1072, 1077, 1095, 1104, 1114, 1123, 1131, 1139, 1146,
+    1154, 1161, 1168, 1175, 1182, 1191, 1199, 1206, 1215, 1226, 1235, 1247,
+    1256, 1264, 1281, 1295, 1322, 1355, 1375, 1395, 1415, 1435, 1462, 1489,
+    1518, 1534, 1548, 1558, 1570, 1597, 1620, 1636, 1649, 1668, 1691, 1710,
+    1720, 1735, 1753, 1768, 1794, 1805, 1831, 1842, 1856, 1866, 1881, 1896,
+    1916, 1936, 1961, 1978, 1995, 2018, 2041, 2059, 2077, 2093, 2109, 2129,
+    2147, 2162, 2175, 2190, 2215, 2230, 2244, 2262, 2280, 2300, 2318, 2335,
+    2349, 2364, 2375, 2386, 2404, 2415, 2426, 2444, 2458, 2476, 2493, 2512,
+    2528, 2548, 2566, 2580, 2598, 2619, 2641, 2662, 2678, 2699, 2723, 2747,
+    2765, 2790, 2808, 2820, 2836, 2860, 2888, 2920, 2949, 2960, 2984, 2999,
+    3015, 3030, 3044, 3058, 3071, 3085, 3098, 3111, 3124, 3137, 3152, 3166,
+    3179, 3194, 3211, 3226, 3244, 3259, 3273, 3296, 3316, 3349,
 #if USE_ZJIT
-    3388, 3413, 3438, 3451, 3468, 3478, 3506, 3523, 3538, 3555, 3572, 3595,
-    3609, 3624, 3638, 3651, 3664, 3676, 3689, 3701, 3713, 3725, 3737, 3751,
-    3764, 3776, 3790, 3804, 3820, 3834, 3851, 3865, 3878,
+    3388, 3416, 3430, 3455, 3480, 3490, 3507, 3521, 3538, 3555, 3570, 3587,
+    3604, 3627, 3641, 3656, 3670, 3683, 3696, 3708, 3721, 3733, 3745, 3757,
+    3769, 3783, 3796, 3808, 3822, 3838, 3852, 3869, 3883, 3896,
 #endif
 };
 
@@ -394,19 +405,19 @@ RUBY_SYMBOL_EXPORT_END
 
 #ifdef RUBY_VM_INSNS_INFO
 const uint8_t rb_vm_insn_len_info[] = {
-    1, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2,
-    2, 1, 3, 1, 2, 1, 2, 2, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 2, 1, 2, 2, 2,
-    2, 4, 4, 2, 3, 2, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 2, 3, 4, 3, 3, 3,
-    2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2,
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 1, 3,
-    3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 1,
-    3, 1, 2, 1, 2, 2, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 2, 1, 2, 2, 2, 2, 4,
-    4, 2, 3, 2, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 2, 3, 4, 3, 3, 3, 2, 1,
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2,
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1,
+    2, 2, 2, 2, 1, 1, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 4, 2, 3,
+    2, 3, 3, 2, 1, 3, 3, 3, 3, 3, 3, 2, 3, 3, 2, 2, 2, 2, 2, 1, 3, 1, 2,
+    1, 2, 2, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 2, 2, 2, 4, 4, 2, 3, 2, 3, 3,
+    3, 2, 3, 3, 3, 2, 3, 4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2,
+    2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2,
+    2, 2, 1, 1, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 3, 1, 2, 4, 2, 3, 2, 3,
+    3, 2, 1, 3, 3, 3, 3, 3, 3, 2, 3, 3, 2, 2, 2, 2, 2, 1, 3, 1, 2, 1, 2,
+    2, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 2, 2, 2, 4, 4, 2, 3, 2, 3, 3, 3, 2,
+    3, 3, 3, 2, 3, 4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2,
+    2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3,
 #if USE_ZJIT
-    3, 3, 1, 4, 3, 2, 2, 2, 3, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2,
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 3, 3, 3, 3, 2, 4, 2, 2, 3, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
 #endif
 };
 
@@ -429,87 +440,87 @@ RUBY_SYMBOL_EXPORT_END
 
 #ifdef RUBY_VM_INSNS_INFO
 const char rb_vm_insn_op_base[] =
-    ""     "\0" "LN"   "\0" "LN"   "\0" "LN"   "\0" "LN"   "\0"
-    "LN"   "\0" "NN"   "\0" "N"    "\0" "IA"   "\0" "IA"   "\0"
-    "IJ"   "\0" "IJ"   "\0" "K"    "\0" "I"    "\0" "I"    "\0"
-    "I"    "\0" "I"    "\0" ""     "\0" ""     "\0" "V"    "\0"
-    "N"    "\0" "V"    "\0" "V"    "\0" "N"    "\0" ""     "\0"
-    "NN"   "\0" ""     "\0" "N"    "\0" ""     "\0" "V"    "\0"
-    "V"    "\0" "NN"   "\0" ""     "\0" ""     "\0" "N"    "\0"
-    "V"    "\0" ""     "\0" "N"    "\0" "N"    "\0" ""     "\0"
-    ""     "\0" "N"    "\0" ""     "\0" "N"    "\0" "N"    "\0"
+    "L"    "\0" "L"    "\0" "L"    "\0" "L"    "\0" ""     "\0"
+    ""     "\0" "C"    "\0" "V"    "\0" ""     "\0" ""     "\0"
+    ""     "\0" "K"    "\0" "V"    "\0" "V"    "\0" ""     "\0"
+    "O"    "\0" "N"    "\0" "IS"   "\0" ""     "\0" "C"    "\0"
+    "ISN"  "\0" "O"    "\0" "IA"   "\0" "O"    "\0" "IA"   "\0"
+    "CS"   "\0" "N"    "\0" ""     "\0" "LN"   "\0" "LN"   "\0"
+    "LN"   "\0" "LN"   "\0" "LN"   "\0" "NN"   "\0" "N"    "\0"
+    "IJ"   "\0" "IJ"   "\0" "I"    "\0" "I"    "\0" "I"    "\0"
+    "I"    "\0" "N"    "\0" ""     "\0" "NN"   "\0" ""     "\0"
+    "N"    "\0" ""     "\0" "V"    "\0" "V"    "\0" "NN"   "\0"
+    ""     "\0" ""     "\0" "N"    "\0" "V"    "\0" ""     "\0"
+    "N"    "\0" "N"    "\0" ""     "\0" "N"    "\0" "N"    "\0"
     "N"    "\0" "N"    "\0" "NVV"  "\0" "IAV"  "\0" "N"    "\0"
-    "LL"   "\0" "N"    "\0" "ISN"  "\0" "IS"   "\0" "IS"   "\0"
-    "CS"   "\0" "CS"   "\0" "C"    "\0" "CO"   "\0" "C"    "\0"
-    "VC"   "\0" "VC"   "\0" "VC"   "\0" "C"    "\0" "VC"   "\0"
-    "VIN"  "\0" "NN"   "\0" "CS"   "\0" "CS"   "\0" "C"    "\0"
-    ""     "\0" "N"    "\0" "O"    "\0" "O"    "\0" "O"    "\0"
+    "LL"   "\0" "N"    "\0" "IS"   "\0" "CS"   "\0" "CO"   "\0"
+    "C"    "\0" "VC"   "\0" "VC"   "\0" "VC"   "\0" "C"    "\0"
+    "VC"   "\0" "VIN"  "\0" "NN"   "\0" "CS"   "\0" "CS"   "\0"
+    "C"    "\0" "N"    "\0" "O"    "\0" "O"    "\0" "O"    "\0"
+    "O"    "\0" "O"    "\0" "SV"   "\0" "HO"   "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
+    "CC"   "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
+    "R"    "\0" "RN"   "\0" "RN"   "\0" "L"    "\0" "L"    "\0"
+    "L"    "\0" "L"    "\0" ""     "\0" ""     "\0" "C"    "\0"
+    "V"    "\0" ""     "\0" ""     "\0" ""     "\0" "K"    "\0"
+    "V"    "\0" "V"    "\0" ""     "\0" "O"    "\0" "N"    "\0"
+    "IS"   "\0" ""     "\0" "C"    "\0" "ISN"  "\0" "O"    "\0"
+    "IA"   "\0" "O"    "\0" "IA"   "\0" "CS"   "\0" "N"    "\0"
+    ""     "\0" "LN"   "\0" "LN"   "\0" "LN"   "\0" "LN"   "\0"
+    "LN"   "\0" "NN"   "\0" "N"    "\0" "IJ"   "\0" "IJ"   "\0"
+    "I"    "\0" "I"    "\0" "I"    "\0" "I"    "\0" "N"    "\0"
+    ""     "\0" "NN"   "\0" ""     "\0" "N"    "\0" ""     "\0"
+    "V"    "\0" "V"    "\0" "NN"   "\0" ""     "\0" ""     "\0"
+    "N"    "\0" "V"    "\0" ""     "\0" "N"    "\0" "N"    "\0"
+    ""     "\0" "N"    "\0" "N"    "\0" "N"    "\0" "N"    "\0"
+    "NVV"  "\0" "IAV"  "\0" "N"    "\0" "LL"   "\0" "N"    "\0"
+    "IS"   "\0" "CS"   "\0" "CO"   "\0" "C"    "\0" "VC"   "\0"
+    "VC"   "\0" "VC"   "\0" "C"    "\0" "VC"   "\0" "VIN"  "\0"
+    "NN"   "\0" "CS"   "\0" "CS"   "\0" "C"    "\0" "N"    "\0"
     "O"    "\0" "O"    "\0" "O"    "\0" "O"    "\0" "O"    "\0"
-    "ST"   "\0" "HO"   "\0" "C"    "\0" "C"    "\0" "C"    "\0"
+    "SV"   "\0" "HO"   "\0" "C"    "\0" "C"    "\0" "C"    "\0"
     "C"    "\0" "C"    "\0" "C"    "\0" "CC"   "\0" "C"    "\0"
     "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
     "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "R"    "\0"
-    "RN"   "\0" "RN"   "\0" "L"    "\0" "L"    "\0" "L"    "\0"
-    "L"    "\0" ""     "\0" ""     "\0" ""     "\0" "LN"   "\0"
-    "LN"   "\0" "LN"   "\0" "LN"   "\0" "LN"   "\0" "NN"   "\0"
-    "N"    "\0" "IA"   "\0" "IA"   "\0" "IJ"   "\0" "IJ"   "\0"
-    "K"    "\0" "I"    "\0" "I"    "\0" "I"    "\0" "I"    "\0"
-    ""     "\0" ""     "\0" "V"    "\0" "N"    "\0" "V"    "\0"
-    "V"    "\0" "N"    "\0" ""     "\0" "NN"   "\0" ""     "\0"
-    "N"    "\0" ""     "\0" "V"    "\0" "V"    "\0" "NN"   "\0"
-    ""     "\0" ""     "\0" "N"    "\0" "V"    "\0" ""     "\0"
-    "N"    "\0" "N"    "\0" ""     "\0" ""     "\0" "N"    "\0"
-    ""     "\0" "N"    "\0" "N"    "\0" "N"    "\0" "N"    "\0"
-    "NVV"  "\0" "IAV"  "\0" "N"    "\0" "LL"   "\0" "N"    "\0"
-    "ISN"  "\0" "IS"   "\0" "IS"   "\0" "CS"   "\0" "CS"   "\0"
-    "C"    "\0" "CO"   "\0" "C"    "\0" "VC"   "\0" "VC"   "\0"
-    "VC"   "\0" "C"    "\0" "VC"   "\0" "VIN"  "\0" "NN"   "\0"
-    "CS"   "\0" "CS"   "\0" "C"    "\0" ""     "\0" "N"    "\0"
-    "O"    "\0" "O"    "\0" "O"    "\0" "O"    "\0" "O"    "\0"
-    "O"    "\0" "O"    "\0" "O"    "\0" "ST"   "\0" "HO"   "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "CC"   "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "R"    "\0" "RN"   "\0" "RN"   "\0"
-    "L"    "\0" "L"    "\0" "L"    "\0" "L"    "\0" ""     "\0"
-    ""     "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "R"    "\0" "RN"   "\0"
+    "RN"   "\0"
 #if USE_ZJIT
-    "IA"   "\0" "IA"   "\0" ""     "\0" "IAV"  "\0" "CS"   "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0" "CS"   "\0" "C"    "\0"
-    "HO"   "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "CC"   "\0" "C"    "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "IA"   "\0" "IA"   "\0" "CS"   "\0"
+    "NN"   "\0" "N"    "\0" "IAV"  "\0" "C"    "\0" "C"    "\0"
+    "CS"   "\0" "C"    "\0" "HO"   "\0" "C"    "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "CC"   "\0"
     "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
     "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
-    "C"    "\0" "C"    "\0" "C"    "\0"
+    "C"    "\0" "C"    "\0" "C"    "\0" "C"    "\0"
 #endif
     ;
 
 const unsigned short rb_vm_insn_op_offset[] = {
-      0,   1,   4,   7,  10,  13,  16,  19,  21,  24,  27,  30,
-     33,  35,  37,  39,  41,  43,  44,  45,  47,  49,  51,  53,
-     55,  56,  59,  60,  62,  63,  65,  67,  70,  71,  72,  74,
-     76,  77,  79,  81,  82,  83,  85,  86,  88,  90,  92,  94,
-     98, 102, 104, 107, 109, 113, 116, 119, 122, 125, 127, 130,
-    132, 135, 138, 141, 143, 146, 150, 153, 156, 159, 161, 162,
-    164, 166, 168, 170, 172, 174, 176, 178, 180, 183, 186, 188,
-    190, 192, 194, 196, 198, 201, 203, 205, 207, 209, 211, 213,
-    215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 236, 239,
-    241, 243, 245, 247, 248, 249, 250, 253, 256, 259, 262, 265,
-    268, 270, 273, 276, 279, 282, 284, 286, 288, 290, 292, 293,
-    294, 296, 298, 300, 302, 304, 305, 308, 309, 311, 312, 314,
-    316, 319, 320, 321, 323, 325, 326, 328, 330, 331, 332, 334,
-    335, 337, 339, 341, 343, 347, 351, 353, 356, 358, 362, 365,
-    368, 371, 374, 376, 379, 381, 384, 387, 390, 392, 395, 399,
-    402, 405, 408, 410, 411, 413, 415, 417, 419, 421, 423, 425,
-    427, 429, 432, 435, 437, 439, 441, 443, 445, 447, 450, 452,
-    454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 474, 476,
-    478, 480, 482, 485, 488, 490, 492, 494, 496, 497,
+      0,   2,   4,   6,   8,   9,  10,  12,  14,  15,  16,  17,
+     19,  21,  23,  24,  26,  28,  31,  32,  34,  38,  40,  43,
+     45,  48,  51,  53,  54,  57,  60,  63,  66,  69,  72,  74,
+     77,  80,  82,  84,  86,  88,  90,  91,  94,  95,  97,  98,
+    100, 102, 105, 106, 107, 109, 111, 112, 114, 116, 117, 119,
+    121, 123, 125, 129, 133, 135, 138, 140, 143, 146, 149, 151,
+    154, 157, 160, 162, 165, 169, 172, 175, 178, 180, 182, 184,
+    186, 188, 190, 192, 195, 198, 200, 202, 204, 206, 208, 210,
+    213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235,
+    237, 239, 241, 243, 246, 249, 251, 253, 255, 257, 258, 259,
+    261, 263, 264, 265, 266, 268, 270, 272, 273, 275, 277, 280,
+    281, 283, 287, 289, 292, 294, 297, 300, 302, 303, 306, 309,
+    312, 315, 318, 321, 323, 326, 329, 331, 333, 335, 337, 339,
+    340, 343, 344, 346, 347, 349, 351, 354, 355, 356, 358, 360,
+    361, 363, 365, 366, 368, 370, 372, 374, 378, 382, 384, 387,
+    389, 392, 395, 398, 400, 403, 406, 409, 411, 414, 418, 421,
+    424, 427, 429, 431, 433, 435, 437, 439, 441, 444, 447, 449,
+    451, 453, 455, 457, 459, 462, 464, 466, 468, 470, 472, 474,
+    476, 478, 480, 482, 484, 486, 488, 490, 492, 495,
 #if USE_ZJIT
-    498, 501, 504, 505, 509, 512, 514, 516, 518, 521, 523, 526,
-    528, 530, 532, 534, 536, 538, 541, 543, 545, 547, 549, 551,
-    553, 555, 557, 559, 561, 563, 565, 567, 569,
+    498, 500, 502, 505, 508, 511, 514, 516, 520, 522, 524, 527,
+    529, 532, 534, 536, 538, 540, 542, 544, 547, 549, 551, 553,
+    555, 557, 559, 561, 563, 565, 567, 569, 571, 573,
 #endif
 };
 
@@ -574,7 +585,7 @@ leafness_of_checkmatch(rb_num_t flag)
         return false;
     }
 }
-#line 578 "insns_info.inc"
+#line 589 "insns_info.inc"
 
 #line 10 "tool/ruby_vm/views/_sp_inc_helpers.erb"
 
@@ -604,7 +615,7 @@ sp_inc_of_invokeblock(const struct rb_callinfo *ci)
      * instructions, except that it does not pop receiver. */
     return sp_inc_of_sendish(ci) + 1;
 }
-#line 608 "insns_info.inc"
+#line 619 "insns_info.inc"
 
 #if USE_ZJIT
 
@@ -613,18 +624,22 @@ static int
 vm_bare_insn_to_zjit_insn(int insn)
 {
     switch (insn) {
+      case BIN(opt_send_without_block):
+        return BIN(zjit_opt_send_without_block);
+      case BIN(opt_aref):
+        return BIN(zjit_opt_aref);
       case BIN(getinstancevariable):
         return BIN(zjit_getinstancevariable);
       case BIN(setinstancevariable):
         return BIN(zjit_setinstancevariable);
-      case BIN(splatkw):
-        return BIN(zjit_splatkw);
-      case BIN(definedivar):
-        return BIN(zjit_definedivar);
       case BIN(send):
         return BIN(zjit_send);
-      case BIN(opt_send_without_block):
-        return BIN(zjit_opt_send_without_block);
+      case BIN(expandarray):
+        return BIN(zjit_expandarray);
+      case BIN(newrange):
+        return BIN(zjit_newrange);
+      case BIN(definedivar):
+        return BIN(zjit_definedivar);
       case BIN(objtostring):
         return BIN(zjit_objtostring);
       case BIN(opt_nil_p):
@@ -663,8 +678,6 @@ vm_bare_insn_to_zjit_insn(int insn)
         return BIN(zjit_opt_and);
       case BIN(opt_or):
         return BIN(zjit_opt_or);
-      case BIN(opt_aref):
-        return BIN(zjit_opt_aref);
       case BIN(opt_aset):
         return BIN(zjit_opt_aset);
       case BIN(opt_length):
@@ -689,18 +702,22 @@ static int
 vm_zjit_insn_to_bare_insn(int insn)
 {
     switch (insn) {
+      case BIN(zjit_opt_send_without_block):
+        return BIN(opt_send_without_block);
+      case BIN(zjit_opt_aref):
+        return BIN(opt_aref);
       case BIN(zjit_getinstancevariable):
         return BIN(getinstancevariable);
       case BIN(zjit_setinstancevariable):
         return BIN(setinstancevariable);
-      case BIN(zjit_splatkw):
-        return BIN(splatkw);
-      case BIN(zjit_definedivar):
-        return BIN(definedivar);
       case BIN(zjit_send):
         return BIN(send);
-      case BIN(zjit_opt_send_without_block):
-        return BIN(opt_send_without_block);
+      case BIN(zjit_expandarray):
+        return BIN(expandarray);
+      case BIN(zjit_newrange):
+        return BIN(newrange);
+      case BIN(zjit_definedivar):
+        return BIN(definedivar);
       case BIN(zjit_objtostring):
         return BIN(objtostring);
       case BIN(zjit_opt_nil_p):
@@ -739,8 +756,6 @@ vm_zjit_insn_to_bare_insn(int insn)
         return BIN(opt_and);
       case BIN(zjit_opt_or):
         return BIN(opt_or);
-      case BIN(zjit_opt_aref):
-        return BIN(opt_aref);
       case BIN(zjit_opt_aset):
         return BIN(opt_aset);
       case BIN(zjit_opt_length):
@@ -770,6 +785,278 @@ typedef VALUE GENTRY;
 typedef rb_iseq_t *ISEQ;
 #endif
 
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setlocal_WC_0(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setlocal_WC_1(lindex_t idx)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject_INT2FIX_0_(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject_INT2FIX_1_(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_comptime_sp_inc_opt_send_without_block(CALL_INFO ci)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_send_without_block(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject(VALUE val)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putself(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_pop(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_leave(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_getconstant_path(IC ic)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dupchilledstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dupstring(VALUE str)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putnil(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_branchunless(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putspecialobject(rb_num_t value_type)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_definemethod(ID id, ISEQ iseq)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dup(void)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_aref(CALL_DATA cd)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_branchif(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_jump(OFFSET dst)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setinstancevariable(ID id, IVC ic)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_comptime_sp_inc_send(CALL_INFO ci, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_send(CALL_DATA cd, ISEQ blockiseq)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_newhash(rb_num_t num)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_newhash(rb_num_t num)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_nop(void)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_nop(void)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_nop(void)));
@@ -850,26 +1137,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setspecial(rb_num_t key)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setspecial(rb_num_t key)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setspecial(rb_num_t key)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setspecial(rb_num_t key)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setinstancevariable(ID id, IVC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setinstancevariable(ID id, IVC ic)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getclassvariable(ID id, ICVARC ic)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getclassvariable(ID id, ICVARC ic)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getclassvariable(ID id, ICVARC ic)));
@@ -890,16 +1157,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setclassvariable(ID id, ICVARC i
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setclassvariable(ID id, ICVARC ic)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setclassvariable(ID id, ICVARC ic)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setclassvariable(ID id, ICVARC ic)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_getconstant_path(IC ic)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_getconstant_path(IC ic)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getconstant(ID id)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getconstant(ID id)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getconstant(ID id)));
@@ -940,66 +1197,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setglobal(ID gid)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setglobal(ID gid)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setglobal(ID gid)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setglobal(ID gid)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putnil(void)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putself(void)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject(VALUE val)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putspecialobject(rb_num_t value_type)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dupstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dupchilledstring(VALUE str)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dupchilledstring(VALUE str)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_concatstrings(rb_num_t num)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_concatstrings(rb_num_t num)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_concatstrings(rb_num_t num)));
@@ -1140,16 +1337,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_splatkw(void)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_splatkw(void)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_splatkw(void)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_splatkw(void)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_newhash(rb_num_t num)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_newhash(rb_num_t num)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_newrange(rb_num_t flag)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_newrange(rb_num_t flag)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_newrange(rb_num_t flag)));
@@ -1160,26 +1347,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_newrange(rb_num_t flag)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_newrange(rb_num_t flag)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_newrange(rb_num_t flag)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_newrange(rb_num_t flag)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_pop(void)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_dup(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_dup(void)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_dupn(rb_num_t n)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_dupn(rb_num_t n)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_dupn(rb_num_t n)));
@@ -1290,26 +1457,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_checktype(rb_num_t type)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_checktype(rb_num_t type)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_checktype(rb_num_t type)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_checktype(rb_num_t type)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_defineclass(ID id, ISEQ class_iseq, rb_num_t flags)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_definemethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_definemethod(ID id, ISEQ iseq)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_definesmethod(ID id, ISEQ iseq)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_definesmethod(ID id, ISEQ iseq)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_definesmethod(ID id, ISEQ iseq)));
@@ -1320,17 +1467,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_definesmethod(ID id, ISEQ iseq))
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_definesmethod(ID id, ISEQ iseq)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_definesmethod(ID id, ISEQ iseq)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_definesmethod(ID id, ISEQ iseq)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_comptime_sp_inc_send(CALL_INFO ci, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_send(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_send(CALL_DATA cd, ISEQ blockiseq)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_sendforward(CALL_DATA cd, ISEQ blockiseq)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_comptime_sp_inc_sendforward(CALL_INFO ci, ISEQ blockiseq)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_sendforward(CALL_DATA cd, ISEQ blockiseq)));
@@ -1342,17 +1478,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_sendforward(CALL_DATA cd, ISEQ b
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_sendforward(CALL_DATA cd, ISEQ blockiseq)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_sendforward(CALL_DATA cd, ISEQ blockiseq)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_sendforward(CALL_DATA cd, ISEQ blockiseq)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_comptime_sp_inc_opt_send_without_block(CALL_INFO ci)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_send_without_block(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_send_without_block(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_new(CALL_DATA cd, OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_new(CALL_DATA cd, OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_new(CALL_DATA cd, OFFSET dst)));
@@ -1478,16 +1603,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_invokeblock(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_invokeblock(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_invokeblock(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_invokeblock(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_leave(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_leave(void)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_throw(rb_num_t throw_state)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_throw(rb_num_t throw_state)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_throw(rb_num_t throw_state)));
@@ -1498,36 +1613,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_throw(rb_num_t throw_state)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_throw(rb_num_t throw_state)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_throw(rb_num_t throw_state)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_throw(rb_num_t throw_state)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_jump(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_branchif(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_branchunless(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_branchunless(OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_branchnil(OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_branchnil(OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_branchnil(OFFSET dst)));
@@ -1578,16 +1663,16 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_branchnil_without_ints(OFFSET ds
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_branchnil_without_ints(OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_branchnil_without_ints(OFFSET dst)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_branchnil_without_ints(OFFSET dst)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_once(ISEQ iseq, ISE ise)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_once(ISEQ iseq, ISE ise)));
+PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static const char* attr_name_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_once(ISEQ iseq, VALUE once_storage)));
+PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_once(ISEQ iseq, VALUE once_storage)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_case_dispatch(CDHASH hash, OFFSET else_offset)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_case_dispatch(CDHASH hash, OFFSET else_offset)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_case_dispatch(CDHASH hash, OFFSET else_offset)));
@@ -1738,16 +1823,6 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_or(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_or(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_or(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_or(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_aref(CALL_DATA cd)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_aref(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_opt_aset(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_opt_aset(CALL_DATA cd)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_opt_aset(CALL_DATA cd)));
@@ -1848,66 +1923,2139 @@ PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_opt_invokebuiltin_delegate_leave
 PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_opt_invokebuiltin_delegate_leave(RB_BUILTIN bf, rb_num_t index)));
 PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_opt_invokebuiltin_delegate_leave(RB_BUILTIN bf, rb_num_t index)));
 PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_opt_invokebuiltin_delegate_leave(RB_BUILTIN bf, rb_num_t index)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_getlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setlocal_WC_0(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_setlocal_WC_1(lindex_t idx)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject_INT2FIX_0_(void)));
-PUREFUNC(MAYBE_UNUSED(static enum ruby_vminsn_type attr_bin_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_handles_sp_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_leaf_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static const char* attr_name_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_open_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_popn_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_retn_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_snum_t attr_sp_inc_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static rb_num_t attr_width_putobject_INT2FIX_1_(void)));
-PUREFUNC(MAYBE_UNUSED(static bool attr_zjit_profile_putobject_INT2FIX_1_(void)));
+
+/* attr enum ruby_vminsn_type bin @ getlocal_WC_0(idx)()(val) */
+enum ruby_vminsn_type
+attr_bin_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return BIN(getlocal_WC_0);
+}
+
+/* attr bool handles_sp @ getlocal_WC_0(idx)()(val) */
+bool
+attr_handles_sp_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr bool leaf @ getlocal_WC_0(idx)()(val) */
+bool
+attr_leaf_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return true;
+}
+
+/* attr const char* name @ getlocal_WC_0(idx)()(val) */
+const char*
+attr_name_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return insn_name(BIN(getlocal_WC_0));
+}
+
+/* attr rb_num_t open @ getlocal_WC_0(idx)()(val) */
+rb_num_t
+attr_open_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ getlocal_WC_0(idx)()(val) */
+rb_num_t
+attr_popn_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ getlocal_WC_0(idx)()(val) */
+rb_num_t
+attr_retn_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ getlocal_WC_0(idx)()(val) */
+rb_snum_t
+attr_sp_inc_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ getlocal_WC_0(idx)()(val) */
+rb_num_t
+attr_width_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ getlocal_WC_0(idx)()(val) */
+bool
+attr_zjit_profile_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ getlocal_WC_1(idx)()(val) */
+enum ruby_vminsn_type
+attr_bin_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return BIN(getlocal_WC_1);
+}
+
+/* attr bool handles_sp @ getlocal_WC_1(idx)()(val) */
+bool
+attr_handles_sp_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr bool leaf @ getlocal_WC_1(idx)()(val) */
+bool
+attr_leaf_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return true;
+}
+
+/* attr const char* name @ getlocal_WC_1(idx)()(val) */
+const char*
+attr_name_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return insn_name(BIN(getlocal_WC_1));
+}
+
+/* attr rb_num_t open @ getlocal_WC_1(idx)()(val) */
+rb_num_t
+attr_open_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ getlocal_WC_1(idx)()(val) */
+rb_num_t
+attr_popn_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ getlocal_WC_1(idx)()(val) */
+rb_num_t
+attr_retn_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ getlocal_WC_1(idx)()(val) */
+rb_snum_t
+attr_sp_inc_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ getlocal_WC_1(idx)()(val) */
+rb_num_t
+attr_width_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ getlocal_WC_1(idx)()(val) */
+bool
+attr_zjit_profile_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ setlocal_WC_0(idx)(val)() */
+enum ruby_vminsn_type
+attr_bin_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return BIN(setlocal_WC_0);
+}
+
+/* attr bool handles_sp @ setlocal_WC_0(idx)(val)() */
+bool
+attr_handles_sp_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr bool leaf @ setlocal_WC_0(idx)(val)() */
+bool
+attr_leaf_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return true;
+}
+
+/* attr const char* name @ setlocal_WC_0(idx)(val)() */
+const char*
+attr_name_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return insn_name(BIN(setlocal_WC_0));
+}
+
+/* attr rb_num_t open @ setlocal_WC_0(idx)(val)() */
+rb_num_t
+attr_open_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ setlocal_WC_0(idx)(val)() */
+rb_num_t
+attr_popn_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ setlocal_WC_0(idx)(val)() */
+rb_num_t
+attr_retn_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ setlocal_WC_0(idx)(val)() */
+rb_snum_t
+attr_sp_inc_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ setlocal_WC_0(idx)(val)() */
+rb_num_t
+attr_width_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ setlocal_WC_0(idx)(val)() */
+bool
+attr_zjit_profile_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ setlocal_WC_1(idx)(val)() */
+enum ruby_vminsn_type
+attr_bin_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return BIN(setlocal_WC_1);
+}
+
+/* attr bool handles_sp @ setlocal_WC_1(idx)(val)() */
+bool
+attr_handles_sp_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr bool leaf @ setlocal_WC_1(idx)(val)() */
+bool
+attr_leaf_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return true;
+}
+
+/* attr const char* name @ setlocal_WC_1(idx)(val)() */
+const char*
+attr_name_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return insn_name(BIN(setlocal_WC_1));
+}
+
+/* attr rb_num_t open @ setlocal_WC_1(idx)(val)() */
+rb_num_t
+attr_open_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ setlocal_WC_1(idx)(val)() */
+rb_num_t
+attr_popn_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ setlocal_WC_1(idx)(val)() */
+rb_num_t
+attr_retn_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ setlocal_WC_1(idx)(val)() */
+rb_snum_t
+attr_sp_inc_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ setlocal_WC_1(idx)(val)() */
+rb_num_t
+attr_width_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ setlocal_WC_1(idx)(val)() */
+bool
+attr_zjit_profile_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ putobject_INT2FIX_0_()()(val) */
+enum ruby_vminsn_type
+attr_bin_putobject_INT2FIX_0_(void)
+{
+    return BIN(putobject_INT2FIX_0_);
+}
+
+/* attr bool handles_sp @ putobject_INT2FIX_0_()()(val) */
+bool
+attr_handles_sp_putobject_INT2FIX_0_(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ putobject_INT2FIX_0_()()(val) */
+bool
+attr_leaf_putobject_INT2FIX_0_(void)
+{
+    return true;
+}
+
+/* attr const char* name @ putobject_INT2FIX_0_()()(val) */
+const char*
+attr_name_putobject_INT2FIX_0_(void)
+{
+    return insn_name(BIN(putobject_INT2FIX_0_));
+}
+
+/* attr rb_num_t open @ putobject_INT2FIX_0_()()(val) */
+rb_num_t
+attr_open_putobject_INT2FIX_0_(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ putobject_INT2FIX_0_()()(val) */
+rb_num_t
+attr_popn_putobject_INT2FIX_0_(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putobject_INT2FIX_0_()()(val) */
+rb_num_t
+attr_retn_putobject_INT2FIX_0_(void)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putobject_INT2FIX_0_()()(val) */
+rb_snum_t
+attr_sp_inc_putobject_INT2FIX_0_(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putobject_INT2FIX_0_()()(val) */
+rb_num_t
+attr_width_putobject_INT2FIX_0_(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ putobject_INT2FIX_0_()()(val) */
+bool
+attr_zjit_profile_putobject_INT2FIX_0_(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ putobject_INT2FIX_1_()()(val) */
+enum ruby_vminsn_type
+attr_bin_putobject_INT2FIX_1_(void)
+{
+    return BIN(putobject_INT2FIX_1_);
+}
+
+/* attr bool handles_sp @ putobject_INT2FIX_1_()()(val) */
+bool
+attr_handles_sp_putobject_INT2FIX_1_(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ putobject_INT2FIX_1_()()(val) */
+bool
+attr_leaf_putobject_INT2FIX_1_(void)
+{
+    return true;
+}
+
+/* attr const char* name @ putobject_INT2FIX_1_()()(val) */
+const char*
+attr_name_putobject_INT2FIX_1_(void)
+{
+    return insn_name(BIN(putobject_INT2FIX_1_));
+}
+
+/* attr rb_num_t open @ putobject_INT2FIX_1_()()(val) */
+rb_num_t
+attr_open_putobject_INT2FIX_1_(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ putobject_INT2FIX_1_()()(val) */
+rb_num_t
+attr_popn_putobject_INT2FIX_1_(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putobject_INT2FIX_1_()()(val) */
+rb_num_t
+attr_retn_putobject_INT2FIX_1_(void)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putobject_INT2FIX_1_()()(val) */
+rb_snum_t
+attr_sp_inc_putobject_INT2FIX_1_(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putobject_INT2FIX_1_()()(val) */
+rb_num_t
+attr_width_putobject_INT2FIX_1_(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ putobject_INT2FIX_1_()()(val) */
+bool
+attr_zjit_profile_putobject_INT2FIX_1_(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ opt_send_without_block(cd)(...)(val) */
+enum ruby_vminsn_type
+attr_bin_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return BIN(opt_send_without_block);
+}
+
+/* attr rb_snum_t comptime_sp_inc @ opt_send_without_block(cd)(...)(val) */
+rb_snum_t
+attr_comptime_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_INFO ci))
+{
+    return
+#line 911 "insns.def"
+sp_inc_of_sendish(ci);
+#line 2362 "insns_info.inc"
+}
+
+/* attr bool handles_sp @ opt_send_without_block(cd)(...)(val) */
+bool
+attr_handles_sp_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return
+#line 909 "insns.def"
+true;
+#line 2372 "insns_info.inc"
+}
+
+/* attr bool leaf @ opt_send_without_block(cd)(...)(val) */
+bool
+attr_leaf_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return ! attr_handles_sp_opt_send_without_block(cd);
+}
+
+/* attr const char* name @ opt_send_without_block(cd)(...)(val) */
+const char*
+attr_name_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return insn_name(BIN(opt_send_without_block));
+}
+
+/* attr rb_num_t open @ opt_send_without_block(cd)(...)(val) */
+rb_num_t
+attr_open_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ opt_send_without_block(cd)(...)(val) */
+rb_num_t
+attr_popn_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ opt_send_without_block(cd)(...)(val) */
+rb_num_t
+attr_retn_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ opt_send_without_block(cd)(...)(val) */
+rb_snum_t
+attr_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return
+#line 910 "insns.def"
+sp_inc_of_sendish(cd->ci);
+#line 2417 "insns_info.inc"
+}
+
+/* attr rb_num_t width @ opt_send_without_block(cd)(...)(val) */
+rb_num_t
+attr_width_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ opt_send_without_block(cd)(...)(val) */
+bool
+attr_zjit_profile_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return
+#line 908 "insns.def"
+true;
+#line 2434 "insns_info.inc"
+}
+
+/* attr enum ruby_vminsn_type bin @ putobject(val)()(val) */
+enum ruby_vminsn_type
+attr_bin_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return BIN(putobject);
+}
+
+/* attr bool handles_sp @ putobject(val)()(val) */
+bool
+attr_handles_sp_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return false;
+}
+
+/* attr bool leaf @ putobject(val)()(val) */
+bool
+attr_leaf_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return true;
+}
+
+/* attr const char* name @ putobject(val)()(val) */
+const char*
+attr_name_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return insn_name(BIN(putobject));
+}
+
+/* attr rb_num_t open @ putobject(val)()(val) */
+rb_num_t
+attr_open_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ putobject(val)()(val) */
+rb_num_t
+attr_popn_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putobject(val)()(val) */
+rb_num_t
+attr_retn_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putobject(val)()(val) */
+rb_snum_t
+attr_sp_inc_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putobject(val)()(val) */
+rb_num_t
+attr_width_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ putobject(val)()(val) */
+bool
+attr_zjit_profile_putobject(MAYBE_UNUSED(VALUE val))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ putself()()(val) */
+enum ruby_vminsn_type
+attr_bin_putself(void)
+{
+    return BIN(putself);
+}
+
+/* attr bool handles_sp @ putself()()(val) */
+bool
+attr_handles_sp_putself(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ putself()()(val) */
+bool
+attr_leaf_putself(void)
+{
+    return true;
+}
+
+/* attr const char* name @ putself()()(val) */
+const char*
+attr_name_putself(void)
+{
+    return insn_name(BIN(putself));
+}
+
+/* attr rb_num_t open @ putself()()(val) */
+rb_num_t
+attr_open_putself(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ putself()()(val) */
+rb_num_t
+attr_popn_putself(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putself()()(val) */
+rb_num_t
+attr_retn_putself(void)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putself()()(val) */
+rb_snum_t
+attr_sp_inc_putself(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putself()()(val) */
+rb_num_t
+attr_width_putself(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ putself()()(val) */
+bool
+attr_zjit_profile_putself(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ pop()(val)() */
+enum ruby_vminsn_type
+attr_bin_pop(void)
+{
+    return BIN(pop);
+}
+
+/* attr bool handles_sp @ pop()(val)() */
+bool
+attr_handles_sp_pop(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ pop()(val)() */
+bool
+attr_leaf_pop(void)
+{
+    return true;
+}
+
+/* attr const char* name @ pop()(val)() */
+const char*
+attr_name_pop(void)
+{
+    return insn_name(BIN(pop));
+}
+
+/* attr rb_num_t open @ pop()(val)() */
+rb_num_t
+attr_open_pop(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ pop()(val)() */
+rb_num_t
+attr_popn_pop(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ pop()(val)() */
+rb_num_t
+attr_retn_pop(void)
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ pop()(val)() */
+rb_snum_t
+attr_sp_inc_pop(void)
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ pop()(val)() */
+rb_num_t
+attr_width_pop(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ pop()(val)() */
+bool
+attr_zjit_profile_pop(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ leave()(val)(val) */
+enum ruby_vminsn_type
+attr_bin_leave(void)
+{
+    return BIN(leave);
+}
+
+/* attr bool handles_sp @ leave()(val)(val) */
+bool
+attr_handles_sp_leave(void)
+{
+    return
+#line 1218 "insns.def"
+true;
+#line 2661 "insns_info.inc"
+}
+
+/* attr bool leaf @ leave()(val)(val) */
+bool
+attr_leaf_leave(void)
+{
+    return
+#line 1217 "insns.def"
+false;
+#line 2671 "insns_info.inc"
+}
+
+/* attr const char* name @ leave()(val)(val) */
+const char*
+attr_name_leave(void)
+{
+    return insn_name(BIN(leave));
+}
+
+/* attr rb_num_t open @ leave()(val)(val) */
+rb_num_t
+attr_open_leave(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ leave()(val)(val) */
+rb_num_t
+attr_popn_leave(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ leave()(val)(val) */
+rb_num_t
+attr_retn_leave(void)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ leave()(val)(val) */
+rb_snum_t
+attr_sp_inc_leave(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t width @ leave()(val)(val) */
+rb_num_t
+attr_width_leave(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ leave()(val)(val) */
+bool
+attr_zjit_profile_leave(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ opt_getconstant_path(ic)()(val) */
+enum ruby_vminsn_type
+attr_bin_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return BIN(opt_getconstant_path);
+}
+
+/* attr bool handles_sp @ opt_getconstant_path(ic)()(val) */
+bool
+attr_handles_sp_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return false;
+}
+
+/* attr bool leaf @ opt_getconstant_path(ic)()(val) */
+bool
+attr_leaf_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return
+#line 263 "insns.def"
+false;
+#line 2744 "insns_info.inc"
+}
+
+/* attr const char* name @ opt_getconstant_path(ic)()(val) */
+const char*
+attr_name_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return insn_name(BIN(opt_getconstant_path));
+}
+
+/* attr rb_num_t open @ opt_getconstant_path(ic)()(val) */
+rb_num_t
+attr_open_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ opt_getconstant_path(ic)()(val) */
+rb_num_t
+attr_popn_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ opt_getconstant_path(ic)()(val) */
+rb_num_t
+attr_retn_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ opt_getconstant_path(ic)()(val) */
+rb_snum_t
+attr_sp_inc_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ opt_getconstant_path(ic)()(val) */
+rb_num_t
+attr_width_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ opt_getconstant_path(ic)()(val) */
+bool
+attr_zjit_profile_opt_getconstant_path(MAYBE_UNUSED(IC ic))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ dupchilledstring(str)()(val) */
+enum ruby_vminsn_type
+attr_bin_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return BIN(dupchilledstring);
+}
+
+/* attr bool handles_sp @ dupchilledstring(str)()(val) */
+bool
+attr_handles_sp_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return false;
+}
+
+/* attr bool leaf @ dupchilledstring(str)()(val) */
+bool
+attr_leaf_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return true;
+}
+
+/* attr const char* name @ dupchilledstring(str)()(val) */
+const char*
+attr_name_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return insn_name(BIN(dupchilledstring));
+}
+
+/* attr rb_num_t open @ dupchilledstring(str)()(val) */
+rb_num_t
+attr_open_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ dupchilledstring(str)()(val) */
+rb_num_t
+attr_popn_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ dupchilledstring(str)()(val) */
+rb_num_t
+attr_retn_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ dupchilledstring(str)()(val) */
+rb_snum_t
+attr_sp_inc_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ dupchilledstring(str)()(val) */
+rb_num_t
+attr_width_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ dupchilledstring(str)()(val) */
+bool
+attr_zjit_profile_dupchilledstring(MAYBE_UNUSED(VALUE str))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ dupstring(str)()(val) */
+enum ruby_vminsn_type
+attr_bin_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return BIN(dupstring);
+}
+
+/* attr bool handles_sp @ dupstring(str)()(val) */
+bool
+attr_handles_sp_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return false;
+}
+
+/* attr bool leaf @ dupstring(str)()(val) */
+bool
+attr_leaf_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return true;
+}
+
+/* attr const char* name @ dupstring(str)()(val) */
+const char*
+attr_name_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return insn_name(BIN(dupstring));
+}
+
+/* attr rb_num_t open @ dupstring(str)()(val) */
+rb_num_t
+attr_open_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ dupstring(str)()(val) */
+rb_num_t
+attr_popn_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ dupstring(str)()(val) */
+rb_num_t
+attr_retn_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ dupstring(str)()(val) */
+rb_snum_t
+attr_sp_inc_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ dupstring(str)()(val) */
+rb_num_t
+attr_width_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ dupstring(str)()(val) */
+bool
+attr_zjit_profile_dupstring(MAYBE_UNUSED(VALUE str))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ putnil()()(val) */
+enum ruby_vminsn_type
+attr_bin_putnil(void)
+{
+    return BIN(putnil);
+}
+
+/* attr bool handles_sp @ putnil()()(val) */
+bool
+attr_handles_sp_putnil(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ putnil()()(val) */
+bool
+attr_leaf_putnil(void)
+{
+    return true;
+}
+
+/* attr const char* name @ putnil()()(val) */
+const char*
+attr_name_putnil(void)
+{
+    return insn_name(BIN(putnil));
+}
+
+/* attr rb_num_t open @ putnil()()(val) */
+rb_num_t
+attr_open_putnil(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ putnil()()(val) */
+rb_num_t
+attr_popn_putnil(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putnil()()(val) */
+rb_num_t
+attr_retn_putnil(void)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putnil()()(val) */
+rb_snum_t
+attr_sp_inc_putnil(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putnil()()(val) */
+rb_num_t
+attr_width_putnil(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ putnil()()(val) */
+bool
+attr_zjit_profile_putnil(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ branchunless(dst)(val)() */
+enum ruby_vminsn_type
+attr_bin_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return BIN(branchunless);
+}
+
+/* attr bool handles_sp @ branchunless(dst)(val)() */
+bool
+attr_handles_sp_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr bool leaf @ branchunless(dst)(val)() */
+bool
+attr_leaf_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return
+#line 1297 "insns.def"
+false;
+#line 3027 "insns_info.inc"
+}
+
+/* attr const char* name @ branchunless(dst)(val)() */
+const char*
+attr_name_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return insn_name(BIN(branchunless));
+}
+
+/* attr rb_num_t open @ branchunless(dst)(val)() */
+rb_num_t
+attr_open_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ branchunless(dst)(val)() */
+rb_num_t
+attr_popn_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ branchunless(dst)(val)() */
+rb_num_t
+attr_retn_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ branchunless(dst)(val)() */
+rb_snum_t
+attr_sp_inc_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ branchunless(dst)(val)() */
+rb_num_t
+attr_width_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ branchunless(dst)(val)() */
+bool
+attr_zjit_profile_branchunless(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ putspecialobject(value_type)()(val) */
+enum ruby_vminsn_type
+attr_bin_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return BIN(putspecialobject);
+}
+
+/* attr bool handles_sp @ putspecialobject(value_type)()(val) */
+bool
+attr_handles_sp_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return false;
+}
+
+/* attr bool leaf @ putspecialobject(value_type)()(val) */
+bool
+attr_leaf_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return
+#line 365 "insns.def"
+(value_type == VM_SPECIAL_OBJECT_VMCORE || value_type == VM_SPECIAL_OBJECT_UNSET);
+#line 3100 "insns_info.inc"
+}
+
+/* attr const char* name @ putspecialobject(value_type)()(val) */
+const char*
+attr_name_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return insn_name(BIN(putspecialobject));
+}
+
+/* attr rb_num_t open @ putspecialobject(value_type)()(val) */
+rb_num_t
+attr_open_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ putspecialobject(value_type)()(val) */
+rb_num_t
+attr_popn_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ putspecialobject(value_type)()(val) */
+rb_num_t
+attr_retn_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ putspecialobject(value_type)()(val) */
+rb_snum_t
+attr_sp_inc_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ putspecialobject(value_type)()(val) */
+rb_num_t
+attr_width_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ putspecialobject(value_type)()(val) */
+bool
+attr_zjit_profile_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ definemethod(id, iseq)()() */
+enum ruby_vminsn_type
+attr_bin_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return BIN(definemethod);
+}
+
+/* attr bool handles_sp @ definemethod(id, iseq)()() */
+bool
+attr_handles_sp_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return true;
+}
+
+/* attr bool leaf @ definemethod(id, iseq)()() */
+bool
+attr_leaf_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return false;
+}
+
+/* attr const char* name @ definemethod(id, iseq)()() */
+const char*
+attr_name_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return insn_name(BIN(definemethod));
+}
+
+/* attr rb_num_t open @ definemethod(id, iseq)()() */
+rb_num_t
+attr_open_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return 2;
+}
+
+/* attr rb_num_t popn @ definemethod(id, iseq)()() */
+rb_num_t
+attr_popn_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ definemethod(id, iseq)()() */
+rb_num_t
+attr_retn_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ definemethod(id, iseq)()() */
+rb_snum_t
+attr_sp_inc_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return 0;
+}
+
+/* attr rb_num_t width @ definemethod(id, iseq)()() */
+rb_num_t
+attr_width_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return 3;
+}
+
+/* attr bool zjit_profile @ definemethod(id, iseq)()() */
+bool
+attr_zjit_profile_definemethod(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ iseq)
+)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ dup()(val)(val1, val2) */
+enum ruby_vminsn_type
+attr_bin_dup(void)
+{
+    return BIN(dup);
+}
+
+/* attr bool handles_sp @ dup()(val)(val1, val2) */
+bool
+attr_handles_sp_dup(void)
+{
+    return false;
+}
+
+/* attr bool leaf @ dup()(val)(val1, val2) */
+bool
+attr_leaf_dup(void)
+{
+    return true;
+}
+
+/* attr const char* name @ dup()(val)(val1, val2) */
+const char*
+attr_name_dup(void)
+{
+    return insn_name(BIN(dup));
+}
+
+/* attr rb_num_t open @ dup()(val)(val1, val2) */
+rb_num_t
+attr_open_dup(void)
+{
+    return 0;
+}
+
+/* attr rb_num_t popn @ dup()(val)(val1, val2) */
+rb_num_t
+attr_popn_dup(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ dup()(val)(val1, val2) */
+rb_num_t
+attr_retn_dup(void)
+{
+    return 2;
+}
+
+/* attr rb_snum_t sp_inc @ dup()(val)(val1, val2) */
+rb_snum_t
+attr_sp_inc_dup(void)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ dup()(val)(val1, val2) */
+rb_num_t
+attr_width_dup(void)
+{
+    return 1;
+}
+
+/* attr bool zjit_profile @ dup()(val)(val1, val2) */
+bool
+attr_zjit_profile_dup(void)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ opt_aref(cd)(recv, obj)(val) */
+enum ruby_vminsn_type
+attr_bin_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return BIN(opt_aref);
+}
+
+/* attr bool handles_sp @ opt_aref(cd)(recv, obj)(val) */
+bool
+attr_handles_sp_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return false;
+}
+
+/* attr bool leaf @ opt_aref(cd)(recv, obj)(val) */
+bool
+attr_leaf_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return
+#line 1631 "insns.def"
+false;
+#line 3343 "insns_info.inc"
+}
+
+/* attr const char* name @ opt_aref(cd)(recv, obj)(val) */
+const char*
+attr_name_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return insn_name(BIN(opt_aref));
+}
+
+/* attr rb_num_t open @ opt_aref(cd)(recv, obj)(val) */
+rb_num_t
+attr_open_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ opt_aref(cd)(recv, obj)(val) */
+rb_num_t
+attr_popn_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 2;
+}
+
+/* attr rb_num_t retn @ opt_aref(cd)(recv, obj)(val) */
+rb_num_t
+attr_retn_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ opt_aref(cd)(recv, obj)(val) */
+rb_snum_t
+attr_sp_inc_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ opt_aref(cd)(recv, obj)(val) */
+rb_num_t
+attr_width_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ opt_aref(cd)(recv, obj)(val) */
+bool
+attr_zjit_profile_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
+{
+    return
+#line 1632 "insns.def"
+true;
+#line 3395 "insns_info.inc"
+}
+
+/* attr enum ruby_vminsn_type bin @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+enum ruby_vminsn_type
+attr_bin_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return BIN(defineclass);
+}
+
+/* attr bool handles_sp @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+bool
+attr_handles_sp_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return true;
+}
+
+/* attr bool leaf @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+bool
+attr_leaf_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return false;
+}
+
+/* attr const char* name @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+const char*
+attr_name_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return insn_name(BIN(defineclass));
+}
+
+/* attr rb_num_t open @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+rb_num_t
+attr_open_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return 3;
+}
+
+/* attr rb_num_t popn @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+rb_num_t
+attr_popn_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return 2;
+}
+
+/* attr rb_num_t retn @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+rb_num_t
+attr_retn_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+rb_snum_t
+attr_sp_inc_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+rb_num_t
+attr_width_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return 4;
+}
+
+/* attr bool zjit_profile @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
+bool
+attr_zjit_profile_defineclass(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(ISEQ class_iseq),
+    MAYBE_UNUSED(rb_num_t flags)
+)
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ branchif(dst)(val)() */
+enum ruby_vminsn_type
+attr_bin_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return BIN(branchif);
+}
+
+/* attr bool handles_sp @ branchif(dst)(val)() */
+bool
+attr_handles_sp_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr bool leaf @ branchif(dst)(val)() */
+bool
+attr_leaf_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return
+#line 1282 "insns.def"
+false;
+#line 3529 "insns_info.inc"
+}
+
+/* attr const char* name @ branchif(dst)(val)() */
+const char*
+attr_name_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return insn_name(BIN(branchif));
+}
+
+/* attr rb_num_t open @ branchif(dst)(val)() */
+rb_num_t
+attr_open_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ branchif(dst)(val)() */
+rb_num_t
+attr_popn_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ branchif(dst)(val)() */
+rb_num_t
+attr_retn_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ branchif(dst)(val)() */
+rb_snum_t
+attr_sp_inc_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ branchif(dst)(val)() */
+rb_num_t
+attr_width_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ branchif(dst)(val)() */
+bool
+attr_zjit_profile_branchif(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ getinstancevariable(id, ic)()(val) */
+enum ruby_vminsn_type
+attr_bin_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return BIN(getinstancevariable);
+}
+
+/* attr bool handles_sp @ getinstancevariable(id, ic)()(val) */
+bool
+attr_handles_sp_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return false;
+}
+
+/* attr bool leaf @ getinstancevariable(id, ic)()(val) */
+bool
+attr_leaf_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return
+#line 214 "insns.def"
+false;
+#line 3611 "insns_info.inc"
+}
+
+/* attr const char* name @ getinstancevariable(id, ic)()(val) */
+const char*
+attr_name_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return insn_name(BIN(getinstancevariable));
+}
+
+/* attr rb_num_t open @ getinstancevariable(id, ic)()(val) */
+rb_num_t
+attr_open_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 2;
+}
+
+/* attr rb_num_t popn @ getinstancevariable(id, ic)()(val) */
+rb_num_t
+attr_popn_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ getinstancevariable(id, ic)()(val) */
+rb_num_t
+attr_retn_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ getinstancevariable(id, ic)()(val) */
+rb_snum_t
+attr_sp_inc_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 1;
+}
+
+/* attr rb_num_t width @ getinstancevariable(id, ic)()(val) */
+rb_num_t
+attr_width_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 3;
+}
+
+/* attr bool zjit_profile @ getinstancevariable(id, ic)()(val) */
+bool
+attr_zjit_profile_getinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return
+#line 215 "insns.def"
+true;
+#line 3684 "insns_info.inc"
+}
+
+/* attr enum ruby_vminsn_type bin @ jump(dst)()() */
+enum ruby_vminsn_type
+attr_bin_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return BIN(jump);
+}
+
+/* attr bool handles_sp @ jump(dst)()() */
+bool
+attr_handles_sp_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr bool leaf @ jump(dst)()() */
+bool
+attr_leaf_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return
+#line 1269 "insns.def"
+false;
+#line 3708 "insns_info.inc"
+}
+
+/* attr const char* name @ jump(dst)()() */
+const char*
+attr_name_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return insn_name(BIN(jump));
+}
+
+/* attr rb_num_t open @ jump(dst)()() */
+rb_num_t
+attr_open_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ jump(dst)()() */
+rb_num_t
+attr_popn_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ jump(dst)()() */
+rb_num_t
+attr_retn_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ jump(dst)()() */
+rb_snum_t
+attr_sp_inc_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return 0;
+}
+
+/* attr rb_num_t width @ jump(dst)()() */
+rb_num_t
+attr_width_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ jump(dst)()() */
+bool
+attr_zjit_profile_jump(MAYBE_UNUSED(OFFSET dst))
+{
+    return false;
+}
+
+/* attr enum ruby_vminsn_type bin @ setinstancevariable(id, ic)(val)() */
+enum ruby_vminsn_type
+attr_bin_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return BIN(setinstancevariable);
+}
+
+/* attr bool handles_sp @ setinstancevariable(id, ic)(val)() */
+bool
+attr_handles_sp_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return false;
+}
+
+/* attr bool leaf @ setinstancevariable(id, ic)(val)() */
+bool
+attr_leaf_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return
+#line 226 "insns.def"
+false;
+#line 3790 "insns_info.inc"
+}
+
+/* attr const char* name @ setinstancevariable(id, ic)(val)() */
+const char*
+attr_name_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return insn_name(BIN(setinstancevariable));
+}
+
+/* attr rb_num_t open @ setinstancevariable(id, ic)(val)() */
+rb_num_t
+attr_open_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 2;
+}
+
+/* attr rb_num_t popn @ setinstancevariable(id, ic)(val)() */
+rb_num_t
+attr_popn_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 1;
+}
+
+/* attr rb_num_t retn @ setinstancevariable(id, ic)(val)() */
+rb_num_t
+attr_retn_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 0;
+}
+
+/* attr rb_snum_t sp_inc @ setinstancevariable(id, ic)(val)() */
+rb_snum_t
+attr_sp_inc_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return -1;
+}
+
+/* attr rb_num_t width @ setinstancevariable(id, ic)(val)() */
+rb_num_t
+attr_width_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return 3;
+}
+
+/* attr bool zjit_profile @ setinstancevariable(id, ic)(val)() */
+bool
+attr_zjit_profile_setinstancevariable(
+    MAYBE_UNUSED(ID id),
+    MAYBE_UNUSED(IVC ic)
+)
+{
+    return
+#line 227 "insns.def"
+true;
+#line 3863 "insns_info.inc"
+}
+
+/* attr enum ruby_vminsn_type bin @ send(cd, blockiseq)(...)(val) */
+enum ruby_vminsn_type
+attr_bin_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return BIN(send);
+}
+
+/* attr rb_snum_t comptime_sp_inc @ send(cd, blockiseq)(...)(val) */
+rb_snum_t
+attr_comptime_sp_inc_send(
+    MAYBE_UNUSED(CALL_INFO ci),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return
+#line 861 "insns.def"
+sp_inc_of_sendish(ci);
+#line 3886 "insns_info.inc"
+}
+
+/* attr bool handles_sp @ send(cd, blockiseq)(...)(val) */
+bool
+attr_handles_sp_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return true;
+}
+
+/* attr bool leaf @ send(cd, blockiseq)(...)(val) */
+bool
+attr_leaf_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return false;
+}
+
+/* attr const char* name @ send(cd, blockiseq)(...)(val) */
+const char*
+attr_name_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return insn_name(BIN(send));
+}
+
+/* attr rb_num_t open @ send(cd, blockiseq)(...)(val) */
+rb_num_t
+attr_open_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return 2;
+}
+
+/* attr rb_num_t popn @ send(cd, blockiseq)(...)(val) */
+rb_num_t
+attr_popn_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ send(cd, blockiseq)(...)(val) */
+rb_num_t
+attr_retn_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ send(cd, blockiseq)(...)(val) */
+rb_snum_t
+attr_sp_inc_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return
+#line 860 "insns.def"
+sp_inc_of_sendish(cd->ci);
+#line 3959 "insns_info.inc"
+}
+
+/* attr rb_num_t width @ send(cd, blockiseq)(...)(val) */
+rb_num_t
+attr_width_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return 3;
+}
+
+/* attr bool zjit_profile @ send(cd, blockiseq)(...)(val) */
+bool
+attr_zjit_profile_send(
+    MAYBE_UNUSED(CALL_DATA cd),
+    MAYBE_UNUSED(ISEQ blockiseq)
+)
+{
+    return
+#line 859 "insns.def"
+true;
+#line 3982 "insns_info.inc"
+}
+
+/* attr enum ruby_vminsn_type bin @ newhash(num)(...)(val) */
+enum ruby_vminsn_type
+attr_bin_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return BIN(newhash);
+}
+
+/* attr bool handles_sp @ newhash(num)(...)(val) */
+bool
+attr_handles_sp_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return false;
+}
+
+/* attr bool leaf @ newhash(num)(...)(val) */
+bool
+attr_leaf_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return
+#line 588 "insns.def"
+false;
+#line 4006 "insns_info.inc"
+}
+
+/* attr const char* name @ newhash(num)(...)(val) */
+const char*
+attr_name_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return insn_name(BIN(newhash));
+}
+
+/* attr rb_num_t open @ newhash(num)(...)(val) */
+rb_num_t
+attr_open_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return 1;
+}
+
+/* attr rb_num_t popn @ newhash(num)(...)(val) */
+rb_num_t
+attr_popn_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return 0;
+}
+
+/* attr rb_num_t retn @ newhash(num)(...)(val) */
+rb_num_t
+attr_retn_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return 1;
+}
+
+/* attr rb_snum_t sp_inc @ newhash(num)(...)(val) */
+rb_snum_t
+attr_sp_inc_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return
+#line 589 "insns.def"
+1 - (rb_snum_t)num;
+#line 4044 "insns_info.inc"
+}
+
+/* attr rb_num_t width @ newhash(num)(...)(val) */
+rb_num_t
+attr_width_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return 2;
+}
+
+/* attr bool zjit_profile @ newhash(num)(...)(val) */
+bool
+attr_zjit_profile_newhash(MAYBE_UNUSED(rb_num_t num))
+{
+    return false;
+}
 
 /* attr enum ruby_vminsn_type bin @ nop()()() */
 enum ruby_vminsn_type
@@ -2509,7 +4657,7 @@ attr_leaf_getspecial(
     return
 #line 192 "insns.def"
 (type == 0) ? true : false;
-#line 2513 "insns_info.inc"
+#line 4661 "insns_info.inc"
 }
 
 /* attr const char* name @ getspecial(key, type)()(val) */
@@ -2652,218 +4800,6 @@ attr_zjit_profile_setspecial(MAYBE_UNUSED(rb_num_t key))
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ getinstancevariable(id, ic)()(val) */
-enum ruby_vminsn_type
-attr_bin_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return BIN(getinstancevariable);
-}
-
-/* attr bool handles_sp @ getinstancevariable(id, ic)()(val) */
-bool
-attr_handles_sp_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return false;
-}
-
-/* attr bool leaf @ getinstancevariable(id, ic)()(val) */
-bool
-attr_leaf_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return
-#line 214 "insns.def"
-false;
-#line 2686 "insns_info.inc"
-}
-
-/* attr const char* name @ getinstancevariable(id, ic)()(val) */
-const char*
-attr_name_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return insn_name(BIN(getinstancevariable));
-}
-
-/* attr rb_num_t open @ getinstancevariable(id, ic)()(val) */
-rb_num_t
-attr_open_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 2;
-}
-
-/* attr rb_num_t popn @ getinstancevariable(id, ic)()(val) */
-rb_num_t
-attr_popn_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ getinstancevariable(id, ic)()(val) */
-rb_num_t
-attr_retn_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ getinstancevariable(id, ic)()(val) */
-rb_snum_t
-attr_sp_inc_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ getinstancevariable(id, ic)()(val) */
-rb_num_t
-attr_width_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 3;
-}
-
-/* attr bool zjit_profile @ getinstancevariable(id, ic)()(val) */
-bool
-attr_zjit_profile_getinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return
-#line 215 "insns.def"
-true;
-#line 2759 "insns_info.inc"
-}
-
-/* attr enum ruby_vminsn_type bin @ setinstancevariable(id, ic)(val)() */
-enum ruby_vminsn_type
-attr_bin_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return BIN(setinstancevariable);
-}
-
-/* attr bool handles_sp @ setinstancevariable(id, ic)(val)() */
-bool
-attr_handles_sp_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return false;
-}
-
-/* attr bool leaf @ setinstancevariable(id, ic)(val)() */
-bool
-attr_leaf_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return
-#line 226 "insns.def"
-false;
-#line 2792 "insns_info.inc"
-}
-
-/* attr const char* name @ setinstancevariable(id, ic)(val)() */
-const char*
-attr_name_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return insn_name(BIN(setinstancevariable));
-}
-
-/* attr rb_num_t open @ setinstancevariable(id, ic)(val)() */
-rb_num_t
-attr_open_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 2;
-}
-
-/* attr rb_num_t popn @ setinstancevariable(id, ic)(val)() */
-rb_num_t
-attr_popn_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ setinstancevariable(id, ic)(val)() */
-rb_num_t
-attr_retn_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ setinstancevariable(id, ic)(val)() */
-rb_snum_t
-attr_sp_inc_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ setinstancevariable(id, ic)(val)() */
-rb_num_t
-attr_width_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return 3;
-}
-
-/* attr bool zjit_profile @ setinstancevariable(id, ic)(val)() */
-bool
-attr_zjit_profile_setinstancevariable(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(IVC ic)
-)
-{
-    return
-#line 227 "insns.def"
-true;
-#line 2865 "insns_info.inc"
-}
-
 /* attr enum ruby_vminsn_type bin @ getclassvariable(id, ic)()(val) */
 enum ruby_vminsn_type
 attr_bin_getclassvariable(
@@ -2894,7 +4830,7 @@ attr_leaf_getclassvariable(
     return
 #line 239 "insns.def"
 false;
-#line 2898 "insns_info.inc"
+#line 4834 "insns_info.inc"
 }
 
 /* attr const char* name @ getclassvariable(id, ic)()(val) */
@@ -2997,7 +4933,7 @@ attr_leaf_setclassvariable(
     return
 #line 252 "insns.def"
 false;
-#line 3001 "insns_info.inc"
+#line 4937 "insns_info.inc"
 }
 
 /* attr const char* name @ setclassvariable(id, ic)(val)() */
@@ -3070,79 +5006,6 @@ attr_zjit_profile_setclassvariable(
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ opt_getconstant_path(ic)()(val) */
-enum ruby_vminsn_type
-attr_bin_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return BIN(opt_getconstant_path);
-}
-
-/* attr bool handles_sp @ opt_getconstant_path(ic)()(val) */
-bool
-attr_handles_sp_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return false;
-}
-
-/* attr bool leaf @ opt_getconstant_path(ic)()(val) */
-bool
-attr_leaf_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return
-#line 263 "insns.def"
-false;
-#line 3095 "insns_info.inc"
-}
-
-/* attr const char* name @ opt_getconstant_path(ic)()(val) */
-const char*
-attr_name_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return insn_name(BIN(opt_getconstant_path));
-}
-
-/* attr rb_num_t open @ opt_getconstant_path(ic)()(val) */
-rb_num_t
-attr_open_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ opt_getconstant_path(ic)()(val) */
-rb_num_t
-attr_popn_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ opt_getconstant_path(ic)()(val) */
-rb_num_t
-attr_retn_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ opt_getconstant_path(ic)()(val) */
-rb_snum_t
-attr_sp_inc_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ opt_getconstant_path(ic)()(val) */
-rb_num_t
-attr_width_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ opt_getconstant_path(ic)()(val) */
-bool
-attr_zjit_profile_opt_getconstant_path(MAYBE_UNUSED(IC ic))
-{
-    return false;
-}
-
 /* attr enum ruby_vminsn_type bin @ getconstant(id)(klass, allow_nil)(val) */
 enum ruby_vminsn_type
 attr_bin_getconstant(MAYBE_UNUSED(ID id))
@@ -3164,7 +5027,7 @@ attr_leaf_getconstant(MAYBE_UNUSED(ID id))
     return
 #line 278 "insns.def"
 false;
-#line 3168 "insns_info.inc"
+#line 5031 "insns_info.inc"
 }
 
 /* attr const char* name @ getconstant(id)(klass, allow_nil)(val) */
@@ -3237,7 +5100,7 @@ attr_leaf_setconstant(MAYBE_UNUSED(ID id))
     return
 #line 294 "insns.def"
 false;
-#line 3241 "insns_info.inc"
+#line 5104 "insns_info.inc"
 }
 
 /* attr const char* name @ setconstant(id)(val, cbase)() */
@@ -3310,7 +5173,7 @@ attr_leaf_getglobal(MAYBE_UNUSED(ID gid))
     return
 #line 307 "insns.def"
 false;
-#line 3314 "insns_info.inc"
+#line 5177 "insns_info.inc"
 }
 
 /* attr const char* name @ getglobal(gid)()(val) */
@@ -3383,7 +5246,7 @@ attr_leaf_setglobal(MAYBE_UNUSED(ID gid))
     return
 #line 318 "insns.def"
 false;
-#line 3387 "insns_info.inc"
+#line 5250 "insns_info.inc"
 }
 
 /* attr const char* name @ setglobal(gid)(val)() */
@@ -3435,429 +5298,6 @@ attr_zjit_profile_setglobal(MAYBE_UNUSED(ID gid))
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ putnil()()(val) */
-enum ruby_vminsn_type
-attr_bin_putnil(void)
-{
-    return BIN(putnil);
-}
-
-/* attr bool handles_sp @ putnil()()(val) */
-bool
-attr_handles_sp_putnil(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ putnil()()(val) */
-bool
-attr_leaf_putnil(void)
-{
-    return true;
-}
-
-/* attr const char* name @ putnil()()(val) */
-const char*
-attr_name_putnil(void)
-{
-    return insn_name(BIN(putnil));
-}
-
-/* attr rb_num_t open @ putnil()()(val) */
-rb_num_t
-attr_open_putnil(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ putnil()()(val) */
-rb_num_t
-attr_popn_putnil(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putnil()()(val) */
-rb_num_t
-attr_retn_putnil(void)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putnil()()(val) */
-rb_snum_t
-attr_sp_inc_putnil(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putnil()()(val) */
-rb_num_t
-attr_width_putnil(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ putnil()()(val) */
-bool
-attr_zjit_profile_putnil(void)
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ putself()()(val) */
-enum ruby_vminsn_type
-attr_bin_putself(void)
-{
-    return BIN(putself);
-}
-
-/* attr bool handles_sp @ putself()()(val) */
-bool
-attr_handles_sp_putself(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ putself()()(val) */
-bool
-attr_leaf_putself(void)
-{
-    return true;
-}
-
-/* attr const char* name @ putself()()(val) */
-const char*
-attr_name_putself(void)
-{
-    return insn_name(BIN(putself));
-}
-
-/* attr rb_num_t open @ putself()()(val) */
-rb_num_t
-attr_open_putself(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ putself()()(val) */
-rb_num_t
-attr_popn_putself(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putself()()(val) */
-rb_num_t
-attr_retn_putself(void)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putself()()(val) */
-rb_snum_t
-attr_sp_inc_putself(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putself()()(val) */
-rb_num_t
-attr_width_putself(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ putself()()(val) */
-bool
-attr_zjit_profile_putself(void)
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ putobject(val)()(val) */
-enum ruby_vminsn_type
-attr_bin_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return BIN(putobject);
-}
-
-/* attr bool handles_sp @ putobject(val)()(val) */
-bool
-attr_handles_sp_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return false;
-}
-
-/* attr bool leaf @ putobject(val)()(val) */
-bool
-attr_leaf_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return true;
-}
-
-/* attr const char* name @ putobject(val)()(val) */
-const char*
-attr_name_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return insn_name(BIN(putobject));
-}
-
-/* attr rb_num_t open @ putobject(val)()(val) */
-rb_num_t
-attr_open_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ putobject(val)()(val) */
-rb_num_t
-attr_popn_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putobject(val)()(val) */
-rb_num_t
-attr_retn_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putobject(val)()(val) */
-rb_snum_t
-attr_sp_inc_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putobject(val)()(val) */
-rb_num_t
-attr_width_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ putobject(val)()(val) */
-bool
-attr_zjit_profile_putobject(MAYBE_UNUSED(VALUE val))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ putspecialobject(value_type)()(val) */
-enum ruby_vminsn_type
-attr_bin_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return BIN(putspecialobject);
-}
-
-/* attr bool handles_sp @ putspecialobject(value_type)()(val) */
-bool
-attr_handles_sp_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return false;
-}
-
-/* attr bool leaf @ putspecialobject(value_type)()(val) */
-bool
-attr_leaf_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return
-#line 365 "insns.def"
-(value_type == VM_SPECIAL_OBJECT_VMCORE);
-#line 3670 "insns_info.inc"
-}
-
-/* attr const char* name @ putspecialobject(value_type)()(val) */
-const char*
-attr_name_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return insn_name(BIN(putspecialobject));
-}
-
-/* attr rb_num_t open @ putspecialobject(value_type)()(val) */
-rb_num_t
-attr_open_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ putspecialobject(value_type)()(val) */
-rb_num_t
-attr_popn_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putspecialobject(value_type)()(val) */
-rb_num_t
-attr_retn_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putspecialobject(value_type)()(val) */
-rb_snum_t
-attr_sp_inc_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putspecialobject(value_type)()(val) */
-rb_num_t
-attr_width_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ putspecialobject(value_type)()(val) */
-bool
-attr_zjit_profile_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ dupstring(str)()(val) */
-enum ruby_vminsn_type
-attr_bin_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return BIN(dupstring);
-}
-
-/* attr bool handles_sp @ dupstring(str)()(val) */
-bool
-attr_handles_sp_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return false;
-}
-
-/* attr bool leaf @ dupstring(str)()(val) */
-bool
-attr_leaf_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return true;
-}
-
-/* attr const char* name @ dupstring(str)()(val) */
-const char*
-attr_name_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return insn_name(BIN(dupstring));
-}
-
-/* attr rb_num_t open @ dupstring(str)()(val) */
-rb_num_t
-attr_open_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ dupstring(str)()(val) */
-rb_num_t
-attr_popn_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ dupstring(str)()(val) */
-rb_num_t
-attr_retn_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ dupstring(str)()(val) */
-rb_snum_t
-attr_sp_inc_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ dupstring(str)()(val) */
-rb_num_t
-attr_width_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ dupstring(str)()(val) */
-bool
-attr_zjit_profile_dupstring(MAYBE_UNUSED(VALUE str))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ dupchilledstring(str)()(val) */
-enum ruby_vminsn_type
-attr_bin_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return BIN(dupchilledstring);
-}
-
-/* attr bool handles_sp @ dupchilledstring(str)()(val) */
-bool
-attr_handles_sp_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return false;
-}
-
-/* attr bool leaf @ dupchilledstring(str)()(val) */
-bool
-attr_leaf_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return true;
-}
-
-/* attr const char* name @ dupchilledstring(str)()(val) */
-const char*
-attr_name_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return insn_name(BIN(dupchilledstring));
-}
-
-/* attr rb_num_t open @ dupchilledstring(str)()(val) */
-rb_num_t
-attr_open_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ dupchilledstring(str)()(val) */
-rb_num_t
-attr_popn_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ dupchilledstring(str)()(val) */
-rb_num_t
-attr_retn_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ dupchilledstring(str)()(val) */
-rb_snum_t
-attr_sp_inc_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ dupchilledstring(str)()(val) */
-rb_num_t
-attr_width_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ dupchilledstring(str)()(val) */
-bool
-attr_zjit_profile_dupchilledstring(MAYBE_UNUSED(VALUE str))
-{
-    return false;
-}
-
 /* attr enum ruby_vminsn_type bin @ concatstrings(num)(...)(val) */
 enum ruby_vminsn_type
 attr_bin_concatstrings(MAYBE_UNUSED(rb_num_t num))
@@ -3879,7 +5319,7 @@ attr_leaf_concatstrings(MAYBE_UNUSED(rb_num_t num))
     return
 #line 401 "insns.def"
 false;
-#line 3883 "insns_info.inc"
+#line 5323 "insns_info.inc"
 }
 
 /* attr const char* name @ concatstrings(num)(...)(val) */
@@ -3917,7 +5357,7 @@ attr_sp_inc_concatstrings(MAYBE_UNUSED(rb_num_t num))
     return
 #line 402 "insns.def"
 1 - (rb_snum_t)num;
-#line 3921 "insns_info.inc"
+#line 5361 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ concatstrings(num)(...)(val) */
@@ -4034,7 +5474,7 @@ attr_leaf_toregexp(
     return
 #line 428 "insns.def"
 false;
-#line 4038 "insns_info.inc"
+#line 5478 "insns_info.inc"
 }
 
 /* attr const char* name @ toregexp(opt, cnt)(...)(val) */
@@ -4087,7 +5527,7 @@ attr_sp_inc_toregexp(
     return
 #line 429 "insns.def"
 1 - (rb_snum_t)cnt;
-#line 4091 "insns_info.inc"
+#line 5531 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ toregexp(opt, cnt)(...)(val) */
@@ -4131,7 +5571,7 @@ attr_leaf_intern(void)
     return
 #line 442 "insns.def"
 false;
-#line 4135 "insns_info.inc"
+#line 5575 "insns_info.inc"
 }
 
 /* attr const char* name @ intern()(str)(sym) */
@@ -4239,7 +5679,7 @@ attr_sp_inc_newarray(MAYBE_UNUSED(rb_num_t num))
     return
 #line 453 "insns.def"
 1 - (rb_snum_t)num;
-#line 4243 "insns_info.inc"
+#line 5683 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ newarray(num)(...)(val) */
@@ -4486,7 +5926,7 @@ attr_handles_sp_expandarray(
     return
 #line 508 "insns.def"
 true;
-#line 4490 "insns_info.inc"
+#line 5930 "insns_info.inc"
 }
 
 /* attr bool leaf @ expandarray(num, flag)(..., ary)(...) */
@@ -4499,7 +5939,7 @@ attr_leaf_expandarray(
     return
 #line 509 "insns.def"
 false;
-#line 4503 "insns_info.inc"
+#line 5943 "insns_info.inc"
 }
 
 /* attr const char* name @ expandarray(num, flag)(..., ary)(...) */
@@ -4552,7 +5992,7 @@ attr_sp_inc_expandarray(
     return
 #line 510 "insns.def"
 (rb_snum_t)num - 1 + (flag & 1 ? 1 : 0);
-#line 4556 "insns_info.inc"
+#line 5996 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ expandarray(num, flag)(..., ary)(...) */
@@ -4572,7 +6012,10 @@ attr_zjit_profile_expandarray(
     MAYBE_UNUSED(rb_num_t flag)
 )
 {
-    return false;
+    return
+#line 511 "insns.def"
+true;
+#line 6019 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ concatarray()(ary1, ary2)(ary) */
@@ -4594,9 +6037,9 @@ bool
 attr_leaf_concatarray(void)
 {
     return
-#line 523 "insns.def"
+#line 524 "insns.def"
 false;
-#line 4600 "insns_info.inc"
+#line 6043 "insns_info.inc"
 }
 
 /* attr const char* name @ concatarray()(ary1, ary2)(ary) */
@@ -4667,9 +6110,9 @@ bool
 attr_leaf_concattoarray(void)
 {
     return
-#line 537 "insns.def"
+#line 538 "insns.def"
 false;
-#line 4673 "insns_info.inc"
+#line 6116 "insns_info.inc"
 }
 
 /* attr const char* name @ concattoarray()(ary1, ary2)(ary) */
@@ -4775,9 +6218,9 @@ rb_snum_t
 attr_sp_inc_pushtoarray(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 548 "insns.def"
+#line 549 "insns.def"
 -(rb_snum_t)num;
-#line 4781 "insns_info.inc"
+#line 6224 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ pushtoarray(num)(...)(val) */
@@ -4813,9 +6256,9 @@ bool
 attr_leaf_splatarray(MAYBE_UNUSED(VALUE flag))
 {
     return
-#line 560 "insns.def"
+#line 561 "insns.def"
 false;
-#line 4819 "insns_info.inc"
+#line 6262 "insns_info.inc"
 }
 
 /* attr const char* name @ splatarray(flag)(ary)(obj) */
@@ -4886,9 +6329,9 @@ bool
 attr_leaf_splatkw(void)
 {
     return
-#line 571 "insns.def"
+#line 572 "insns.def"
 false;
-#line 4892 "insns_info.inc"
+#line 6335 "insns_info.inc"
 }
 
 /* attr const char* name @ splatkw()(hash, block)(obj, block) */
@@ -4937,85 +6380,6 @@ attr_width_splatkw(void)
 bool
 attr_zjit_profile_splatkw(void)
 {
-    return
-#line 572 "insns.def"
-true;
-#line 4944 "insns_info.inc"
-}
-
-/* attr enum ruby_vminsn_type bin @ newhash(num)(...)(val) */
-enum ruby_vminsn_type
-attr_bin_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return BIN(newhash);
-}
-
-/* attr bool handles_sp @ newhash(num)(...)(val) */
-bool
-attr_handles_sp_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return false;
-}
-
-/* attr bool leaf @ newhash(num)(...)(val) */
-bool
-attr_leaf_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return
-#line 588 "insns.def"
-false;
-#line 4968 "insns_info.inc"
-}
-
-/* attr const char* name @ newhash(num)(...)(val) */
-const char*
-attr_name_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return insn_name(BIN(newhash));
-}
-
-/* attr rb_num_t open @ newhash(num)(...)(val) */
-rb_num_t
-attr_open_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ newhash(num)(...)(val) */
-rb_num_t
-attr_popn_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ newhash(num)(...)(val) */
-rb_num_t
-attr_retn_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ newhash(num)(...)(val) */
-rb_snum_t
-attr_sp_inc_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return
-#line 589 "insns.def"
-1 - (rb_snum_t)num;
-#line 5006 "insns_info.inc"
-}
-
-/* attr rb_num_t width @ newhash(num)(...)(val) */
-rb_num_t
-attr_width_newhash(MAYBE_UNUSED(rb_num_t num))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ newhash(num)(...)(val) */
-bool
-attr_zjit_profile_newhash(MAYBE_UNUSED(rb_num_t num))
-{
     return false;
 }
 
@@ -5040,7 +6404,7 @@ attr_leaf_newrange(MAYBE_UNUSED(rb_num_t flag))
     return
 #line 608 "insns.def"
 false;
-#line 5044 "insns_info.inc"
+#line 6408 "insns_info.inc"
 }
 
 /* attr const char* name @ newrange(flag)(low, high)(val) */
@@ -5089,147 +6453,10 @@ attr_width_newrange(MAYBE_UNUSED(rb_num_t flag))
 bool
 attr_zjit_profile_newrange(MAYBE_UNUSED(rb_num_t flag))
 {
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ pop()(val)() */
-enum ruby_vminsn_type
-attr_bin_pop(void)
-{
-    return BIN(pop);
-}
-
-/* attr bool handles_sp @ pop()(val)() */
-bool
-attr_handles_sp_pop(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ pop()(val)() */
-bool
-attr_leaf_pop(void)
-{
-    return true;
-}
-
-/* attr const char* name @ pop()(val)() */
-const char*
-attr_name_pop(void)
-{
-    return insn_name(BIN(pop));
-}
-
-/* attr rb_num_t open @ pop()(val)() */
-rb_num_t
-attr_open_pop(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ pop()(val)() */
-rb_num_t
-attr_popn_pop(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ pop()(val)() */
-rb_num_t
-attr_retn_pop(void)
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ pop()(val)() */
-rb_snum_t
-attr_sp_inc_pop(void)
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ pop()(val)() */
-rb_num_t
-attr_width_pop(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ pop()(val)() */
-bool
-attr_zjit_profile_pop(void)
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ dup()(val)(val1, val2) */
-enum ruby_vminsn_type
-attr_bin_dup(void)
-{
-    return BIN(dup);
-}
-
-/* attr bool handles_sp @ dup()(val)(val1, val2) */
-bool
-attr_handles_sp_dup(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ dup()(val)(val1, val2) */
-bool
-attr_leaf_dup(void)
-{
-    return true;
-}
-
-/* attr const char* name @ dup()(val)(val1, val2) */
-const char*
-attr_name_dup(void)
-{
-    return insn_name(BIN(dup));
-}
-
-/* attr rb_num_t open @ dup()(val)(val1, val2) */
-rb_num_t
-attr_open_dup(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ dup()(val)(val1, val2) */
-rb_num_t
-attr_popn_dup(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ dup()(val)(val1, val2) */
-rb_num_t
-attr_retn_dup(void)
-{
-    return 2;
-}
-
-/* attr rb_snum_t sp_inc @ dup()(val)(val1, val2) */
-rb_snum_t
-attr_sp_inc_dup(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ dup()(val)(val1, val2) */
-rb_num_t
-attr_width_dup(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ dup()(val)(val1, val2) */
-bool
-attr_zjit_profile_dup(void)
-{
-    return false;
+    return
+#line 609 "insns.def"
+true;
+#line 6460 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ dupn(n)(...)(...) */
@@ -5286,9 +6513,9 @@ rb_snum_t
 attr_sp_inc_dupn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 644 "insns.def"
+#line 645 "insns.def"
 n;
-#line 5292 "insns_info.inc"
+#line 6519 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ dupn(n)(...)(...) */
@@ -5429,9 +6656,9 @@ rb_snum_t
 attr_sp_inc_opt_reverse(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 668 "insns.def"
+#line 669 "insns.def"
 0;
-#line 5435 "insns_info.inc"
+#line 6662 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_reverse(n)(...)(...) */
@@ -5502,9 +6729,9 @@ rb_snum_t
 attr_sp_inc_topn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 698 "insns.def"
+#line 699 "insns.def"
 1;
-#line 5508 "insns_info.inc"
+#line 6735 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ topn(n)(...)(val) */
@@ -5575,9 +6802,9 @@ rb_snum_t
 attr_sp_inc_setn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 709 "insns.def"
+#line 710 "insns.def"
 0;
-#line 5581 "insns_info.inc"
+#line 6808 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ setn(n)(..., val)(val) */
@@ -5648,9 +6875,9 @@ rb_snum_t
 attr_sp_inc_adjuststack(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 720 "insns.def"
+#line 721 "insns.def"
 -(rb_snum_t)n;
-#line 5654 "insns_info.inc"
+#line 6881 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ adjuststack(n)(...)(...) */
@@ -5698,9 +6925,9 @@ attr_leaf_defined(
 )
 {
     return
-#line 735 "insns.def"
+#line 736 "insns.def"
 leafness_of_defined(op_type);
-#line 5704 "insns_info.inc"
+#line 6931 "insns_info.inc"
 }
 
 /* attr const char* name @ defined(op_type, obj, pushval)(v)(val) */
@@ -5811,9 +7038,9 @@ attr_leaf_definedivar(
 )
 {
     return
-#line 749 "insns.def"
+#line 750 "insns.def"
 false;
-#line 5817 "insns_info.inc"
+#line 7044 "insns_info.inc"
 }
 
 /* attr const char* name @ definedivar(id, ic, pushval)()(val) */
@@ -5891,9 +7118,9 @@ attr_zjit_profile_definedivar(
 )
 {
     return
-#line 750 "insns.def"
+#line 751 "insns.def"
 true;
-#line 5897 "insns_info.inc"
+#line 7124 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ checkmatch(flag)(target, pattern)(result) */
@@ -5915,9 +7142,9 @@ bool
 attr_leaf_checkmatch(MAYBE_UNUSED(rb_num_t flag))
 {
     return
-#line 770 "insns.def"
+#line 771 "insns.def"
 leafness_of_checkmatch(flag);
-#line 5921 "insns_info.inc"
+#line 7148 "insns_info.inc"
 }
 
 /* attr const char* name @ checkmatch(flag)(target, pattern)(result) */
@@ -6139,216 +7366,6 @@ attr_zjit_profile_checktype(MAYBE_UNUSED(rb_num_t type))
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-enum ruby_vminsn_type
-attr_bin_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return BIN(defineclass);
-}
-
-/* attr bool handles_sp @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-bool
-attr_handles_sp_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return true;
-}
-
-/* attr bool leaf @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-bool
-attr_leaf_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return false;
-}
-
-/* attr const char* name @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-const char*
-attr_name_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return insn_name(BIN(defineclass));
-}
-
-/* attr rb_num_t open @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-rb_num_t
-attr_open_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return 3;
-}
-
-/* attr rb_num_t popn @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-rb_num_t
-attr_popn_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return 2;
-}
-
-/* attr rb_num_t retn @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-rb_num_t
-attr_retn_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-rb_snum_t
-attr_sp_inc_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-rb_num_t
-attr_width_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return 4;
-}
-
-/* attr bool zjit_profile @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
-bool
-attr_zjit_profile_defineclass(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ class_iseq),
-    MAYBE_UNUSED(rb_num_t flags)
-)
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ definemethod(id, iseq)()() */
-enum ruby_vminsn_type
-attr_bin_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return BIN(definemethod);
-}
-
-/* attr bool handles_sp @ definemethod(id, iseq)()() */
-bool
-attr_handles_sp_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return true;
-}
-
-/* attr bool leaf @ definemethod(id, iseq)()() */
-bool
-attr_leaf_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return false;
-}
-
-/* attr const char* name @ definemethod(id, iseq)()() */
-const char*
-attr_name_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return insn_name(BIN(definemethod));
-}
-
-/* attr rb_num_t open @ definemethod(id, iseq)()() */
-rb_num_t
-attr_open_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return 2;
-}
-
-/* attr rb_num_t popn @ definemethod(id, iseq)()() */
-rb_num_t
-attr_popn_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ definemethod(id, iseq)()() */
-rb_num_t
-attr_retn_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ definemethod(id, iseq)()() */
-rb_snum_t
-attr_sp_inc_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return 0;
-}
-
-/* attr rb_num_t width @ definemethod(id, iseq)()() */
-rb_num_t
-attr_width_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return 3;
-}
-
-/* attr bool zjit_profile @ definemethod(id, iseq)()() */
-bool
-attr_zjit_profile_definemethod(
-    MAYBE_UNUSED(ID id),
-    MAYBE_UNUSED(ISEQ iseq)
-)
-{
-    return false;
-}
-
 /* attr enum ruby_vminsn_type bin @ definesmethod(id, iseq)(obj)() */
 enum ruby_vminsn_type
 attr_bin_definesmethod(
@@ -6449,125 +7466,6 @@ attr_zjit_profile_definesmethod(
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ send(cd, blockiseq)(...)(val) */
-enum ruby_vminsn_type
-attr_bin_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return BIN(send);
-}
-
-/* attr rb_snum_t comptime_sp_inc @ send(cd, blockiseq)(...)(val) */
-rb_snum_t
-attr_comptime_sp_inc_send(
-    MAYBE_UNUSED(CALL_INFO ci),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return
-#line 860 "insns.def"
-sp_inc_of_sendish(ci);
-#line 6473 "insns_info.inc"
-}
-
-/* attr bool handles_sp @ send(cd, blockiseq)(...)(val) */
-bool
-attr_handles_sp_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return true;
-}
-
-/* attr bool leaf @ send(cd, blockiseq)(...)(val) */
-bool
-attr_leaf_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return false;
-}
-
-/* attr const char* name @ send(cd, blockiseq)(...)(val) */
-const char*
-attr_name_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return insn_name(BIN(send));
-}
-
-/* attr rb_num_t open @ send(cd, blockiseq)(...)(val) */
-rb_num_t
-attr_open_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return 2;
-}
-
-/* attr rb_num_t popn @ send(cd, blockiseq)(...)(val) */
-rb_num_t
-attr_popn_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ send(cd, blockiseq)(...)(val) */
-rb_num_t
-attr_retn_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ send(cd, blockiseq)(...)(val) */
-rb_snum_t
-attr_sp_inc_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return
-#line 859 "insns.def"
-sp_inc_of_sendish(cd->ci);
-#line 6546 "insns_info.inc"
-}
-
-/* attr rb_num_t width @ send(cd, blockiseq)(...)(val) */
-rb_num_t
-attr_width_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return 3;
-}
-
-/* attr bool zjit_profile @ send(cd, blockiseq)(...)(val) */
-bool
-attr_zjit_profile_send(
-    MAYBE_UNUSED(CALL_DATA cd),
-    MAYBE_UNUSED(ISEQ blockiseq)
-)
-{
-    return
-#line 858 "insns.def"
-true;
-#line 6569 "insns_info.inc"
-}
-
 /* attr enum ruby_vminsn_type bin @ sendforward(cd, blockiseq)(...)(val) */
 enum ruby_vminsn_type
 attr_bin_sendforward(
@@ -6586,9 +7484,9 @@ attr_comptime_sp_inc_sendforward(
 )
 {
     return
-#line 879 "insns.def"
+#line 880 "insns.def"
 sp_inc_of_sendish(ci);
-#line 6592 "insns_info.inc"
+#line 7490 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ sendforward(cd, blockiseq)(...)(val) */
@@ -6659,9 +7557,9 @@ attr_sp_inc_sendforward(
 )
 {
     return
-#line 878 "insns.def"
+#line 879 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 6665 "insns_info.inc"
+#line 7563 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ sendforward(cd, blockiseq)(...)(val) */
@@ -6682,95 +7580,6 @@ attr_zjit_profile_sendforward(
 )
 {
     return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ opt_send_without_block(cd)(...)(val) */
-enum ruby_vminsn_type
-attr_bin_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return BIN(opt_send_without_block);
-}
-
-/* attr rb_snum_t comptime_sp_inc @ opt_send_without_block(cd)(...)(val) */
-rb_snum_t
-attr_comptime_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_INFO ci))
-{
-    return
-#line 908 "insns.def"
-sp_inc_of_sendish(ci);
-#line 6702 "insns_info.inc"
-}
-
-/* attr bool handles_sp @ opt_send_without_block(cd)(...)(val) */
-bool
-attr_handles_sp_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return
-#line 906 "insns.def"
-true;
-#line 6712 "insns_info.inc"
-}
-
-/* attr bool leaf @ opt_send_without_block(cd)(...)(val) */
-bool
-attr_leaf_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return ! attr_handles_sp_opt_send_without_block(cd);
-}
-
-/* attr const char* name @ opt_send_without_block(cd)(...)(val) */
-const char*
-attr_name_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return insn_name(BIN(opt_send_without_block));
-}
-
-/* attr rb_num_t open @ opt_send_without_block(cd)(...)(val) */
-rb_num_t
-attr_open_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ opt_send_without_block(cd)(...)(val) */
-rb_num_t
-attr_popn_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ opt_send_without_block(cd)(...)(val) */
-rb_num_t
-attr_retn_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ opt_send_without_block(cd)(...)(val) */
-rb_snum_t
-attr_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return
-#line 907 "insns.def"
-sp_inc_of_sendish(cd->ci);
-#line 6757 "insns_info.inc"
-}
-
-/* attr rb_num_t width @ opt_send_without_block(cd)(...)(val) */
-rb_num_t
-attr_width_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ opt_send_without_block(cd)(...)(val) */
-bool
-attr_zjit_profile_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return
-#line 905 "insns.def"
-true;
-#line 6774 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_new(cd, dst)()() */
@@ -6801,9 +7610,9 @@ attr_leaf_opt_new(
 )
 {
     return
-#line 926 "insns.def"
+#line 929 "insns.def"
 false;
-#line 6807 "insns_info.inc"
+#line 7616 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_new(cd, dst)()() */
@@ -6895,9 +7704,9 @@ bool
 attr_leaf_objtostring(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 952 "insns.def"
+#line 979 "insns.def"
 false;
-#line 6901 "insns_info.inc"
+#line 7710 "insns_info.inc"
 }
 
 /* attr const char* name @ objtostring(cd)(recv)(val) */
@@ -6947,9 +7756,9 @@ bool
 attr_zjit_profile_objtostring(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 953 "insns.def"
+#line 980 "insns.def"
 true;
-#line 6953 "insns_info.inc"
+#line 7762 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ary_freeze(ary, cd)()(val) */
@@ -7320,9 +8129,9 @@ bool
 attr_zjit_profile_opt_nil_p(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1012 "insns.def"
+#line 1039 "insns.def"
 true;
-#line 7326 "insns_info.inc"
+#line 8135 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_str_uminus(str, cd)()(val) */
@@ -7445,9 +8254,9 @@ attr_comptime_sp_inc_opt_duparray_send(
 )
 {
     return
-#line 1046 "insns.def"
+#line 1073 "insns.def"
 1 - (rb_snum_t)argc;
-#line 7451 "insns_info.inc"
+#line 8260 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -7470,9 +8279,9 @@ attr_leaf_opt_duparray_send(
 )
 {
     return
-#line 1044 "insns.def"
+#line 1071 "insns.def"
 false;
-#line 7476 "insns_info.inc"
+#line 8285 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -7528,9 +8337,9 @@ attr_sp_inc_opt_duparray_send(
 )
 {
     return
-#line 1045 "insns.def"
+#line 1072 "insns.def"
 1 - (rb_snum_t)argc;
-#line 7534 "insns_info.inc"
+#line 8343 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -7573,9 +8382,9 @@ attr_comptime_sp_inc_opt_newarray_send(
 )
 {
     return
-#line 1068 "insns.def"
+#line 1095 "insns.def"
 1 - (rb_snum_t)num;
-#line 7579 "insns_info.inc"
+#line 8388 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ opt_newarray_send(num, method)(...)(val) */
@@ -7596,9 +8405,9 @@ attr_leaf_opt_newarray_send(
 )
 {
     return
-#line 1066 "insns.def"
+#line 1093 "insns.def"
 false;
-#line 7602 "insns_info.inc"
+#line 8411 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_newarray_send(num, method)(...)(val) */
@@ -7649,9 +8458,9 @@ attr_sp_inc_opt_newarray_send(
 )
 {
     return
-#line 1067 "insns.def"
+#line 1094 "insns.def"
 1 - (rb_snum_t)num;
-#line 7655 "insns_info.inc"
+#line 8464 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_newarray_send(num, method)(...)(val) */
@@ -7692,9 +8501,9 @@ attr_comptime_sp_inc_invokesuper(
 )
 {
     return
-#line 1101 "insns.def"
+#line 1128 "insns.def"
 sp_inc_of_sendish(ci);
-#line 7698 "insns_info.inc"
+#line 8507 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokesuper(cd, blockiseq)(...)(val) */
@@ -7765,9 +8574,9 @@ attr_sp_inc_invokesuper(
 )
 {
     return
-#line 1100 "insns.def"
+#line 1127 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 7771 "insns_info.inc"
+#line 8580 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokesuper(cd, blockiseq)(...)(val) */
@@ -7788,9 +8597,9 @@ attr_zjit_profile_invokesuper(
 )
 {
     return
-#line 1102 "insns.def"
+#line 1129 "insns.def"
 true;
-#line 7794 "insns_info.inc"
+#line 8603 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -7811,9 +8620,9 @@ attr_comptime_sp_inc_invokesuperforward(
 )
 {
     return
-#line 1136 "insns.def"
+#line 1165 "insns.def"
 sp_inc_of_sendish(ci);
-#line 7817 "insns_info.inc"
+#line 8626 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -7884,9 +8693,9 @@ attr_sp_inc_invokesuperforward(
 )
 {
     return
-#line 1135 "insns.def"
+#line 1164 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 7890 "insns_info.inc"
+#line 8699 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -7921,9 +8730,9 @@ rb_snum_t
 attr_comptime_sp_inc_invokeblock(MAYBE_UNUSED(CALL_INFO ci))
 {
     return
-#line 1164 "insns.def"
+#line 1195 "insns.def"
 sp_inc_of_invokeblock(ci);
-#line 7927 "insns_info.inc"
+#line 8736 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokeblock(cd)(...)(val) */
@@ -7931,9 +8740,9 @@ bool
 attr_handles_sp_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1162 "insns.def"
+#line 1193 "insns.def"
 true;
-#line 7937 "insns_info.inc"
+#line 8746 "insns_info.inc"
 }
 
 /* attr bool leaf @ invokeblock(cd)(...)(val) */
@@ -7976,9 +8785,9 @@ rb_snum_t
 attr_sp_inc_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1163 "insns.def"
+#line 1194 "insns.def"
 sp_inc_of_invokeblock(cd->ci);
-#line 7982 "insns_info.inc"
+#line 8791 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokeblock(cd)(...)(val) */
@@ -7993,85 +8802,9 @@ bool
 attr_zjit_profile_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1165 "insns.def"
+#line 1196 "insns.def"
 true;
-#line 7999 "insns_info.inc"
-}
-
-/* attr enum ruby_vminsn_type bin @ leave()(val)(val) */
-enum ruby_vminsn_type
-attr_bin_leave(void)
-{
-    return BIN(leave);
-}
-
-/* attr bool handles_sp @ leave()(val)(val) */
-bool
-attr_handles_sp_leave(void)
-{
-    return
-#line 1187 "insns.def"
-true;
-#line 8016 "insns_info.inc"
-}
-
-/* attr bool leaf @ leave()(val)(val) */
-bool
-attr_leaf_leave(void)
-{
-    return
-#line 1186 "insns.def"
-false;
-#line 8026 "insns_info.inc"
-}
-
-/* attr const char* name @ leave()(val)(val) */
-const char*
-attr_name_leave(void)
-{
-    return insn_name(BIN(leave));
-}
-
-/* attr rb_num_t open @ leave()(val)(val) */
-rb_num_t
-attr_open_leave(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ leave()(val)(val) */
-rb_num_t
-attr_popn_leave(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ leave()(val)(val) */
-rb_num_t
-attr_retn_leave(void)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ leave()(val)(val) */
-rb_snum_t
-attr_sp_inc_leave(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t width @ leave()(val)(val) */
-rb_num_t
-attr_width_leave(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ leave()(val)(val) */
-bool
-attr_zjit_profile_leave(void)
-{
-    return false;
+#line 8808 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ throw(throw_state)(throwobj)(val) */
@@ -8093,9 +8826,9 @@ bool
 attr_leaf_throw(MAYBE_UNUSED(rb_num_t throw_state))
 {
     return
-#line 1220 "insns.def"
+#line 1251 "insns.def"
 false;
-#line 8099 "insns_info.inc"
+#line 8832 "insns_info.inc"
 }
 
 /* attr const char* name @ throw(throw_state)(throwobj)(val) */
@@ -8147,225 +8880,6 @@ attr_zjit_profile_throw(MAYBE_UNUSED(rb_num_t throw_state))
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ jump(dst)()() */
-enum ruby_vminsn_type
-attr_bin_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return BIN(jump);
-}
-
-/* attr bool handles_sp @ jump(dst)()() */
-bool
-attr_handles_sp_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
-/* attr bool leaf @ jump(dst)()() */
-bool
-attr_leaf_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return
-#line 1238 "insns.def"
-false;
-#line 8172 "insns_info.inc"
-}
-
-/* attr const char* name @ jump(dst)()() */
-const char*
-attr_name_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return insn_name(BIN(jump));
-}
-
-/* attr rb_num_t open @ jump(dst)()() */
-rb_num_t
-attr_open_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ jump(dst)()() */
-rb_num_t
-attr_popn_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ jump(dst)()() */
-rb_num_t
-attr_retn_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ jump(dst)()() */
-rb_snum_t
-attr_sp_inc_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return 0;
-}
-
-/* attr rb_num_t width @ jump(dst)()() */
-rb_num_t
-attr_width_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ jump(dst)()() */
-bool
-attr_zjit_profile_jump(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ branchif(dst)(val)() */
-enum ruby_vminsn_type
-attr_bin_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return BIN(branchif);
-}
-
-/* attr bool handles_sp @ branchif(dst)(val)() */
-bool
-attr_handles_sp_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
-/* attr bool leaf @ branchif(dst)(val)() */
-bool
-attr_leaf_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return
-#line 1251 "insns.def"
-false;
-#line 8245 "insns_info.inc"
-}
-
-/* attr const char* name @ branchif(dst)(val)() */
-const char*
-attr_name_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return insn_name(BIN(branchif));
-}
-
-/* attr rb_num_t open @ branchif(dst)(val)() */
-rb_num_t
-attr_open_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ branchif(dst)(val)() */
-rb_num_t
-attr_popn_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ branchif(dst)(val)() */
-rb_num_t
-attr_retn_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ branchif(dst)(val)() */
-rb_snum_t
-attr_sp_inc_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ branchif(dst)(val)() */
-rb_num_t
-attr_width_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ branchif(dst)(val)() */
-bool
-attr_zjit_profile_branchif(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ branchunless(dst)(val)() */
-enum ruby_vminsn_type
-attr_bin_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return BIN(branchunless);
-}
-
-/* attr bool handles_sp @ branchunless(dst)(val)() */
-bool
-attr_handles_sp_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
-/* attr bool leaf @ branchunless(dst)(val)() */
-bool
-attr_leaf_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return
-#line 1266 "insns.def"
-false;
-#line 8318 "insns_info.inc"
-}
-
-/* attr const char* name @ branchunless(dst)(val)() */
-const char*
-attr_name_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return insn_name(BIN(branchunless));
-}
-
-/* attr rb_num_t open @ branchunless(dst)(val)() */
-rb_num_t
-attr_open_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ branchunless(dst)(val)() */
-rb_num_t
-attr_popn_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ branchunless(dst)(val)() */
-rb_num_t
-attr_retn_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ branchunless(dst)(val)() */
-rb_snum_t
-attr_sp_inc_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ branchunless(dst)(val)() */
-rb_num_t
-attr_width_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ branchunless(dst)(val)() */
-bool
-attr_zjit_profile_branchunless(MAYBE_UNUSED(OFFSET dst))
-{
-    return false;
-}
-
 /* attr enum ruby_vminsn_type bin @ branchnil(dst)(val)() */
 enum ruby_vminsn_type
 attr_bin_branchnil(MAYBE_UNUSED(OFFSET dst))
@@ -8385,9 +8899,9 @@ bool
 attr_leaf_branchnil(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1281 "insns.def"
+#line 1312 "insns.def"
 false;
-#line 8391 "insns_info.inc"
+#line 8905 "insns_info.inc"
 }
 
 /* attr const char* name @ branchnil(dst)(val)() */
@@ -8458,9 +8972,9 @@ bool
 attr_leaf_jump_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1295 "insns.def"
+#line 1326 "insns.def"
 true;
-#line 8464 "insns_info.inc"
+#line 8978 "insns_info.inc"
 }
 
 /* attr const char* name @ jump_without_ints(dst)()() */
@@ -8531,9 +9045,9 @@ bool
 attr_leaf_branchif_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1306 "insns.def"
+#line 1337 "insns.def"
 true;
-#line 8537 "insns_info.inc"
+#line 9051 "insns_info.inc"
 }
 
 /* attr const char* name @ branchif_without_ints(dst)(val)() */
@@ -8604,9 +9118,9 @@ bool
 attr_leaf_branchunless_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1319 "insns.def"
+#line 1350 "insns.def"
 true;
-#line 8610 "insns_info.inc"
+#line 9124 "insns_info.inc"
 }
 
 /* attr const char* name @ branchunless_without_ints(dst)(val)() */
@@ -8677,9 +9191,9 @@ bool
 attr_leaf_branchnil_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1332 "insns.def"
+#line 1363 "insns.def"
 true;
-#line 8683 "insns_info.inc"
+#line 9197 "insns_info.inc"
 }
 
 /* attr const char* name @ branchnil_without_ints(dst)(val)() */
@@ -8731,101 +9245,101 @@ attr_zjit_profile_branchnil_without_ints(MAYBE_UNUSED(OFFSET dst))
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ once(iseq, ise)()(val) */
+/* attr enum ruby_vminsn_type bin @ once(iseq, once_storage)()(val) */
 enum ruby_vminsn_type
 attr_bin_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return BIN(once);
 }
 
-/* attr bool handles_sp @ once(iseq, ise)()(val) */
+/* attr bool handles_sp @ once(iseq, once_storage)()(val) */
 bool
 attr_handles_sp_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return true;
 }
 
-/* attr bool leaf @ once(iseq, ise)()(val) */
+/* attr bool leaf @ once(iseq, once_storage)()(val) */
 bool
 attr_leaf_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return false;
 }
 
-/* attr const char* name @ once(iseq, ise)()(val) */
+/* attr const char* name @ once(iseq, once_storage)()(val) */
 const char*
 attr_name_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return insn_name(BIN(once));
 }
 
-/* attr rb_num_t open @ once(iseq, ise)()(val) */
+/* attr rb_num_t open @ once(iseq, once_storage)()(val) */
 rb_num_t
 attr_open_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return 2;
 }
 
-/* attr rb_num_t popn @ once(iseq, ise)()(val) */
+/* attr rb_num_t popn @ once(iseq, once_storage)()(val) */
 rb_num_t
 attr_popn_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return 0;
 }
 
-/* attr rb_num_t retn @ once(iseq, ise)()(val) */
+/* attr rb_num_t retn @ once(iseq, once_storage)()(val) */
 rb_num_t
 attr_retn_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return 1;
 }
 
-/* attr rb_snum_t sp_inc @ once(iseq, ise)()(val) */
+/* attr rb_snum_t sp_inc @ once(iseq, once_storage)()(val) */
 rb_snum_t
 attr_sp_inc_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return 1;
 }
 
-/* attr rb_num_t width @ once(iseq, ise)()(val) */
+/* attr rb_num_t width @ once(iseq, once_storage)()(val) */
 rb_num_t
 attr_width_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return 3;
 }
 
-/* attr bool zjit_profile @ once(iseq, ise)()(val) */
+/* attr bool zjit_profile @ once(iseq, once_storage)()(val) */
 bool
 attr_zjit_profile_once(
     MAYBE_UNUSED(ISEQ iseq),
-    MAYBE_UNUSED(ISE ise)
+    MAYBE_UNUSED(VALUE once_storage)
 )
 {
     return false;
@@ -8909,9 +9423,9 @@ attr_sp_inc_opt_case_dispatch(
 )
 {
     return
-#line 1359 "insns.def"
+#line 1390 "insns.def"
 -1;
-#line 8915 "insns_info.inc"
+#line 9429 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_case_dispatch(hash, else_offset)(..., key)() */
@@ -8932,9 +9446,9 @@ attr_zjit_profile_opt_case_dispatch(
 )
 {
     return
-#line 1360 "insns.def"
+#line 1391 "insns.def"
 true;
-#line 8938 "insns_info.inc"
+#line 9452 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_plus(cd)(recv, obj)(val) */
@@ -9005,9 +9519,9 @@ bool
 attr_zjit_profile_opt_plus(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1377 "insns.def"
+#line 1408 "insns.def"
 true;
-#line 9011 "insns_info.inc"
+#line 9525 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_minus(cd)(recv, obj)(val) */
@@ -9078,9 +9592,9 @@ bool
 attr_zjit_profile_opt_minus(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1392 "insns.def"
+#line 1423 "insns.def"
 true;
-#line 9084 "insns_info.inc"
+#line 9598 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_mult(cd)(recv, obj)(val) */
@@ -9151,9 +9665,9 @@ bool
 attr_zjit_profile_opt_mult(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1407 "insns.def"
+#line 1438 "insns.def"
 true;
-#line 9157 "insns_info.inc"
+#line 9671 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_div(cd)(recv, obj)(val) */
@@ -9175,9 +9689,9 @@ bool
 attr_leaf_opt_div(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1424 "insns.def"
+#line 1455 "insns.def"
 false;
-#line 9181 "insns_info.inc"
+#line 9695 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_div(cd)(recv, obj)(val) */
@@ -9227,9 +9741,9 @@ bool
 attr_zjit_profile_opt_div(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1425 "insns.def"
+#line 1456 "insns.def"
 true;
-#line 9233 "insns_info.inc"
+#line 9747 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_mod(cd)(recv, obj)(val) */
@@ -9251,9 +9765,9 @@ bool
 attr_leaf_opt_mod(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1441 "insns.def"
+#line 1472 "insns.def"
 false;
-#line 9257 "insns_info.inc"
+#line 9771 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_mod(cd)(recv, obj)(val) */
@@ -9303,9 +9817,9 @@ bool
 attr_zjit_profile_opt_mod(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1442 "insns.def"
+#line 1473 "insns.def"
 true;
-#line 9309 "insns_info.inc"
+#line 9823 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_eq(cd)(recv, obj)(val) */
@@ -9376,9 +9890,9 @@ bool
 attr_zjit_profile_opt_eq(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1457 "insns.def"
+#line 1488 "insns.def"
 true;
-#line 9382 "insns_info.inc"
+#line 9896 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_neq(cd_eq, cd)(recv, obj)(val) */
@@ -9479,9 +9993,9 @@ attr_zjit_profile_opt_neq(
 )
 {
     return
-#line 1472 "insns.def"
+#line 1503 "insns.def"
 true;
-#line 9485 "insns_info.inc"
+#line 9999 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_lt(cd)(recv, obj)(val) */
@@ -9552,9 +10066,9 @@ bool
 attr_zjit_profile_opt_lt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1487 "insns.def"
+#line 1518 "insns.def"
 true;
-#line 9558 "insns_info.inc"
+#line 10072 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_le(cd)(recv, obj)(val) */
@@ -9625,9 +10139,9 @@ bool
 attr_zjit_profile_opt_le(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1502 "insns.def"
+#line 1533 "insns.def"
 true;
-#line 9631 "insns_info.inc"
+#line 10145 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_gt(cd)(recv, obj)(val) */
@@ -9698,9 +10212,9 @@ bool
 attr_zjit_profile_opt_gt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1517 "insns.def"
+#line 1548 "insns.def"
 true;
-#line 9704 "insns_info.inc"
+#line 10218 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ge(cd)(recv, obj)(val) */
@@ -9771,9 +10285,9 @@ bool
 attr_zjit_profile_opt_ge(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1532 "insns.def"
+#line 1563 "insns.def"
 true;
-#line 9777 "insns_info.inc"
+#line 10291 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ltlt(cd)(recv, obj)(val) */
@@ -9795,9 +10309,9 @@ bool
 attr_leaf_opt_ltlt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1550 "insns.def"
+#line 1581 "insns.def"
 false;
-#line 9801 "insns_info.inc"
+#line 10315 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_ltlt(cd)(recv, obj)(val) */
@@ -9847,9 +10361,9 @@ bool
 attr_zjit_profile_opt_ltlt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1551 "insns.def"
+#line 1582 "insns.def"
 true;
-#line 9853 "insns_info.inc"
+#line 10367 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_and(cd)(recv, obj)(val) */
@@ -9920,9 +10434,9 @@ bool
 attr_zjit_profile_opt_and(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1566 "insns.def"
+#line 1597 "insns.def"
 true;
-#line 9926 "insns_info.inc"
+#line 10440 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_or(cd)(recv, obj)(val) */
@@ -9993,85 +10507,9 @@ bool
 attr_zjit_profile_opt_or(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1581 "insns.def"
+#line 1612 "insns.def"
 true;
-#line 9999 "insns_info.inc"
-}
-
-/* attr enum ruby_vminsn_type bin @ opt_aref(cd)(recv, obj)(val) */
-enum ruby_vminsn_type
-attr_bin_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return BIN(opt_aref);
-}
-
-/* attr bool handles_sp @ opt_aref(cd)(recv, obj)(val) */
-bool
-attr_handles_sp_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return false;
-}
-
-/* attr bool leaf @ opt_aref(cd)(recv, obj)(val) */
-bool
-attr_leaf_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return
-#line 1600 "insns.def"
-false;
-#line 10023 "insns_info.inc"
-}
-
-/* attr const char* name @ opt_aref(cd)(recv, obj)(val) */
-const char*
-attr_name_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return insn_name(BIN(opt_aref));
-}
-
-/* attr rb_num_t open @ opt_aref(cd)(recv, obj)(val) */
-rb_num_t
-attr_open_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ opt_aref(cd)(recv, obj)(val) */
-rb_num_t
-attr_popn_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 2;
-}
-
-/* attr rb_num_t retn @ opt_aref(cd)(recv, obj)(val) */
-rb_num_t
-attr_retn_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ opt_aref(cd)(recv, obj)(val) */
-rb_snum_t
-attr_sp_inc_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ opt_aref(cd)(recv, obj)(val) */
-rb_num_t
-attr_width_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ opt_aref(cd)(recv, obj)(val) */
-bool
-attr_zjit_profile_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
-{
-    return
-#line 1601 "insns.def"
-true;
-#line 10075 "insns_info.inc"
+#line 10513 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_aset(cd)(recv, obj, set)(val) */
@@ -10093,9 +10531,9 @@ bool
 attr_leaf_opt_aset(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1618 "insns.def"
+#line 1649 "insns.def"
 false;
-#line 10099 "insns_info.inc"
+#line 10537 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_aset(cd)(recv, obj, set)(val) */
@@ -10145,9 +10583,9 @@ bool
 attr_zjit_profile_opt_aset(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1619 "insns.def"
+#line 1650 "insns.def"
 true;
-#line 10151 "insns_info.inc"
+#line 10589 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_length(cd)(recv)(val) */
@@ -10218,9 +10656,9 @@ bool
 attr_zjit_profile_opt_length(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1634 "insns.def"
+#line 1665 "insns.def"
 true;
-#line 10224 "insns_info.inc"
+#line 10662 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_size(cd)(recv)(val) */
@@ -10291,9 +10729,9 @@ bool
 attr_zjit_profile_opt_size(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1649 "insns.def"
+#line 1680 "insns.def"
 true;
-#line 10297 "insns_info.inc"
+#line 10735 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_empty_p(cd)(recv)(val) */
@@ -10364,9 +10802,9 @@ bool
 attr_zjit_profile_opt_empty_p(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1664 "insns.def"
+#line 1695 "insns.def"
 true;
-#line 10370 "insns_info.inc"
+#line 10808 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_succ(cd)(recv)(val) */
@@ -10437,9 +10875,9 @@ bool
 attr_zjit_profile_opt_succ(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1679 "insns.def"
+#line 1710 "insns.def"
 true;
-#line 10443 "insns_info.inc"
+#line 10881 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_not(cd)(recv)(val) */
@@ -10510,9 +10948,9 @@ bool
 attr_zjit_profile_opt_not(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1694 "insns.def"
+#line 1725 "insns.def"
 true;
-#line 10516 "insns_info.inc"
+#line 10954 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_regexpmatch2(cd)(obj2, obj1)(val) */
@@ -10534,9 +10972,9 @@ bool
 attr_leaf_opt_regexpmatch2(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1709 "insns.def"
+#line 1740 "insns.def"
 false;
-#line 10540 "insns_info.inc"
+#line 10978 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_regexpmatch2(cd)(obj2, obj1)(val) */
@@ -10586,9 +11024,9 @@ bool
 attr_zjit_profile_opt_regexpmatch2(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1710 "insns.def"
+#line 1741 "insns.def"
 true;
-#line 10592 "insns_info.inc"
+#line 11030 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ invokebuiltin(bf)(...)(val) */
@@ -10610,9 +11048,9 @@ bool
 attr_leaf_invokebuiltin(MAYBE_UNUSED(RB_BUILTIN bf))
 {
     return
-#line 1725 "insns.def"
+#line 1756 "insns.def"
 false;
-#line 10616 "insns_info.inc"
+#line 11054 "insns_info.inc"
 }
 
 /* attr const char* name @ invokebuiltin(bf)(...)(val) */
@@ -10648,9 +11086,9 @@ rb_snum_t
 attr_sp_inc_invokebuiltin(MAYBE_UNUSED(RB_BUILTIN bf))
 {
     return
-#line 1726 "insns.def"
+#line 1757 "insns.def"
 1 - bf->argc;
-#line 10654 "insns_info.inc"
+#line 11092 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokebuiltin(bf)(...)(val) */
@@ -10695,9 +11133,9 @@ attr_leaf_opt_invokebuiltin_delegate(
 )
 {
     return
-#line 1737 "insns.def"
+#line 1768 "insns.def"
 false;
-#line 10701 "insns_info.inc"
+#line 11139 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_invokebuiltin_delegate(bf, index)()(val) */
@@ -10798,9 +11236,9 @@ attr_leaf_opt_invokebuiltin_delegate_leave(
 )
 {
     return
-#line 1748 "insns.def"
+#line 1779 "insns.def"
 false;
-#line 10804 "insns_info.inc"
+#line 11242 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_invokebuiltin_delegate_leave(bf, index)()(val) */
@@ -10873,431 +11311,65 @@ attr_zjit_profile_opt_invokebuiltin_delegate_leave(
     return false;
 }
 
-/* attr enum ruby_vminsn_type bin @ getlocal_WC_0(idx)()(val) */
-enum ruby_vminsn_type
-attr_bin_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return BIN(getlocal_WC_0);
-}
-
-/* attr bool handles_sp @ getlocal_WC_0(idx)()(val) */
-bool
-attr_handles_sp_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr bool leaf @ getlocal_WC_0(idx)()(val) */
-bool
-attr_leaf_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return true;
-}
-
-/* attr const char* name @ getlocal_WC_0(idx)()(val) */
-const char*
-attr_name_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return insn_name(BIN(getlocal_WC_0));
-}
-
-/* attr rb_num_t open @ getlocal_WC_0(idx)()(val) */
-rb_num_t
-attr_open_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ getlocal_WC_0(idx)()(val) */
-rb_num_t
-attr_popn_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ getlocal_WC_0(idx)()(val) */
-rb_num_t
-attr_retn_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ getlocal_WC_0(idx)()(val) */
-rb_snum_t
-attr_sp_inc_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ getlocal_WC_0(idx)()(val) */
-rb_num_t
-attr_width_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ getlocal_WC_0(idx)()(val) */
-bool
-attr_zjit_profile_getlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ getlocal_WC_1(idx)()(val) */
-enum ruby_vminsn_type
-attr_bin_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return BIN(getlocal_WC_1);
-}
-
-/* attr bool handles_sp @ getlocal_WC_1(idx)()(val) */
-bool
-attr_handles_sp_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr bool leaf @ getlocal_WC_1(idx)()(val) */
-bool
-attr_leaf_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return true;
-}
-
-/* attr const char* name @ getlocal_WC_1(idx)()(val) */
-const char*
-attr_name_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return insn_name(BIN(getlocal_WC_1));
-}
-
-/* attr rb_num_t open @ getlocal_WC_1(idx)()(val) */
-rb_num_t
-attr_open_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ getlocal_WC_1(idx)()(val) */
-rb_num_t
-attr_popn_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ getlocal_WC_1(idx)()(val) */
-rb_num_t
-attr_retn_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ getlocal_WC_1(idx)()(val) */
-rb_snum_t
-attr_sp_inc_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ getlocal_WC_1(idx)()(val) */
-rb_num_t
-attr_width_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ getlocal_WC_1(idx)()(val) */
-bool
-attr_zjit_profile_getlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ setlocal_WC_0(idx)(val)() */
-enum ruby_vminsn_type
-attr_bin_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return BIN(setlocal_WC_0);
-}
-
-/* attr bool handles_sp @ setlocal_WC_0(idx)(val)() */
-bool
-attr_handles_sp_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr bool leaf @ setlocal_WC_0(idx)(val)() */
-bool
-attr_leaf_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return true;
-}
-
-/* attr const char* name @ setlocal_WC_0(idx)(val)() */
-const char*
-attr_name_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return insn_name(BIN(setlocal_WC_0));
-}
-
-/* attr rb_num_t open @ setlocal_WC_0(idx)(val)() */
-rb_num_t
-attr_open_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ setlocal_WC_0(idx)(val)() */
-rb_num_t
-attr_popn_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ setlocal_WC_0(idx)(val)() */
-rb_num_t
-attr_retn_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ setlocal_WC_0(idx)(val)() */
-rb_snum_t
-attr_sp_inc_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ setlocal_WC_0(idx)(val)() */
-rb_num_t
-attr_width_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ setlocal_WC_0(idx)(val)() */
-bool
-attr_zjit_profile_setlocal_WC_0(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ setlocal_WC_1(idx)(val)() */
-enum ruby_vminsn_type
-attr_bin_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return BIN(setlocal_WC_1);
-}
-
-/* attr bool handles_sp @ setlocal_WC_1(idx)(val)() */
-bool
-attr_handles_sp_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr bool leaf @ setlocal_WC_1(idx)(val)() */
-bool
-attr_leaf_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return true;
-}
-
-/* attr const char* name @ setlocal_WC_1(idx)(val)() */
-const char*
-attr_name_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return insn_name(BIN(setlocal_WC_1));
-}
-
-/* attr rb_num_t open @ setlocal_WC_1(idx)(val)() */
-rb_num_t
-attr_open_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t popn @ setlocal_WC_1(idx)(val)() */
-rb_num_t
-attr_popn_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 1;
-}
-
-/* attr rb_num_t retn @ setlocal_WC_1(idx)(val)() */
-rb_num_t
-attr_retn_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 0;
-}
-
-/* attr rb_snum_t sp_inc @ setlocal_WC_1(idx)(val)() */
-rb_snum_t
-attr_sp_inc_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return -1;
-}
-
-/* attr rb_num_t width @ setlocal_WC_1(idx)(val)() */
-rb_num_t
-attr_width_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return 2;
-}
-
-/* attr bool zjit_profile @ setlocal_WC_1(idx)(val)() */
-bool
-attr_zjit_profile_setlocal_WC_1(MAYBE_UNUSED(lindex_t idx))
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ putobject_INT2FIX_0_()()(val) */
-enum ruby_vminsn_type
-attr_bin_putobject_INT2FIX_0_(void)
-{
-    return BIN(putobject_INT2FIX_0_);
-}
-
-/* attr bool handles_sp @ putobject_INT2FIX_0_()()(val) */
-bool
-attr_handles_sp_putobject_INT2FIX_0_(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ putobject_INT2FIX_0_()()(val) */
-bool
-attr_leaf_putobject_INT2FIX_0_(void)
-{
-    return true;
-}
-
-/* attr const char* name @ putobject_INT2FIX_0_()()(val) */
-const char*
-attr_name_putobject_INT2FIX_0_(void)
-{
-    return insn_name(BIN(putobject_INT2FIX_0_));
-}
-
-/* attr rb_num_t open @ putobject_INT2FIX_0_()()(val) */
-rb_num_t
-attr_open_putobject_INT2FIX_0_(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ putobject_INT2FIX_0_()()(val) */
-rb_num_t
-attr_popn_putobject_INT2FIX_0_(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putobject_INT2FIX_0_()()(val) */
-rb_num_t
-attr_retn_putobject_INT2FIX_0_(void)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putobject_INT2FIX_0_()()(val) */
-rb_snum_t
-attr_sp_inc_putobject_INT2FIX_0_(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putobject_INT2FIX_0_()()(val) */
-rb_num_t
-attr_width_putobject_INT2FIX_0_(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ putobject_INT2FIX_0_()()(val) */
-bool
-attr_zjit_profile_putobject_INT2FIX_0_(void)
-{
-    return false;
-}
-
-/* attr enum ruby_vminsn_type bin @ putobject_INT2FIX_1_()()(val) */
-enum ruby_vminsn_type
-attr_bin_putobject_INT2FIX_1_(void)
-{
-    return BIN(putobject_INT2FIX_1_);
-}
-
-/* attr bool handles_sp @ putobject_INT2FIX_1_()()(val) */
-bool
-attr_handles_sp_putobject_INT2FIX_1_(void)
-{
-    return false;
-}
-
-/* attr bool leaf @ putobject_INT2FIX_1_()()(val) */
-bool
-attr_leaf_putobject_INT2FIX_1_(void)
-{
-    return true;
-}
-
-/* attr const char* name @ putobject_INT2FIX_1_()()(val) */
-const char*
-attr_name_putobject_INT2FIX_1_(void)
-{
-    return insn_name(BIN(putobject_INT2FIX_1_));
-}
-
-/* attr rb_num_t open @ putobject_INT2FIX_1_()()(val) */
-rb_num_t
-attr_open_putobject_INT2FIX_1_(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t popn @ putobject_INT2FIX_1_()()(val) */
-rb_num_t
-attr_popn_putobject_INT2FIX_1_(void)
-{
-    return 0;
-}
-
-/* attr rb_num_t retn @ putobject_INT2FIX_1_()()(val) */
-rb_num_t
-attr_retn_putobject_INT2FIX_1_(void)
-{
-    return 1;
-}
-
-/* attr rb_snum_t sp_inc @ putobject_INT2FIX_1_()()(val) */
-rb_snum_t
-attr_sp_inc_putobject_INT2FIX_1_(void)
-{
-    return 1;
-}
-
-/* attr rb_num_t width @ putobject_INT2FIX_1_()()(val) */
-rb_num_t
-attr_width_putobject_INT2FIX_1_(void)
-{
-    return 1;
-}
-
-/* attr bool zjit_profile @ putobject_INT2FIX_1_()()(val) */
-bool
-attr_zjit_profile_putobject_INT2FIX_1_(void)
-{
-    return false;
-}
-
 MAYBE_UNUSED(static bool insn_leaf(int insn, const VALUE *opes));
 static bool
 insn_leaf(int insn, const VALUE *opes)
 {
     switch (insn) {
+      case BIN(getlocal_WC_0):
+        return attr_leaf_getlocal_WC_0((lindex_t)opes[0]);
+      case BIN(getlocal_WC_1):
+        return attr_leaf_getlocal_WC_1((lindex_t)opes[0]);
+      case BIN(setlocal_WC_0):
+        return attr_leaf_setlocal_WC_0((lindex_t)opes[0]);
+      case BIN(setlocal_WC_1):
+        return attr_leaf_setlocal_WC_1((lindex_t)opes[0]);
+      case BIN(putobject_INT2FIX_0_):
+        return attr_leaf_putobject_INT2FIX_0_();
+      case BIN(putobject_INT2FIX_1_):
+        return attr_leaf_putobject_INT2FIX_1_();
+      case BIN(opt_send_without_block):
+        return attr_leaf_opt_send_without_block((CALL_DATA)opes[0]);
+      case BIN(putobject):
+        return attr_leaf_putobject((VALUE)opes[0]);
+      case BIN(putself):
+        return attr_leaf_putself();
+      case BIN(pop):
+        return attr_leaf_pop();
+      case BIN(leave):
+        return attr_leaf_leave();
+      case BIN(opt_getconstant_path):
+        return attr_leaf_opt_getconstant_path((IC)opes[0]);
+      case BIN(dupchilledstring):
+        return attr_leaf_dupchilledstring((VALUE)opes[0]);
+      case BIN(dupstring):
+        return attr_leaf_dupstring((VALUE)opes[0]);
+      case BIN(putnil):
+        return attr_leaf_putnil();
+      case BIN(branchunless):
+        return attr_leaf_branchunless((OFFSET)opes[0]);
+      case BIN(putspecialobject):
+        return attr_leaf_putspecialobject((rb_num_t)opes[0]);
+      case BIN(definemethod):
+        return attr_leaf_definemethod((ID)opes[0], (ISEQ)opes[1]);
+      case BIN(dup):
+        return attr_leaf_dup();
+      case BIN(opt_aref):
+        return attr_leaf_opt_aref((CALL_DATA)opes[0]);
+      case BIN(defineclass):
+        return attr_leaf_defineclass((ID)opes[0], (ISEQ)opes[1], (rb_num_t)opes[2]);
+      case BIN(branchif):
+        return attr_leaf_branchif((OFFSET)opes[0]);
+      case BIN(getinstancevariable):
+        return attr_leaf_getinstancevariable((ID)opes[0], (IVC)opes[1]);
+      case BIN(jump):
+        return attr_leaf_jump((OFFSET)opes[0]);
+      case BIN(setinstancevariable):
+        return attr_leaf_setinstancevariable((ID)opes[0], (IVC)opes[1]);
+      case BIN(send):
+        return attr_leaf_send((CALL_DATA)opes[0], (ISEQ)opes[1]);
+      case BIN(newhash):
+        return attr_leaf_newhash((rb_num_t)opes[0]);
       case BIN(nop):
         return attr_leaf_nop();
       case BIN(getlocal):
@@ -11314,16 +11386,10 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_getspecial((rb_num_t)opes[0], (rb_num_t)opes[1]);
       case BIN(setspecial):
         return attr_leaf_setspecial((rb_num_t)opes[0]);
-      case BIN(getinstancevariable):
-        return attr_leaf_getinstancevariable((ID)opes[0], (IVC)opes[1]);
-      case BIN(setinstancevariable):
-        return attr_leaf_setinstancevariable((ID)opes[0], (IVC)opes[1]);
       case BIN(getclassvariable):
         return attr_leaf_getclassvariable((ID)opes[0], (ICVARC)opes[1]);
       case BIN(setclassvariable):
         return attr_leaf_setclassvariable((ID)opes[0], (ICVARC)opes[1]);
-      case BIN(opt_getconstant_path):
-        return attr_leaf_opt_getconstant_path((IC)opes[0]);
       case BIN(getconstant):
         return attr_leaf_getconstant((ID)opes[0]);
       case BIN(setconstant):
@@ -11332,18 +11398,6 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_getglobal((ID)opes[0]);
       case BIN(setglobal):
         return attr_leaf_setglobal((ID)opes[0]);
-      case BIN(putnil):
-        return attr_leaf_putnil();
-      case BIN(putself):
-        return attr_leaf_putself();
-      case BIN(putobject):
-        return attr_leaf_putobject((VALUE)opes[0]);
-      case BIN(putspecialobject):
-        return attr_leaf_putspecialobject((rb_num_t)opes[0]);
-      case BIN(dupstring):
-        return attr_leaf_dupstring((VALUE)opes[0]);
-      case BIN(dupchilledstring):
-        return attr_leaf_dupchilledstring((VALUE)opes[0]);
       case BIN(concatstrings):
         return attr_leaf_concatstrings((rb_num_t)opes[0]);
       case BIN(anytostring):
@@ -11372,14 +11426,8 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_splatarray((VALUE)opes[0]);
       case BIN(splatkw):
         return attr_leaf_splatkw();
-      case BIN(newhash):
-        return attr_leaf_newhash((rb_num_t)opes[0]);
       case BIN(newrange):
         return attr_leaf_newrange((rb_num_t)opes[0]);
-      case BIN(pop):
-        return attr_leaf_pop();
-      case BIN(dup):
-        return attr_leaf_dup();
       case BIN(dupn):
         return attr_leaf_dupn((rb_num_t)opes[0]);
       case BIN(swap):
@@ -11402,18 +11450,10 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_checkkeyword((lindex_t)opes[0], (lindex_t)opes[1]);
       case BIN(checktype):
         return attr_leaf_checktype((rb_num_t)opes[0]);
-      case BIN(defineclass):
-        return attr_leaf_defineclass((ID)opes[0], (ISEQ)opes[1], (rb_num_t)opes[2]);
-      case BIN(definemethod):
-        return attr_leaf_definemethod((ID)opes[0], (ISEQ)opes[1]);
       case BIN(definesmethod):
         return attr_leaf_definesmethod((ID)opes[0], (ISEQ)opes[1]);
-      case BIN(send):
-        return attr_leaf_send((CALL_DATA)opes[0], (ISEQ)opes[1]);
       case BIN(sendforward):
         return attr_leaf_sendforward((CALL_DATA)opes[0], (ISEQ)opes[1]);
-      case BIN(opt_send_without_block):
-        return attr_leaf_opt_send_without_block((CALL_DATA)opes[0]);
       case BIN(opt_new):
         return attr_leaf_opt_new((CALL_DATA)opes[0], (OFFSET)opes[1]);
       case BIN(objtostring):
@@ -11438,16 +11478,8 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_invokesuperforward((CALL_DATA)opes[0], (ISEQ)opes[1]);
       case BIN(invokeblock):
         return attr_leaf_invokeblock((CALL_DATA)opes[0]);
-      case BIN(leave):
-        return attr_leaf_leave();
       case BIN(throw):
         return attr_leaf_throw((rb_num_t)opes[0]);
-      case BIN(jump):
-        return attr_leaf_jump((OFFSET)opes[0]);
-      case BIN(branchif):
-        return attr_leaf_branchif((OFFSET)opes[0]);
-      case BIN(branchunless):
-        return attr_leaf_branchunless((OFFSET)opes[0]);
       case BIN(branchnil):
         return attr_leaf_branchnil((OFFSET)opes[0]);
       case BIN(jump_without_ints):
@@ -11459,7 +11491,7 @@ insn_leaf(int insn, const VALUE *opes)
       case BIN(branchnil_without_ints):
         return attr_leaf_branchnil_without_ints((OFFSET)opes[0]);
       case BIN(once):
-        return attr_leaf_once((ISEQ)opes[0], (ISE)opes[1]);
+        return attr_leaf_once((ISEQ)opes[0], (VALUE)opes[1]);
       case BIN(opt_case_dispatch):
         return attr_leaf_opt_case_dispatch((CDHASH)opes[0], (OFFSET)opes[1]);
       case BIN(opt_plus):
@@ -11490,8 +11522,6 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_opt_and((CALL_DATA)opes[0]);
       case BIN(opt_or):
         return attr_leaf_opt_or((CALL_DATA)opes[0]);
-      case BIN(opt_aref):
-        return attr_leaf_opt_aref((CALL_DATA)opes[0]);
       case BIN(opt_aset):
         return attr_leaf_opt_aset((CALL_DATA)opes[0]);
       case BIN(opt_length):
@@ -11512,18 +11542,6 @@ insn_leaf(int insn, const VALUE *opes)
         return attr_leaf_opt_invokebuiltin_delegate((RB_BUILTIN)opes[0], (rb_num_t)opes[1]);
       case BIN(opt_invokebuiltin_delegate_leave):
         return attr_leaf_opt_invokebuiltin_delegate_leave((RB_BUILTIN)opes[0], (rb_num_t)opes[1]);
-      case BIN(getlocal_WC_0):
-        return attr_leaf_getlocal_WC_0((lindex_t)opes[0]);
-      case BIN(getlocal_WC_1):
-        return attr_leaf_getlocal_WC_1((lindex_t)opes[0]);
-      case BIN(setlocal_WC_0):
-        return attr_leaf_setlocal_WC_0((lindex_t)opes[0]);
-      case BIN(setlocal_WC_1):
-        return attr_leaf_setlocal_WC_1((lindex_t)opes[0]);
-      case BIN(putobject_INT2FIX_0_):
-        return attr_leaf_putobject_INT2FIX_0_();
-      case BIN(putobject_INT2FIX_1_):
-        return attr_leaf_putobject_INT2FIX_1_();
       default:
         return false;
     }
@@ -11536,20 +11554,20 @@ rb_snum_t
 comptime_insn_stack_increase_dispatch(enum ruby_vminsn_type insn, const VALUE *opes)
 {
     static const signed char t[] = {
-           0,    1,   -1,    1,   -1,    1,    1,   -1,
-           1,   -1,    1,   -1,    1,   -1,   -2,    1,
-          -1,    1,    1,    1,    1,    1,    1, -127,
-          -1, -127,    0, -127,   -1,    1,    1, -127,
-          -1,   -1, -127,    0,    0, -127,   -1,   -1,
-           1, -127,    0, -127, -127, -127, -127,    0,
-           1,   -1,    1,    0,   -1,    0,   -1, -127,
-        -127, -127,    0,    0,    1,    1,    1,    0,
-           1, -127, -127, -127, -127, -127,    0,    0,
-           0,   -1,   -1,   -1,    0,   -1,   -1,   -1,
-           1, -127,   -1,   -1,   -1,   -1,   -1,   -1,
-          -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
-          -1,   -2,    0,    0,    0,    0,    0,   -1,
-        -127,    1,    1,    1,    1,   -1,   -1,    1,
+           1,    1,   -1,   -1,    1,    1, -127,    1,
+           1,   -1,    0,    1,    1,    1,    1,   -1,
+           1,    0,    1,   -1,   -1,   -1,    1,    0,
+          -1, -127, -127,    0,    1,   -1,    1,   -1,
+           1,    1,   -1,    1,   -1,   -1,   -2,    1,
+          -1, -127,   -1, -127,    0, -127,   -1,    1,
+           1, -127,   -1,   -1, -127,    0,    0,   -1,
+        -127,    0, -127, -127, -127, -127,    0,    1,
+          -1,    1,    0,   -1, -127,    0,    0,    1,
+           1,    1,    0,    1, -127, -127, -127, -127,
+        -127,    0,   -1,    0,   -1,   -1,   -1,    1,
+        -127,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+          -1,   -1,   -1,   -1,   -1,   -1,   -1,   -2,
+           0,    0,    0,    0,    0,   -1, -127,    1,
            1,    0,    0,    0,    0,    0,    0,    0,
            0,    0,    0,    0,    0,    0,    0,    0,
            0,    0,    0,    0,    0,    0,    0,    0,
@@ -11570,7 +11588,7 @@ comptime_insn_stack_increase_dispatch(enum ruby_vminsn_type insn, const VALUE *o
            0,    0,    0,    0,    0,    0,    0,    0,
            0,    0,    0,    0,    0,    0,    0,    0,
            0,    0,    0,    0,    0,    0,    0,    0,
-           0,
+           0,    0,
 #endif
     };
     signed char c = t[insn];
@@ -11582,6 +11600,12 @@ comptime_insn_stack_increase_dispatch(enum ruby_vminsn_type insn, const VALUE *o
     else switch(insn) {
     default:
         UNREACHABLE;
+    case BIN(opt_send_without_block):
+        return attr_comptime_sp_inc_opt_send_without_block((CALL_INFO)(opes[0]));
+    case BIN(send):
+        return attr_comptime_sp_inc_send((CALL_INFO)(opes[0]), (ISEQ)(opes[1]));
+    case BIN(newhash):
+        return attr_sp_inc_newhash(NUM2LONG(opes[0]));
     case BIN(concatstrings):
         return attr_sp_inc_concatstrings(NUM2LONG(opes[0]));
     case BIN(toregexp):
@@ -11592,8 +11616,6 @@ comptime_insn_stack_increase_dispatch(enum ruby_vminsn_type insn, const VALUE *o
         return attr_sp_inc_expandarray(NUM2LONG(opes[0]), NUM2LONG(opes[1]));
     case BIN(pushtoarray):
         return attr_sp_inc_pushtoarray(NUM2LONG(opes[0]));
-    case BIN(newhash):
-        return attr_sp_inc_newhash(NUM2LONG(opes[0]));
     case BIN(dupn):
         return attr_sp_inc_dupn(NUM2LONG(opes[0]));
     case BIN(opt_reverse):
@@ -11604,12 +11626,8 @@ comptime_insn_stack_increase_dispatch(enum ruby_vminsn_type insn, const VALUE *o
         return attr_sp_inc_setn(NUM2LONG(opes[0]));
     case BIN(adjuststack):
         return attr_sp_inc_adjuststack(NUM2LONG(opes[0]));
-    case BIN(send):
-        return attr_comptime_sp_inc_send((CALL_INFO)(opes[0]), (ISEQ)(opes[1]));
     case BIN(sendforward):
         return attr_comptime_sp_inc_sendforward((CALL_INFO)(opes[0]), (ISEQ)(opes[1]));
-    case BIN(opt_send_without_block):
-        return attr_comptime_sp_inc_opt_send_without_block((CALL_INFO)(opes[0]));
     case BIN(opt_duparray_send):
         return attr_comptime_sp_inc_opt_duparray_send(opes[0], SYM2ID(opes[1]), NUM2LONG(opes[2]));
     case BIN(opt_newarray_send):

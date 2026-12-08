@@ -181,25 +181,12 @@ module Ruby::Prism
       location.cached_end_code_units_column(cache)
     end
 
-    # Delegates to [`leading_comments`](rdoc-ref:Location#leading_comments) of the associated location object.
-    #
-    #: () -> Array[Comment]
-    def leading_comments
-      location.leading_comments
-    end
-
-    # Delegates to [`trailing_comments`](rdoc-ref:Location#trailing_comments) of the associated location object.
-    #
-    #: () -> Array[Comment]
-    def trailing_comments
-      location.trailing_comments
-    end
-
-    # Delegates to [`comments`](rdoc-ref:Location#comments) of the associated location object.
+    # The comments attached to this node, ordered by start offset. Comments are
+    # only attached when the source is parsed with the attach_comments option.
     #
     #: () -> Array[Comment]
     def comments
-      location.comments
+      source.comments_for(node_id)
     end
 
     # :section:
@@ -391,14 +378,6 @@ module Ruby::Prism
       raise NoMethodError, "undefined method `compact_child_nodes' for #{inspect}"
     end
 
-    # Returns an array of child nodes and locations that could potentially have
-    # comments attached to them.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      raise NoMethodError, "undefined method `comment_targets' for #{inspect}"
-    end
-
     # Returns a string representation of the node.
     #
     #: () -> String
@@ -437,8 +416,12 @@ module Ruby::Prism
 
   # Represents the use of the `alias` keyword to alias a global variable.
   #
-  #     alias $foo $bar
-  #     ^^^^^^^^^^^^^^^
+  # ```rb
+  # alias $foo $bar
+  # ^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgJGZvbyAkYmFyCg)
   class AliasGlobalVariableNode < Node
     # @rbs @new_name: (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode)
     # @rbs @old_name: (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode)
@@ -446,7 +429,7 @@ module Ruby::Prism
 
     # Initialize a new AliasGlobalVariableNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) new_name, (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) old_name, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) new_name, (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) old_name, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, new_name, old_name, keyword_loc)
       @source = source
       @node_id = node_id
@@ -498,13 +481,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [new_name, old_name]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [new_name, old_name, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -561,8 +537,12 @@ module Ruby::Prism
     #
     # Represents the new name of the global variable that can be used after aliasing.
     #
-    #     alias $foo $bar
-    #           ^^^^
+    # ```rb
+    # alias $foo $bar
+    #       ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgJGZvbyAkYmFyCg)
     #
     #: () -> (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode)
     def new_name
@@ -574,8 +554,12 @@ module Ruby::Prism
     #
     # Represents the old name of the global variable that can be used before aliasing.
     #
-    #     alias $foo $bar
-    #                ^^^^
+    # ```rb
+    # alias $foo $bar
+    #            ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgJGZvbyAkYmFyCg)
     #
     #: () -> (GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode)
     def old_name
@@ -588,8 +572,12 @@ module Ruby::Prism
     #
     # The Location of the `alias` keyword.
     #
-    #     alias $foo $bar
-    #     ^^^^^
+    # ```rb
+    # alias $foo $bar
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgJGZvbyAkYmFyCg)
     #
     #: () -> Location
     def keyword_loc
@@ -632,8 +620,12 @@ module Ruby::Prism
 
   # Represents the use of the `alias` keyword to alias a method.
   #
-  #     alias foo bar
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # alias foo bar
+  # ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgZm9vIGJhcgo)
   class AliasMethodNode < Node
     # @rbs @new_name: (SymbolNode | InterpolatedSymbolNode)
     # @rbs @old_name: (SymbolNode | InterpolatedSymbolNode)
@@ -641,7 +633,7 @@ module Ruby::Prism
 
     # Initialize a new AliasMethodNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (SymbolNode | InterpolatedSymbolNode) new_name, (SymbolNode | InterpolatedSymbolNode) old_name, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (SymbolNode | InterpolatedSymbolNode) new_name, (SymbolNode | InterpolatedSymbolNode) old_name, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, new_name, old_name, keyword_loc)
       @source = source
       @node_id = node_id
@@ -693,13 +685,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [new_name, old_name]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [new_name, old_name, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -756,14 +741,18 @@ module Ruby::Prism
     #
     # Represents the new name of the method that will be aliased.
     #
-    #     alias foo bar
-    #           ^^^
+    # ```rb
+    # alias foo bar
+    #       ^^^
     #
-    #     alias :foo :bar
-    #           ^^^^
+    # alias :foo :bar
+    #       ^^^^
     #
-    #     alias :"#{foo}" :"#{bar}"
-    #           ^^^^^^^^^
+    # alias :"#{foo}" :"#{bar}"
+    #       ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgZm9vIGJhcgoKYWxpYXMgOmZvbyA6YmFyCgphbGlhcyA6IiN7Zm9vfSIgOiIje2Jhcn0iCg)
     #
     #: () -> (SymbolNode | InterpolatedSymbolNode)
     def new_name
@@ -775,14 +764,18 @@ module Ruby::Prism
     #
     # Represents the old name of the method that will be aliased.
     #
-    #     alias foo bar
-    #               ^^^
+    # ```rb
+    # alias foo bar
+    #           ^^^
     #
-    #     alias :foo :bar
-    #                ^^^^
+    # alias :foo :bar
+    #            ^^^^
     #
-    #     alias :"#{foo}" :"#{bar}"
-    #                     ^^^^^^^^^
+    # alias :"#{foo}" :"#{bar}"
+    #                 ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgZm9vIGJhcgoKYWxpYXMgOmZvbyA6YmFyCgphbGlhcyA6IiN7Zm9vfSIgOiIje2Jhcn0iCg)
     #
     #: () -> (SymbolNode | InterpolatedSymbolNode)
     def old_name
@@ -795,8 +788,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `alias` keyword.
     #
-    #     alias foo bar
-    #     ^^^^^
+    # ```rb
+    # alias foo bar
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YWxpYXMgZm9vIGJhcgo)
     #
     #: () -> Location
     def keyword_loc
@@ -839,8 +836,12 @@ module Ruby::Prism
 
   # Represents an alternation pattern in pattern matching.
   #
-  #     foo => bar | baz
-  #            ^^^^^^^^^
+  # ```rb
+  # foo => bar | baz
+  #        ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhciB8IGJhego)
   class AlternationPatternNode < Node
     # @rbs @left: Ruby::Prism::node
     # @rbs @right: Ruby::Prism::node
@@ -848,7 +849,7 @@ module Ruby::Prism
 
     # Initialize a new AlternationPatternNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, left, right, operator_loc)
       @source = source
       @node_id = node_id
@@ -900,13 +901,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [left, right]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [left, right, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -963,8 +957,12 @@ module Ruby::Prism
     #
     # Represents the left side of the expression.
     #
-    #     foo => bar | baz
-    #            ^^^
+    # ```rb
+    # foo => bar | baz
+    #        ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhciB8IGJhego)
     #
     #: () -> Ruby::Prism::node
     def left
@@ -976,8 +974,12 @@ module Ruby::Prism
     #
     # Represents the right side of the expression.
     #
-    #     foo => bar | baz
-    #                  ^^^
+    # ```rb
+    # foo => bar | baz
+    #              ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhciB8IGJhego)
     #
     #: () -> Ruby::Prism::node
     def right
@@ -990,8 +992,12 @@ module Ruby::Prism
     #
     # Represents the alternation operator Location.
     #
-    #     foo => bar | baz
-    #                ^
+    # ```rb
+    # foo => bar | baz
+    #            ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhciB8IGJhego)
     #
     #: () -> Location
     def operator_loc
@@ -1034,8 +1040,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&` operator or the `and` keyword.
   #
-  #     left and right
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # left and right
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBhbmQgcmlnaHQK)
   class AndNode < Node
     # @rbs @left: Ruby::Prism::node
     # @rbs @right: Ruby::Prism::node
@@ -1043,7 +1053,7 @@ module Ruby::Prism
 
     # Initialize a new AndNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, left, right, operator_loc)
       @source = source
       @node_id = node_id
@@ -1095,13 +1105,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [left, right]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [left, right, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -1158,11 +1161,15 @@ module Ruby::Prism
     #
     # Represents the left side of the expression. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     left and right
-    #     ^^^^
+    # ```rb
+    # left and right
+    # ^^^^
     #
-    #     1 && 2
-    #     ^
+    # 1 && 2
+    # ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBhbmQgcmlnaHQKCjEgJiYgMgo)
     #
     #: () -> Ruby::Prism::node
     def left
@@ -1174,11 +1181,15 @@ module Ruby::Prism
     #
     # Represents the right side of the expression.
     #
-    #     left && right
-    #             ^^^^^
+    # ```rb
+    # left && right
+    #         ^^^^^
     #
-    #     1 and 2
-    #           ^
+    # 1 and 2
+    #       ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCAmJiByaWdodAoKMSBhbmQgMgo)
     #
     #: () -> Ruby::Prism::node
     def right
@@ -1191,8 +1202,12 @@ module Ruby::Prism
     #
     # The Location of the `and` keyword or the `&&` operator.
     #
-    #     left and right
-    #          ^^^
+    # ```rb
+    # left and right
+    #      ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBhbmQgcmlnaHQK)
     #
     #: () -> Location
     def operator_loc
@@ -1235,14 +1250,18 @@ module Ruby::Prism
 
   # Represents a set of arguments to a method or a keyword.
   #
-  #     return foo, bar, baz
-  #            ^^^^^^^^^^^^^
+  # ```rb
+  # return foo, bar, baz
+  #        ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#cmV0dXJuIGZvbywgYmFyLCBiYXoK)
   class ArgumentsNode < Node
     # @rbs @arguments: Array[Ruby::Prism::node]
 
     # Initialize a new ArgumentsNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Ruby::Prism::node] arguments) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Ruby::Prism::node] arguments) -> void
     def initialize(source, node_id, location, flags, arguments)
       @source = source
       @node_id = node_id
@@ -1291,13 +1310,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*arguments]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*arguments] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -1391,8 +1403,12 @@ module Ruby::Prism
     #
     # The list of arguments, if present. These can be any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo(bar, baz)
-    #         ^^^^^^^^
+    # ```rb
+    # foo(bar, baz)
+    #     ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKGJhciwgYmF6KQo)
     #
     #: () -> Array[Ruby::Prism::node]
     def arguments
@@ -1406,7 +1422,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(ArgumentsNode) &&
-        (flags === other.flags) &&
+        ((flags & 127) == (other.flags & 127)) &&
         (arguments.length == other.arguments.length) &&
         arguments.zip(other.arguments).all? { |left, right| left === right }
     end
@@ -1414,8 +1430,12 @@ module Ruby::Prism
 
   # Represents an array literal. This can be a regular array using brackets or a special array using % like %w or %i.
   #
-  #     [1, 2, 3]
-  #     ^^^^^^^^^
+  # ```rb
+  # [1, 2, 3]
+  # ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdCg)
   class ArrayNode < Node
     # @rbs @elements: Array[Ruby::Prism::node]
     # @rbs @opening_loc: Location?
@@ -1423,7 +1443,7 @@ module Ruby::Prism
 
     # Initialize a new ArrayNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Ruby::Prism::node] elements, Location? opening_loc, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Ruby::Prism::node] elements, (Location | Integer)? opening_loc, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, elements, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -1474,13 +1494,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*elements]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*elements, *opening_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -1557,10 +1570,14 @@ module Ruby::Prism
     #
     # Represents the optional source Location for the opening token.
     #
-    #     [1,2,3]                 # "["
-    #     %w[foo bar baz]         # "%w["
-    #     %I(apple orange banana) # "%I("
-    #     foo = 1, 2, 3           # nil
+    # ```rb
+    # [1,2,3]                 # "["
+    # %w[foo bar baz]         # "%w["
+    # %I(apple orange banana) # "%I("
+    # foo = 1, 2, 3           # nil
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsMiwzXSAgICAgICAgICAgICAgICAgIyAiWyIKJXdbZm9vIGJhciBiYXpdICAgICAgICAgIyAiJXdbIgolSShhcHBsZSBvcmFuZ2UgYmFuYW5hKSAjICIlSSgiCmZvbyA9IDEsIDIsIDMgICAgICAgICAgICMgbmlsCg)
     #
     #: () -> Location?
     def opening_loc
@@ -1589,10 +1606,14 @@ module Ruby::Prism
     #
     # Represents the optional source Location for the closing token.
     #
-    #     [1,2,3]                 # "]"
-    #     %w[foo bar baz]         # "]"
-    #     %I(apple orange banana) # ")"
-    #     foo = 1, 2, 3           # nil
+    # ```rb
+    # [1,2,3]                 # "]"
+    # %w[foo bar baz]         # "]"
+    # %I(apple orange banana) # ")"
+    # foo = 1, 2, 3           # nil
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsMiwzXSAgICAgICAgICAgICAgICAgIyAiXSIKJXdbZm9vIGJhciBiYXpdICAgICAgICAgIyAiXSIKJUkoYXBwbGUgb3JhbmdlIGJhbmFuYSkgIyAiKSIKZm9vID0gMSwgMiwgMyAgICAgICAgICAgIyBuaWwK)
     #
     #: () -> Location?
     def closing_loc
@@ -1642,7 +1663,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(ArrayNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (elements.length == other.elements.length) &&
         elements.zip(other.elements).all? { |left, right| left === right } &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
@@ -1652,20 +1673,24 @@ module Ruby::Prism
 
   # Represents an array pattern in pattern matching.
   #
-  #     foo in 1, 2
-  #            ^^^^
+  # ```rb
+  # foo in 1, 2
+  #        ^^^^
   #
-  #     foo in [1, 2]
-  #            ^^^^^^
+  # foo in [1, 2]
+  #        ^^^^^^
   #
-  #     foo in *bar
-  #            ^^^^
+  # foo in *bar
+  #        ^^^^
   #
-  #     foo in Bar[]
-  #            ^^^^^
+  # foo in Bar[]
+  #        ^^^^^
   #
-  #     foo in Bar[1, 2, 3]
-  #            ^^^^^^^^^^^^
+  # foo in Bar[1, 2, 3]
+  #        ^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIDEsIDIKCmZvbyBpbiBbMSwgMl0KCmZvbyBpbiAqYmFyCgpmb28gaW4gQmFyW10KCmZvbyBpbiBCYXJbMSwgMiwgM10K)
   class ArrayPatternNode < Node
     # @rbs @constant: (ConstantPathNode | ConstantReadNode)?
     # @rbs @requireds: Array[Ruby::Prism::node]
@@ -1676,7 +1701,7 @@ module Ruby::Prism
 
     # Initialize a new ArrayPatternNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, Array[Ruby::Prism::node] requireds, (ImplicitRestNode | SplatNode)? rest, Array[Ruby::Prism::node] posts, Location? opening_loc, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, Array[Ruby::Prism::node] requireds, (ImplicitRestNode | SplatNode)? rest, Array[Ruby::Prism::node] posts, (Location | Integer)? opening_loc, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, constant, requireds, rest, posts, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -1740,13 +1765,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*constant, *requireds, *rest, *posts, *opening_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> ArrayPatternNode
     #
@@ -1805,14 +1823,18 @@ module Ruby::Prism
     #
     # Represents the optional constant preceding the Array
     #
-    #     foo in Bar[]
-    #            ^^^
+    # ```rb
+    # foo in Bar[]
+    #        ^^^
     #
-    #     foo in Bar[1, 2, 3]
-    #            ^^^
+    # foo in Bar[1, 2, 3]
+    #        ^^^
     #
-    #     foo in Bar::Baz[1, 2, 3]
-    #            ^^^^^^^^
+    # foo in Bar::Baz[1, 2, 3]
+    #        ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIEJhcltdCgpmb28gaW4gQmFyWzEsIDIsIDNdCgpmb28gaW4gQmFyOjpCYXpbMSwgMiwgM10K)
     #
     #: () -> (ConstantPathNode | ConstantReadNode)?
     def constant
@@ -1824,8 +1846,12 @@ module Ruby::Prism
     #
     # Represents the required elements of the array pattern.
     #
-    #     foo in [1, 2]
-    #             ^  ^
+    # ```rb
+    # foo in [1, 2]
+    #         ^  ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIFsxLCAyXQo)
     #
     #: () -> Array[Ruby::Prism::node]
     def requireds
@@ -1837,8 +1863,12 @@ module Ruby::Prism
     #
     # Represents the rest element of the array pattern.
     #
-    #     foo in *bar
-    #            ^^^^
+    # ```rb
+    # foo in *bar
+    #        ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIK)
     #
     #: () -> (ImplicitRestNode | SplatNode)?
     def rest
@@ -1850,8 +1880,12 @@ module Ruby::Prism
     #
     # Represents the elements after the rest element of the array pattern.
     #
-    #     foo in *bar, baz
-    #                  ^^^
+    # ```rb
+    # foo in *bar, baz
+    #              ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIsIGJhego)
     #
     #: () -> Array[Ruby::Prism::node]
     def posts
@@ -1864,8 +1898,12 @@ module Ruby::Prism
     #
     # Represents the opening Location of the array pattern.
     #
-    #     foo in [1, 2]
-    #            ^
+    # ```rb
+    # foo in [1, 2]
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIFsxLCAyXQo)
     #
     #: () -> Location?
     def opening_loc
@@ -1894,8 +1932,12 @@ module Ruby::Prism
     #
     # Represents the closing Location of the array pattern.
     #
-    #     foo in [1, 2]
-    #                 ^
+    # ```rb
+    # foo in [1, 2]
+    #             ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIFsxLCAyXQo)
     #
     #: () -> Location?
     def closing_loc
@@ -1958,8 +2000,12 @@ module Ruby::Prism
 
   # Represents a hash key/value pair.
   #
-  #     { a => b }
-  #       ^^^^^^
+  # ```rb
+  # { a => b }
+  #   ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhID0-IGIgfQo)
   class AssocNode < Node
     # @rbs @key: Ruby::Prism::node
     # @rbs @value: Ruby::Prism::node
@@ -1967,7 +2013,7 @@ module Ruby::Prism
 
     # Initialize a new AssocNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node key, Ruby::Prism::node value, Location? operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node key, Ruby::Prism::node value, (Location | Integer)? operator_loc) -> void
     def initialize(source, node_id, location, flags, key, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -2019,13 +2065,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [key, value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [key, value, *operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -2082,14 +2121,18 @@ module Ruby::Prism
     #
     # The key of the association. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     { a: b }
-    #       ^
+    # ```rb
+    # { a: b }
+    #   ^
     #
-    #     { foo => bar }
-    #       ^^^
+    # { foo => bar }
+    #   ^^^
     #
-    #     { def a; end => 1 }
-    #       ^^^^^^^^^^
+    # { def a; end => 1 }
+    #   ^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhOiBiIH0KCnsgZm9vID0-IGJhciB9Cgp7IGRlZiBhOyBlbmQgPT4gMSB9Cg)
     #
     #: () -> Ruby::Prism::node
     def key
@@ -2101,11 +2144,15 @@ module Ruby::Prism
     #
     # The value of the association, if present. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     { foo => bar }
-    #              ^^^
+    # ```rb
+    # { foo => bar }
+    #          ^^^
     #
-    #     { x: 1 }
-    #          ^
+    # { x: 1 }
+    #      ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBmb28gPT4gYmFyIH0KCnsgeDogMSB9Cg)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -2118,8 +2165,12 @@ module Ruby::Prism
     #
     # The Location of the `=>` operator, if present.
     #
-    #     { foo => bar }
-    #           ^^
+    # ```rb
+    # { foo => bar }
+    #       ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBmb28gPT4gYmFyIH0K)
     #
     #: () -> Location?
     def operator_loc
@@ -2167,15 +2218,19 @@ module Ruby::Prism
 
   # Represents a splat in a hash literal.
   #
-  #     { **foo }
-  #       ^^^^^
+  # ```rb
+  # { **foo }
+  #   ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#eyAqKmZvbyB9Cg)
   class AssocSplatNode < Node
     # @rbs @value: Ruby::Prism::node?
     # @rbs @operator_loc: Location
 
     # Initialize a new AssocSplatNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -2227,13 +2282,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (value = self.value); compact << value; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -2289,8 +2337,12 @@ module Ruby::Prism
     #
     # The value to be splatted, if present. Will be missing when keyword rest argument forwarding is used.
     #
-    #     { **foo }
-    #         ^^^
+    # ```rb
+    # { **foo }
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyAqKmZvbyB9Cg)
     #
     #: () -> Ruby::Prism::node?
     def value
@@ -2303,8 +2355,12 @@ module Ruby::Prism
     #
     # The Location of the `**` operator.
     #
-    #     { **x }
-    #       ^^
+    # ```rb
+    # { **x }
+    #   ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyAqKnggfQo)
     #
     #: () -> Location
     def operator_loc
@@ -2346,14 +2402,18 @@ module Ruby::Prism
 
   # Represents reading a reference to a field in the previous match.
   #
-  #     $'
-  #     ^^
+  # ```rb
+  # $'
+  # ^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JCcK)
   class BackReferenceReadNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new BackReferenceReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -2401,13 +2461,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -2461,9 +2514,13 @@ module Ruby::Prism
     #
     # The name of the back-reference variable, including the leading `$`.
     #
-    #     $& # name `:$&`
+    # ```rb
+    # $& # name `:$&`
     #
-    #     $+ # name `:$+`
+    # $+ # name `:$+`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JCYgIyBuYW1lIGA6JCZgCgokKyAjIG5hbWUgYDokK2AK)
     #
     #: () -> Symbol
     def name
@@ -2483,10 +2540,14 @@ module Ruby::Prism
 
   # Represents a begin statement.
   #
-  #     begin
-  #       foo
-  #     end
-  #     ^^^^^
+  # ```rb
+  # begin
+  #   foo
+  # end
+  # ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4KICBmb28KZW5kCg)
   class BeginNode < Node
     # @rbs @begin_keyword_loc: Location?
     # @rbs @statements: StatementsNode?
@@ -2497,7 +2558,7 @@ module Ruby::Prism
 
     # Initialize a new BeginNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? begin_keyword_loc, StatementsNode? statements, RescueNode? rescue_clause, ElseNode? else_clause, EnsureNode? ensure_clause, Location? end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? begin_keyword_loc, StatementsNode? statements, RescueNode? rescue_clause, ElseNode? else_clause, EnsureNode? ensure_clause, (Location | Integer)? end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, begin_keyword_loc, statements, rescue_clause, else_clause, ensure_clause, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -2561,13 +2622,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*begin_keyword_loc, *statements, *rescue_clause, *else_clause, *ensure_clause, *end_keyword_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> BeginNode
     #
@@ -2627,8 +2681,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `begin` keyword.
     #
-    #     begin x end
-    #     ^^^^^
+    # ```rb
+    # begin x end
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geCBlbmQK)
     #
     #: () -> Location?
     def begin_keyword_loc
@@ -2656,8 +2714,12 @@ module Ruby::Prism
     #
     # Represents the statements within the begin block.
     #
-    #     begin x end
-    #           ^
+    # ```rb
+    # begin x end
+    #       ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geCBlbmQK)
     #
     #: () -> StatementsNode?
     def statements
@@ -2669,8 +2731,12 @@ module Ruby::Prism
     #
     # Represents the rescue clause within the begin block.
     #
-    #     begin x; rescue y; end
-    #              ^^^^^^^^
+    # ```rb
+    # begin x; rescue y; end
+    #          ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geDsgcmVzY3VlIHk7IGVuZAo)
     #
     #: () -> RescueNode?
     def rescue_clause
@@ -2682,8 +2748,12 @@ module Ruby::Prism
     #
     # Represents the else clause within the begin block.
     #
-    #     begin x; rescue y; else z; end
-    #                        ^^^^^^^^^^^
+    # ```rb
+    # begin x; rescue y; else z; end
+    #                    ^^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geDsgcmVzY3VlIHk7IGVsc2UgejsgZW5kCg)
     #
     #: () -> ElseNode?
     def else_clause
@@ -2695,8 +2765,12 @@ module Ruby::Prism
     #
     # Represents the ensure clause within the begin block.
     #
-    #     begin x; ensure y; end
-    #              ^^^^^^^^
+    # ```rb
+    # begin x; ensure y; end
+    #          ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geDsgZW5zdXJlIHk7IGVuZAo)
     #
     #: () -> EnsureNode?
     def ensure_clause
@@ -2709,8 +2783,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `end` keyword.
     #
-    #     begin x end
-    #             ^^^
+    # ```rb
+    # begin x end
+    #         ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4geCBlbmQK)
     #
     #: () -> Location?
     def end_keyword_loc
@@ -2771,15 +2849,19 @@ module Ruby::Prism
 
   # Represents a block argument using `&`.
   #
-  #     bar(&args)
-  #         ^^^^^
+  # ```rb
+  # bar(&args)
+  #     ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyKCZhcmdzKQo)
   class BlockArgumentNode < Node
     # @rbs @expression: Ruby::Prism::node?
     # @rbs @operator_loc: Location
 
     # Initialize a new BlockArgumentNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? expression, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? expression, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, expression, operator_loc)
       @source = source
       @node_id = node_id
@@ -2831,13 +2913,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (expression = self.expression); compact << expression; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*expression, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -2893,8 +2968,12 @@ module Ruby::Prism
     #
     # The expression that is being passed as a block argument. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo(&args)
-    #          ^^^^
+    # ```rb
+    # foo(&args)
+    #      ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKCZhcmdzKQo)
     #
     #: () -> Ruby::Prism::node?
     def expression
@@ -2907,8 +2986,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `&` operator.
     #
-    #     foo(&args)
-    #         ^
+    # ```rb
+    # foo(&args)
+    #     ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKCZhcmdzKQo)
     #
     #: () -> Location
     def operator_loc
@@ -2950,14 +3033,18 @@ module Ruby::Prism
 
   # Represents a block local variable.
   #
-  #     a { |; b| }
-  #            ^
+  # ```rb
+  # a { |; b| }
+  #        ^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YSB7IHw7IGJ8IH0K)
   class BlockLocalVariableNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new BlockLocalVariableNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -3005,13 +3092,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -3073,8 +3153,12 @@ module Ruby::Prism
     #
     # The name of the block local variable.
     #
-    #     a { |; b| } # name `:b`
-    #            ^
+    # ```rb
+    # a { |; b| } # name `:b`
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSB7IHw7IGJ8IH0gIyBuYW1lIGA6YmAK)
     #
     #: () -> Symbol
     def name
@@ -3088,15 +3172,19 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(BlockLocalVariableNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name)
     end
   end
 
   # Represents a block of ruby code.
   #
-  #     [1, 2, 3].each { |i| puts x }
-  #                    ^^^^^^^^^^^^^^
+  # ```rb
+  # [1, 2, 3].each { |i| puts x }
+  #                ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0K)
   class BlockNode < Node
     # @rbs @locals: Array[Symbol]
     # @rbs @parameters: (BlockParametersNode | NumberedParametersNode | ItParametersNode)?
@@ -3106,7 +3194,7 @@ module Ruby::Prism
 
     # Initialize a new BlockNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, (BlockParametersNode | NumberedParametersNode | ItParametersNode)? parameters, (StatementsNode | BeginNode)? body, Location opening_loc, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, (BlockParametersNode | NumberedParametersNode | ItParametersNode)? parameters, (StatementsNode | BeginNode)? body, Location | Integer opening_loc, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, locals, parameters, body, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -3163,13 +3251,6 @@ module Ruby::Prism
       if (parameters = self.parameters); compact << parameters; end
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*parameters, *body, opening_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -3229,8 +3310,12 @@ module Ruby::Prism
     #
     # The local variables declared in the block.
     #
-    #     [1, 2, 3].each { |i| puts x } # locals: [:i]
-    #                       ^
+    # ```rb
+    # [1, 2, 3].each { |i| puts x } # locals: [:i]
+    #                   ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0gIyBsb2NhbHM6IFs6aV0K)
     #
     #: () -> Array[Symbol]
     def locals
@@ -3242,12 +3327,16 @@ module Ruby::Prism
     #
     # The parameters of the block.
     #
-    #     [1, 2, 3].each { |i| puts x }
-    #                      ^^^
-    #     [1, 2, 3].each { puts _1 }
-    #                    ^^^^^^^^^^^
-    #     [1, 2, 3].each { puts it }
-    #                    ^^^^^^^^^^^
+    # ```rb
+    # [1, 2, 3].each { |i| puts x }
+    #                  ^^^
+    # [1, 2, 3].each { puts _1 }
+    #                ^^^^^^^^^^^
+    # [1, 2, 3].each { puts it }
+    #                ^^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0KClsxLCAyLCAzXS5lYWNoIHsgcHV0cyBfMSB9CgpbMSwgMiwgM10uZWFjaCB7IHB1dHMgaXQgfQo)
     #
     #: () -> (BlockParametersNode | NumberedParametersNode | ItParametersNode)?
     def parameters
@@ -3259,8 +3348,12 @@ module Ruby::Prism
     #
     # The body of the block.
     #
-    #     [1, 2, 3].each { |i| puts x }
-    #                          ^^^^^^
+    # ```rb
+    # [1, 2, 3].each { |i| puts x }
+    #                      ^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0K)
     #
     #: () -> (StatementsNode | BeginNode)?
     def body
@@ -3273,8 +3366,12 @@ module Ruby::Prism
     #
     # Represents the Location of the opening `{` or `do`.
     #
-    #     [1, 2, 3].each { |i| puts x }
-    #                    ^
+    # ```rb
+    # [1, 2, 3].each { |i| puts x }
+    #                ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0K)
     #
     #: () -> Location
     def opening_loc
@@ -3298,8 +3395,12 @@ module Ruby::Prism
     #
     # Represents the Location of the closing `}` or `end`.
     #
-    #     [1, 2, 3].each { |i| puts x }
-    #                                 ^
+    # ```rb
+    # [1, 2, 3].each { |i| puts x }
+    #                             ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WzEsIDIsIDNdLmVhY2ggeyB8aXwgcHV0cyB4IH0K)
     #
     #: () -> Location
     def closing_loc
@@ -3355,9 +3456,13 @@ module Ruby::Prism
 
   # Represents a block parameter of a method, block, or lambda definition.
   #
-  #     def a(&b)
-  #           ^^
-  #     end
+  # ```rb
+  # def a(&b)
+  #       ^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoJmIpCgplbmQK)
   class BlockParameterNode < Node
     # @rbs @name: Symbol?
     # @rbs @name_loc: Location?
@@ -3365,7 +3470,7 @@ module Ruby::Prism
 
     # Initialize a new BlockParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol? name, Location? name_loc, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol? name, (Location | Integer)? name_loc, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc)
       @source = source
       @node_id = node_id
@@ -3415,13 +3520,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*name_loc, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -3486,9 +3584,13 @@ module Ruby::Prism
     #
     # The name of the block parameter.
     #
-    #     def a(&b) # name `:b`
-    #            ^
-    #     end
+    # ```rb
+    # def a(&b) # name `:b`
+    #        ^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoJmIpICMgbmFtZSBgOmJgCgplbmQK)
     #
     #: () -> Symbol?
     def name
@@ -3501,8 +3603,12 @@ module Ruby::Prism
     #
     # Represents the Location of the block parameter name.
     #
-    #     def a(&b)
-    #            ^
+    # ```rb
+    # def a(&b)
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoJmIpCg)
     #
     #: () -> Location?
     def name_loc
@@ -3531,9 +3637,13 @@ module Ruby::Prism
     #
     # Represents the Location of the `&` operator.
     #
-    #     def a(&b)
-    #           ^
-    #     end
+    # ```rb
+    # def a(&b)
+    #       ^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoJmIpCgplbmQK)
     #
     #: () -> Location
     def operator_loc
@@ -3568,7 +3678,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(BlockParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?) &&
         (operator_loc.nil? == other.operator_loc.nil?)
@@ -3577,12 +3687,16 @@ module Ruby::Prism
 
   # Represents a block's parameters declaration.
   #
-  #     -> (a, b = 1; local) { }
-  #        ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # -> (a, b = 1; local) { }
+  #    ^^^^^^^^^^^^^^^^^
   #
-  #     foo do |a, b = 1; local|
-  #            ^^^^^^^^^^^^^^^^^
-  #     end
+  # foo do |a, b = 1; local|
+  #        ^^^^^^^^^^^^^^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4gKGEsIGIgPSAxOyBsb2NhbCkgeyB9Cgpmb28gZG8gfGEsIGIgPSAxOyBsb2NhbHwKCmVuZAo)
   class BlockParametersNode < Node
     # @rbs @parameters: ParametersNode?
     # @rbs @locals: Array[BlockLocalVariableNode]
@@ -3591,7 +3705,7 @@ module Ruby::Prism
 
     # Initialize a new BlockParametersNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ParametersNode? parameters, Array[BlockLocalVariableNode] locals, Location? opening_loc, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ParametersNode? parameters, Array[BlockLocalVariableNode] locals, (Location | Integer)? opening_loc, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, parameters, locals, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -3647,13 +3761,6 @@ module Ruby::Prism
       if (parameters = self.parameters); compact << parameters; end
       compact.concat(locals)
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*parameters, *locals, *opening_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -3712,12 +3819,16 @@ module Ruby::Prism
     #
     # Represents the parameters of the block.
     #
-    #     -> (a, b = 1; local) { }
-    #         ^^^^^^^^
+    # ```rb
+    # -> (a, b = 1; local) { }
+    #     ^^^^^^^^
     #
-    #     foo do |a, b = 1; local|
-    #             ^^^^^^^^
-    #     end
+    # foo do |a, b = 1; local|
+    #         ^^^^^^^^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4gKGEsIGIgPSAxOyBsb2NhbCkgeyB9Cgpmb28gZG8gfGEsIGIgPSAxOyBsb2NhbHwKCmVuZAo)
     #
     #: () -> ParametersNode?
     def parameters
@@ -3729,12 +3840,16 @@ module Ruby::Prism
     #
     # Represents the local variables of the block.
     #
-    #     -> (a, b = 1; local) { }
-    #                   ^^^^^
+    # ```rb
+    # -> (a, b = 1; local) { }
+    #               ^^^^^
     #
-    #     foo do |a, b = 1; local|
-    #                       ^^^^^
-    #     end
+    # foo do |a, b = 1; local|
+    #                   ^^^^^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4gKGEsIGIgPSAxOyBsb2NhbCkgeyB9Cgpmb28gZG8gfGEsIGIgPSAxOyBsb2NhbHwKCmVuZAo)
     #
     #: () -> Array[BlockLocalVariableNode]
     def locals
@@ -3747,12 +3862,16 @@ module Ruby::Prism
     #
     # Represents the opening Location of the block parameters.
     #
-    #     -> (a, b = 1; local) { }
-    #        ^
+    # ```rb
+    # -> (a, b = 1; local) { }
+    #    ^
     #
-    #     foo do |a, b = 1; local|
-    #            ^
-    #     end
+    # foo do |a, b = 1; local|
+    #        ^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4gKGEsIGIgPSAxOyBsb2NhbCkgeyB9Cgpmb28gZG8gfGEsIGIgPSAxOyBsb2NhbHwKCmVuZAo)
     #
     #: () -> Location?
     def opening_loc
@@ -3781,12 +3900,16 @@ module Ruby::Prism
     #
     # Represents the closing Location of the block parameters.
     #
-    #     -> (a, b = 1; local) { }
-    #                        ^
+    # ```rb
+    # -> (a, b = 1; local) { }
+    #                    ^
     #
-    #     foo do |a, b = 1; local|
-    #                            ^
-    #     end
+    # foo do |a, b = 1; local|
+    #                        ^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4gKGEsIGIgPSAxOyBsb2NhbCkgeyB9Cgpmb28gZG8gfGEsIGIgPSAxOyBsb2NhbHwKCmVuZAo)
     #
     #: () -> Location?
     def closing_loc
@@ -3846,15 +3969,19 @@ module Ruby::Prism
 
   # Represents the use of the `break` keyword.
   #
-  #     break foo
-  #     ^^^^^^^^^
+  # ```rb
+  # break foo
+  # ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YnJlYWsgZm9vCg)
   class BreakNode < Node
     # @rbs @arguments: ArgumentsNode?
     # @rbs @keyword_loc: Location
 
     # Initialize a new BreakNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ArgumentsNode? arguments, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ArgumentsNode? arguments, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, arguments, keyword_loc)
       @source = source
       @node_id = node_id
@@ -3906,13 +4033,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (arguments = self.arguments); compact << arguments; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*arguments, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -3968,8 +4088,12 @@ module Ruby::Prism
     #
     # The arguments to the break statement, if present. These can be any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     break foo
-    #           ^^^
+    # ```rb
+    # break foo
+    #       ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YnJlYWsgZm9vCg)
     #
     #: () -> ArgumentsNode?
     def arguments
@@ -3982,8 +4106,12 @@ module Ruby::Prism
     #
     # The Location of the `break` keyword.
     #
-    #     break foo
-    #     ^^^^^
+    # ```rb
+    # break foo
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YnJlYWsgZm9vCg)
     #
     #: () -> Location
     def keyword_loc
@@ -4025,8 +4153,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator on a call.
   #
-  #     foo.bar &&= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar &&= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
   class CallAndWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -4038,7 +4170,7 @@ module Ruby::Prism
 
     # Initialize a new CallAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location? message_loc, Symbol read_name, Symbol write_name, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, (Location | Integer)? message_loc, Symbol read_name, Symbol write_name, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, message_loc, read_name, write_name, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -4097,13 +4229,6 @@ module Ruby::Prism
       if (receiver = self.receiver); compact << receiver; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, *message_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -4198,8 +4323,12 @@ module Ruby::Prism
     #
     # The object that the method is being called on. This can be either `nil` or any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo.bar &&= value
-    #     ^^^
+    # ```rb
+    # foo.bar &&= value
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
     #
     #: () -> Ruby::Prism::node?
     def receiver
@@ -4212,8 +4341,12 @@ module Ruby::Prism
     #
     # Represents the Location of the call operator.
     #
-    #     foo.bar &&= value
-    #        ^
+    # ```rb
+    # foo.bar &&= value
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
     #
     #: () -> Location?
     def call_operator_loc
@@ -4242,8 +4375,12 @@ module Ruby::Prism
     #
     # Represents the Location of the message.
     #
-    #     foo.bar &&= value
-    #         ^^^
+    # ```rb
+    # foo.bar &&= value
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
     #
     #: () -> Location?
     def message_loc
@@ -4271,8 +4408,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being called.
     #
-    #     foo.bar &&= value # read_name `:bar`
-    #         ^^^
+    # ```rb
+    # foo.bar &&= value # read_name `:bar`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUgIyByZWFkX25hbWUgYDpiYXJgCg)
     #
     #: () -> Symbol
     def read_name
@@ -4284,8 +4425,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being written to.
     #
-    #     foo.bar &&= value # write_name `:bar=`
-    #         ^^^
+    # ```rb
+    # foo.bar &&= value # write_name `:bar=`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUgIyB3cml0ZV9uYW1lIGA6YmFyPWAK)
     #
     #: () -> Symbol
     def write_name
@@ -4298,8 +4443,12 @@ module Ruby::Prism
     #
     # Represents the Location of the operator.
     #
-    #     foo.bar &&= value
-    #             ^^^
+    # ```rb
+    # foo.bar &&= value
+    #         ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
     #
     #: () -> Location
     def operator_loc
@@ -4322,8 +4471,12 @@ module Ruby::Prism
     #
     # Represents the value being assigned.
     #
-    #     foo.bar &&= value
-    #                 ^^^^^
+    # ```rb
+    # foo.bar &&= value
+    #             ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAmJj0gdmFsdWUK)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -4367,7 +4520,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(CallAndWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (message_loc.nil? == other.message_loc.nil?) &&
@@ -4380,23 +4533,27 @@ module Ruby::Prism
 
   # Represents a method call, in all of the various forms that can take.
   #
-  #     foo
-  #     ^^^
+  # ```rb
+  # foo
+  # ^^^
   #
-  #     foo()
-  #     ^^^^^
+  # foo()
+  # ^^^^^
   #
-  #     +foo
-  #     ^^^^
+  # +foo
+  # ^^^^
   #
-  #     foo + bar
-  #     ^^^^^^^^^
+  # foo + bar
+  # ^^^^^^^^^
   #
-  #     foo.bar
-  #     ^^^^^^^
+  # foo.bar
+  # ^^^^^^^
   #
-  #     foo&.bar
-  #     ^^^^^^^^
+  # foo&.bar
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vCgpmb28oKQoKK2ZvbwoKZm9vICsgYmFyCgpmb28uYmFyCgpmb28mLmJhcgo)
   class CallNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -4410,7 +4567,7 @@ module Ruby::Prism
 
     # Initialize a new CallNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Symbol name, Location? message_loc, Location? opening_loc, ArgumentsNode? arguments, Location? closing_loc, Location? equal_loc, (BlockNode | BlockArgumentNode)? block) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, Symbol name, (Location | Integer)? message_loc, (Location | Integer)? opening_loc, ArgumentsNode? arguments, (Location | Integer)? closing_loc, (Location | Integer)? equal_loc, (BlockNode | BlockArgumentNode)? block) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, name, message_loc, opening_loc, arguments, closing_loc, equal_loc, block)
       @source = source
       @node_id = node_id
@@ -4473,13 +4630,6 @@ module Ruby::Prism
       if (arguments = self.arguments); compact << arguments; end
       if (block = self.block); compact << block; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, *message_loc, *opening_loc, *arguments, *closing_loc, *equal_loc, *block] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -4578,14 +4728,18 @@ module Ruby::Prism
     #
     # The object that the method is being called on. This can be either `nil` or any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo.bar
-    #     ^^^
+    # ```rb
+    # foo.bar
+    # ^^^
     #
-    #     +foo
-    #      ^^^
+    # +foo
+    #  ^^^
     #
-    #     foo + bar
-    #     ^^^
+    # foo + bar
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcgoKK2ZvbwoKZm9vICsgYmFyCg)
     #
     #: () -> Ruby::Prism::node?
     def receiver
@@ -4598,11 +4752,15 @@ module Ruby::Prism
     #
     # Represents the Location of the call operator.
     #
-    #     foo.bar
-    #        ^
+    # ```rb
+    # foo.bar
+    #    ^
     #
-    #     foo&.bar
-    #        ^^
+    # foo&.bar
+    #    ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcgoKZm9vJi5iYXIK)
     #
     #: () -> Location?
     def call_operator_loc
@@ -4630,8 +4788,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being called.
     #
-    #     foo.bar # name `:foo`
-    #     ^^^
+    # ```rb
+    # foo.bar # name `:foo`
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciAjIG5hbWUgYDpmb29gCg)
     #
     #: () -> Symbol
     def name
@@ -4644,8 +4806,12 @@ module Ruby::Prism
     #
     # Represents the Location of the message.
     #
-    #     foo.bar
-    #         ^^^
+    # ```rb
+    # foo.bar
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcgo)
     #
     #: () -> Location?
     def message_loc
@@ -4674,8 +4840,12 @@ module Ruby::Prism
     #
     # Represents the Location of the left parenthesis.
     #
-    #     foo(bar)
-    #        ^
+    # ```rb
+    # foo(bar)
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKGJhcikK)
     #
     #: () -> Location?
     def opening_loc
@@ -4703,8 +4873,12 @@ module Ruby::Prism
     #
     # Represents the arguments to the method call. These can be any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo(bar)
-    #         ^^^
+    # ```rb
+    # foo(bar)
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKGJhcikK)
     #
     #: () -> ArgumentsNode?
     def arguments
@@ -4717,8 +4891,12 @@ module Ruby::Prism
     #
     # Represents the Location of the right parenthesis.
     #
-    #     foo(bar)
-    #            ^
+    # ```rb
+    # foo(bar)
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKGJhcikK)
     #
     #: () -> Location?
     def closing_loc
@@ -4747,11 +4925,15 @@ module Ruby::Prism
     #
     # Represents the Location of the equal sign, in the case that this is an attribute write.
     #
-    #     foo.bar = value
-    #             ^
+    # ```rb
+    # foo.bar = value
+    #         ^
     #
-    #     foo[bar] = value
-    #              ^
+    # foo[bar] = value
+    #          ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciA9IHZhbHVlCgpmb29bYmFyXSA9IHZhbHVlCg)
     #
     #: () -> Location?
     def equal_loc
@@ -4779,8 +4961,12 @@ module Ruby::Prism
     #
     # Represents the block that is being passed to the method.
     #
-    #     foo { |a| a }
-    #         ^^^^^^^^^
+    # ```rb
+    # foo { |a| a }
+    #     ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIHsgfGF8IGEgfQo)
     #
     #: () -> (BlockNode | BlockArgumentNode)?
     def block
@@ -4844,7 +5030,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(CallNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (name === other.name) &&
@@ -4859,8 +5045,12 @@ module Ruby::Prism
 
   # Represents the use of an assignment operator on a call.
   #
-  #     foo.bar += baz
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar += baz
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSBiYXoK)
   class CallOperatorWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -4873,7 +5063,7 @@ module Ruby::Prism
 
     # Initialize a new CallOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location? message_loc, Symbol read_name, Symbol write_name, Symbol binary_operator, Location binary_operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, (Location | Integer)? message_loc, Symbol read_name, Symbol write_name, Symbol binary_operator, Location | Integer binary_operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, message_loc, read_name, write_name, binary_operator, binary_operator_loc, value)
       @source = source
       @node_id = node_id
@@ -4933,13 +5123,6 @@ module Ruby::Prism
       if (receiver = self.receiver); compact << receiver; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, *message_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -5034,8 +5217,12 @@ module Ruby::Prism
     #
     # The object that the method is being called on. This can be either `nil` or any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo.bar += value
-    #     ^^^
+    # ```rb
+    # foo.bar += value
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZQo)
     #
     #: () -> Ruby::Prism::node?
     def receiver
@@ -5048,8 +5235,12 @@ module Ruby::Prism
     #
     # Represents the Location of the call operator.
     #
-    #     foo.bar += value
-    #        ^
+    # ```rb
+    # foo.bar += value
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZQo)
     #
     #: () -> Location?
     def call_operator_loc
@@ -5078,8 +5269,12 @@ module Ruby::Prism
     #
     # Represents the Location of the message.
     #
-    #     foo.bar += value
-    #         ^^^
+    # ```rb
+    # foo.bar += value
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZQo)
     #
     #: () -> Location?
     def message_loc
@@ -5107,8 +5302,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being called.
     #
-    #     foo.bar += value # read_name `:bar`
-    #         ^^^
+    # ```rb
+    # foo.bar += value # read_name `:bar`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZSAjIHJlYWRfbmFtZSBgOmJhcmAK)
     #
     #: () -> Symbol
     def read_name
@@ -5120,8 +5319,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being written to.
     #
-    #     foo.bar += value # write_name `:bar=`
-    #         ^^^
+    # ```rb
+    # foo.bar += value # write_name `:bar=`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZSAjIHdyaXRlX25hbWUgYDpiYXI9YAo)
     #
     #: () -> Symbol
     def write_name
@@ -5133,8 +5336,12 @@ module Ruby::Prism
     #
     # Represents the binary operator being used.
     #
-    #     foo.bar += value # binary_operator `:+`
-    #             ^
+    # ```rb
+    # foo.bar += value # binary_operator `:+`
+    #         ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZSAjIGJpbmFyeV9vcGVyYXRvciBgOitgCg)
     #
     #: () -> Symbol
     def binary_operator
@@ -5147,8 +5354,12 @@ module Ruby::Prism
     #
     # Represents the Location of the binary operator.
     #
-    #     foo.bar += value
-    #             ^^
+    # ```rb
+    # foo.bar += value
+    #         ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZQo)
     #
     #: () -> Location
     def binary_operator_loc
@@ -5171,8 +5382,12 @@ module Ruby::Prism
     #
     # Represents the value being assigned.
     #
-    #     foo.bar += value
-    #                ^^^^^
+    # ```rb
+    # foo.bar += value
+    #            ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciArPSB2YWx1ZQo)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -5206,7 +5421,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(CallOperatorWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (message_loc.nil? == other.message_loc.nil?) &&
@@ -5220,8 +5435,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator on a call.
   #
-  #     foo.bar ||= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar ||= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
   class CallOrWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -5233,7 +5452,7 @@ module Ruby::Prism
 
     # Initialize a new CallOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location? message_loc, Symbol read_name, Symbol write_name, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, (Location | Integer)? message_loc, Symbol read_name, Symbol write_name, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, message_loc, read_name, write_name, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -5292,13 +5511,6 @@ module Ruby::Prism
       if (receiver = self.receiver); compact << receiver; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, *message_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -5393,8 +5605,12 @@ module Ruby::Prism
     #
     # The object that the method is being called on. This can be either `nil` or any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo.bar ||= value
-    #     ^^^
+    # ```rb
+    # foo.bar ||= value
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
     #
     #: () -> Ruby::Prism::node?
     def receiver
@@ -5407,8 +5623,12 @@ module Ruby::Prism
     #
     # Represents the Location of the call operator.
     #
-    #     foo.bar ||= value
-    #        ^
+    # ```rb
+    # foo.bar ||= value
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
     #
     #: () -> Location?
     def call_operator_loc
@@ -5437,8 +5657,12 @@ module Ruby::Prism
     #
     # Represents the Location of the message.
     #
-    #     foo.bar ||= value
-    #         ^^^
+    # ```rb
+    # foo.bar ||= value
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
     #
     #: () -> Location?
     def message_loc
@@ -5466,8 +5690,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being called.
     #
-    #     foo.bar ||= value # read_name `:bar`
-    #         ^^^
+    # ```rb
+    # foo.bar ||= value # read_name `:bar`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUgIyByZWFkX25hbWUgYDpiYXJgCg)
     #
     #: () -> Symbol
     def read_name
@@ -5479,8 +5707,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being written to.
     #
-    #     foo.bar ||= value # write_name `:bar=`
-    #         ^^^
+    # ```rb
+    # foo.bar ||= value # write_name `:bar=`
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUgIyB3cml0ZV9uYW1lIGA6YmFyPWAK)
     #
     #: () -> Symbol
     def write_name
@@ -5493,8 +5725,12 @@ module Ruby::Prism
     #
     # Represents the Location of the operator.
     #
-    #     foo.bar ||= value
-    #             ^^^
+    # ```rb
+    # foo.bar ||= value
+    #         ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
     #
     #: () -> Location
     def operator_loc
@@ -5517,8 +5753,12 @@ module Ruby::Prism
     #
     # Represents the value being assigned.
     #
-    #     foo.bar ||= value
-    #                 ^^^^^
+    # ```rb
+    # foo.bar ||= value
+    #             ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciB8fD0gdmFsdWUK)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -5562,7 +5802,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(CallOrWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (message_loc.nil? == other.message_loc.nil?) &&
@@ -5575,16 +5815,20 @@ module Ruby::Prism
 
   # Represents assigning to a method call.
   #
-  #     foo.bar, = 1
+  # ```rb
+  # foo.bar, = 1
+  # ^^^^^^^
+  #
+  # begin
+  # rescue => foo.bar
+  #           ^^^^^^^
+  # end
+  #
+  # for foo.bar in baz do end
   #     ^^^^^^^
+  # ```
   #
-  #     begin
-  #     rescue => foo.bar
-  #               ^^^^^^^
-  #     end
-  #
-  #     for foo.bar in baz do end
-  #         ^^^^^^^
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciwgPSAxCgpiZWdpbgpyZXNjdWUgPT4gZm9vLmJhcgoKZW5kCgpmb3IgZm9vLmJhciBpbiBiYXogZG8gZW5kCg)
   class CallTargetNode < Node
     # @rbs @receiver: Ruby::Prism::node
     # @rbs @call_operator_loc: Location
@@ -5593,7 +5837,7 @@ module Ruby::Prism
 
     # Initialize a new CallTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node receiver, Location call_operator_loc, Symbol name, Location message_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node receiver, Location | Integer call_operator_loc, Symbol name, Location | Integer message_loc) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, name, message_loc)
       @source = source
       @node_id = node_id
@@ -5645,13 +5889,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [receiver]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [receiver, call_operator_loc, message_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -5742,8 +5979,12 @@ module Ruby::Prism
     #
     # The object that the method is being called on. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo.bar = 1
-    #     ^^^
+    # ```rb
+    # foo.bar = 1
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciA9IDEK)
     #
     #: () -> Ruby::Prism::node
     def receiver
@@ -5756,8 +5997,12 @@ module Ruby::Prism
     #
     # Represents the Location of the call operator.
     #
-    #     foo.bar = 1
-    #        ^
+    # ```rb
+    # foo.bar = 1
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciA9IDEK)
     #
     #: () -> Location
     def call_operator_loc
@@ -5780,8 +6025,12 @@ module Ruby::Prism
     #
     # Represents the name of the method being called.
     #
-    #     foo.bar = 1 # name `:foo`
-    #     ^^^
+    # ```rb
+    # foo.bar = 1 # name `:foo`
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciA9IDEgIyBuYW1lIGA6Zm9vYAo)
     #
     #: () -> Symbol
     def name
@@ -5794,8 +6043,12 @@ module Ruby::Prism
     #
     # Represents the Location of the message.
     #
-    #     foo.bar = 1
-    #         ^^^
+    # ```rb
+    # foo.bar = 1
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhciA9IDEK)
     #
     #: () -> Location
     def message_loc
@@ -5840,7 +6093,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(CallTargetNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (name === other.name) &&
@@ -5850,8 +6103,12 @@ module Ruby::Prism
 
   # Represents assigning to a local variable in pattern matching.
   #
-  #     foo => [bar => baz]
-  #             ^^^^^^^^^^
+  # ```rb
+  # foo => [bar => baz]
+  #         ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IFtiYXIgPT4gYmF6XQo)
   class CapturePatternNode < Node
     # @rbs @value: Ruby::Prism::node
     # @rbs @target: LocalVariableTargetNode
@@ -5859,7 +6116,7 @@ module Ruby::Prism
 
     # Initialize a new CapturePatternNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node value, LocalVariableTargetNode target, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node value, LocalVariableTargetNode target, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, value, target, operator_loc)
       @source = source
       @node_id = node_id
@@ -5911,13 +6168,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value, target]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [value, target, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -5974,8 +6224,12 @@ module Ruby::Prism
     #
     # Represents the value to capture.
     #
-    #     foo => bar
-    #            ^^^
+    # ```rb
+    # foo => bar
+    #        ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -5987,8 +6241,12 @@ module Ruby::Prism
     #
     # Represents the target of the capture.
     #
-    #     foo => bar
-    #     ^^^
+    # ```rb
+    # foo => bar
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
     #
     #: () -> LocalVariableTargetNode
     def target
@@ -6001,8 +6259,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `=>` operator.
     #
-    #     foo => bar
-    #         ^^
+    # ```rb
+    # foo => bar
+    #     ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
     #
     #: () -> Location
     def operator_loc
@@ -6045,10 +6307,14 @@ module Ruby::Prism
 
   # Represents the use of a case statement for pattern matching.
   #
-  #     case true
-  #     in false
-  #     end
-  #     ^^^^^^^^^
+  # ```rb
+  # case true
+  # in false
+  # end
+  # ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlCmluIGZhbHNlCmVuZAo)
   class CaseMatchNode < Node
     # @rbs @predicate: Ruby::Prism::node?
     # @rbs @conditions: Array[InNode]
@@ -6058,7 +6324,7 @@ module Ruby::Prism
 
     # Initialize a new CaseMatchNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? predicate, Array[InNode] conditions, ElseNode? else_clause, Location case_keyword_loc, Location end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? predicate, Array[InNode] conditions, ElseNode? else_clause, Location | Integer case_keyword_loc, Location | Integer end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, predicate, conditions, else_clause, case_keyword_loc, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -6119,13 +6385,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*predicate, *conditions, *else_clause, case_keyword_loc, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> CaseMatchNode
     #
@@ -6183,8 +6442,12 @@ module Ruby::Prism
     #
     # Represents the predicate of the case match. This can be either `nil` or any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     case true; in false; end
-    #          ^^^^
+    # ```rb
+    # case true; in false; end
+    #      ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyBpbiBmYWxzZTsgZW5kCg)
     #
     #: () -> Ruby::Prism::node?
     def predicate
@@ -6196,8 +6459,12 @@ module Ruby::Prism
     #
     # Represents the conditions of the case match.
     #
-    #     case true; in false; end
-    #                ^^^^^^^^
+    # ```rb
+    # case true; in false; end
+    #            ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyBpbiBmYWxzZTsgZW5kCg)
     #
     #: () -> Array[InNode]
     def conditions
@@ -6209,8 +6476,12 @@ module Ruby::Prism
     #
     # Represents the else clause of the case match.
     #
-    #     case true; in false; else; end
-    #                          ^^^^^^^^^
+    # ```rb
+    # case true; in false; else; end
+    #                      ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyBpbiBmYWxzZTsgZWxzZTsgZW5kCg)
     #
     #: () -> ElseNode?
     def else_clause
@@ -6223,8 +6494,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `case` keyword.
     #
-    #     case true; in false; end
-    #     ^^^^
+    # ```rb
+    # case true; in false; end
+    # ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyBpbiBmYWxzZTsgZW5kCg)
     #
     #: () -> Location
     def case_keyword_loc
@@ -6248,8 +6523,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `end` keyword.
     #
-    #     case true; in false; end
-    #                          ^^^
+    # ```rb
+    # case true; in false; end
+    #                      ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyBpbiBmYWxzZTsgZW5kCg)
     #
     #: () -> Location
     def end_keyword_loc
@@ -6305,10 +6584,14 @@ module Ruby::Prism
 
   # Represents the use of a case statement.
   #
-  #     case true
-  #     when false
-  #     end
-  #     ^^^^^^^^^^
+  # ```rb
+  # case true
+  # when false
+  # end
+  # ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlCndoZW4gZmFsc2UKZW5kCg)
   class CaseNode < Node
     # @rbs @predicate: Ruby::Prism::node?
     # @rbs @conditions: Array[WhenNode]
@@ -6318,7 +6601,7 @@ module Ruby::Prism
 
     # Initialize a new CaseNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? predicate, Array[WhenNode] conditions, ElseNode? else_clause, Location case_keyword_loc, Location end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? predicate, Array[WhenNode] conditions, ElseNode? else_clause, Location | Integer case_keyword_loc, Location | Integer end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, predicate, conditions, else_clause, case_keyword_loc, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -6379,13 +6662,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*predicate, *conditions, *else_clause, case_keyword_loc, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> CaseNode
     #
@@ -6443,8 +6719,12 @@ module Ruby::Prism
     #
     # Represents the predicate of the case statement. This can be either `nil` or any [non-void expressions](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     case true; when false; end
-    #          ^^^^
+    # ```rb
+    # case true; when false; end
+    #      ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyB3aGVuIGZhbHNlOyBlbmQK)
     #
     #: () -> Ruby::Prism::node?
     def predicate
@@ -6456,8 +6736,12 @@ module Ruby::Prism
     #
     # Represents the conditions of the case statement.
     #
-    #     case true; when false; end
-    #                ^^^^^^^^^^
+    # ```rb
+    # case true; when false; end
+    #            ^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyB3aGVuIGZhbHNlOyBlbmQK)
     #
     #: () -> Array[WhenNode]
     def conditions
@@ -6469,8 +6753,12 @@ module Ruby::Prism
     #
     # Represents the else clause of the case statement.
     #
-    #     case true; when false; else; end
-    #                            ^^^^^^^^^
+    # ```rb
+    # case true; when false; else; end
+    #                        ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyB3aGVuIGZhbHNlOyBlbHNlOyBlbmQK)
     #
     #: () -> ElseNode?
     def else_clause
@@ -6483,8 +6771,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `case` keyword.
     #
-    #     case true; when false; end
-    #     ^^^^
+    # ```rb
+    # case true; when false; end
+    # ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyB3aGVuIGZhbHNlOyBlbmQK)
     #
     #: () -> Location
     def case_keyword_loc
@@ -6508,8 +6800,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `end` keyword.
     #
-    #     case true; when false; end
-    #                            ^^^
+    # ```rb
+    # case true; when false; end
+    #                        ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlOyB3aGVuIGZhbHNlOyBlbmQK)
     #
     #: () -> Location
     def end_keyword_loc
@@ -6565,8 +6861,12 @@ module Ruby::Prism
 
   # Represents a class declaration involving the `class` keyword.
   #
-  #     class Foo end
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # class Foo end
+  # ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIGVuZAo)
   class ClassNode < Node
     # @rbs @locals: Array[Symbol]
     # @rbs @class_keyword_loc: Location
@@ -6579,7 +6879,7 @@ module Ruby::Prism
 
     # Initialize a new ClassNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, Location class_keyword_loc, (ConstantReadNode | ConstantPathNode) constant_path, Location? inheritance_operator_loc, Ruby::Prism::node? superclass, (StatementsNode | BeginNode)? body, Location end_keyword_loc, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, Location | Integer class_keyword_loc, (ConstantReadNode | ConstantPathNode) constant_path, (Location | Integer)? inheritance_operator_loc, Ruby::Prism::node? superclass, (StatementsNode | BeginNode)? body, Location | Integer end_keyword_loc, Symbol name) -> void
     def initialize(source, node_id, location, flags, locals, class_keyword_loc, constant_path, inheritance_operator_loc, superclass, body, end_keyword_loc, name)
       @source = source
       @node_id = node_id
@@ -6641,13 +6941,6 @@ module Ruby::Prism
       if (superclass = self.superclass); compact << superclass; end
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [class_keyword_loc, constant_path, *inheritance_operator_loc, *superclass, *body, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -6722,8 +7015,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `class` keyword.
     #
-    #     class Foo end
-    #     ^^^^^
+    # ```rb
+    # class Foo end
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIGVuZAo)
     #
     #: () -> Location
     def class_keyword_loc
@@ -6757,8 +7054,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `<` operator.
     #
-    #     class Foo < Bar
-    #               ^
+    # ```rb
+    # class Foo < Bar
+    #           ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIDwgQmFyCg)
     #
     #: () -> Location?
     def inheritance_operator_loc
@@ -6786,8 +7087,12 @@ module Ruby::Prism
     #
     # Represents the superclass of the class.
     #
-    #     class Foo < Bar
-    #                 ^^^
+    # ```rb
+    # class Foo < Bar
+    #             ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIDwgQmFyCg)
     #
     #: () -> Ruby::Prism::node?
     def superclass
@@ -6799,8 +7104,12 @@ module Ruby::Prism
     #
     # Represents the body of the class.
     #
-    #     class Foo; bar; end
-    #                ^^^
+    # ```rb
+    # class Foo; bar; end
+    #            ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vOyBiYXI7IGVuZAo)
     #
     #: () -> (StatementsNode | BeginNode)?
     def body
@@ -6813,8 +7122,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `end` keyword.
     #
-    #     class Foo end
-    #               ^^^
+    # ```rb
+    # class Foo end
+    #           ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIGVuZAo)
     #
     #: () -> Location
     def end_keyword_loc
@@ -6837,7 +7150,11 @@ module Ruby::Prism
     #
     # The name of the class.
     #
-    #     class Foo end # name `:Foo`
+    # ```rb
+    # class Foo end # name `:Foo`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgRm9vIGVuZCAjIG5hbWUgYDpGb29gCg)
     #
     #: () -> Symbol
     def name
@@ -6895,8 +7212,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to a class variable.
   #
-  #     @@target &&= value
-  #     ^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # @@target &&= value
+  # ^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgJiY9IHZhbHVlCg)
   class ClassVariableAndWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -6905,7 +7226,7 @@ module Ruby::Prism
 
     # Initialize a new ClassVariableAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -6957,13 +7278,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7021,8 +7335,12 @@ module Ruby::Prism
     #
     # The name of the class variable, which is a `@@` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     @@target &&= value # name `:@@target`
-    #     ^^^^^^^^
+    # ```rb
+    # @@target &&= value # name `:@@target`
+    # ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgJiY9IHZhbHVlICMgbmFtZSBgOkBAdGFyZ2V0YAo)
     #
     #: () -> Symbol
     def name
@@ -7035,8 +7353,12 @@ module Ruby::Prism
     #
     # Represents the Location of the variable name.
     #
-    #     @@target &&= value
-    #     ^^^^^^^^
+    # ```rb
+    # @@target &&= value
+    # ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgJiY9IHZhbHVlCg)
     #
     #: () -> Location
     def name_loc
@@ -7060,8 +7382,12 @@ module Ruby::Prism
     #
     # Represents the Location of the `&&=` operator.
     #
-    #     @@target &&= value
-    #              ^^^
+    # ```rb
+    # @@target &&= value
+    #          ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgJiY9IHZhbHVlCg)
     #
     #: () -> Location
     def operator_loc
@@ -7084,8 +7410,12 @@ module Ruby::Prism
     #
     # Represents the value being assigned. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     @@target &&= value
-    #                  ^^^^^
+    # ```rb
+    # @@target &&= value
+    #              ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgJiY9IHZhbHVlCg)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -7118,8 +7448,12 @@ module Ruby::Prism
 
   # Represents assigning to a class variable using an operator that isn't `=`.
   #
-  #     @@target += value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # @@target += value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgKz0gdmFsdWUK)
   class ClassVariableOperatorWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -7129,7 +7463,7 @@ module Ruby::Prism
 
     # Initialize a new ClassVariableOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
     def initialize(source, node_id, location, flags, name, name_loc, binary_operator_loc, value, binary_operator)
       @source = source
       @node_id = node_id
@@ -7182,13 +7516,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7332,8 +7659,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to a class variable.
   #
-  #     @@target ||= value
-  #     ^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # @@target ||= value
+  # ^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEB0YXJnZXQgfHw9IHZhbHVlCg)
   class ClassVariableOrWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -7342,7 +7673,7 @@ module Ruby::Prism
 
     # Initialize a new ClassVariableOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -7394,13 +7725,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7543,14 +7867,18 @@ module Ruby::Prism
 
   # Represents referencing a class variable.
   #
-  #     @@foo
-  #     ^^^^^
+  # ```rb
+  # @@foo
+  # ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28K)
   class ClassVariableReadNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new ClassVariableReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -7598,13 +7926,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7658,9 +7979,13 @@ module Ruby::Prism
     #
     # The name of the class variable, which is a `@@` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     @@abc   # name `:@@abc`
+    # ```rb
+    # @@abc   # name `:@@abc`
     #
-    #     @@_test # name `:@@_test`
+    # @@_test # name `:@@_test`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBhYmMgICAjIG5hbWUgYDpAQGFiY2AKCkBAX3Rlc3QgIyBuYW1lIGA6QEBfdGVzdGAK)
     #
     #: () -> Symbol
     def name
@@ -7680,14 +8005,18 @@ module Ruby::Prism
 
   # Represents writing to a class variable in a context that doesn't have an explicit value.
   #
-  #     @@foo, @@bar = baz
-  #     ^^^^^  ^^^^^
+  # ```rb
+  # @@foo, @@bar = baz
+  # ^^^^^  ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28sIEBAYmFyID0gYmF6Cg)
   class ClassVariableTargetNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new ClassVariableTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -7735,13 +8064,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7813,8 +8135,12 @@ module Ruby::Prism
 
   # Represents writing to a class variable.
   #
-  #     @@foo = 1
-  #     ^^^^^^^^^
+  # ```rb
+  # @@foo = 1
+  # ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28gPSAxCg)
   class ClassVariableWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -7823,7 +8149,7 @@ module Ruby::Prism
 
     # Initialize a new ClassVariableWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -7875,13 +8201,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -7939,9 +8258,13 @@ module Ruby::Prism
     #
     # The name of the class variable, which is a `@@` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     @@abc = 123     # name `@@abc`
+    # ```rb
+    # @@abc = 123     # name `@@abc`
     #
-    #     @@_test = :test # name `@@_test`
+    # @@_test = :test # name `@@_test`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBhYmMgPSAxMjMgICAgICMgbmFtZSBgQEBhYmNgCgpAQF90ZXN0ID0gOnRlc3QgIyBuYW1lIGBAQF90ZXN0YAo)
     #
     #: () -> Symbol
     def name
@@ -7954,8 +8277,12 @@ module Ruby::Prism
     #
     # The Location of the variable name.
     #
-    #     @@foo = :bar
-    #     ^^^^^
+    # ```rb
+    # @@foo = :bar
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28gPSA6YmFyCg)
     #
     #: () -> Location
     def name_loc
@@ -7978,11 +8305,15 @@ module Ruby::Prism
     #
     # The value to write to the class variable. This can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     @@foo = :bar
-    #             ^^^^
+    # ```rb
+    # @@foo = :bar
+    #         ^^^^
     #
-    #     @@_xyz = 123
-    #              ^^^
+    # @@_xyz = 123
+    #          ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28gPSA6YmFyCgpAQF94eXogPSAxMjMK)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -7995,8 +8326,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     @@foo = :bar
-    #           ^
+    # ```rb
+    # @@foo = :bar
+    #       ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QEBmb28gPSA6YmFyCg)
     #
     #: () -> Location
     def operator_loc
@@ -8040,8 +8375,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to a constant.
   #
-  #     Target &&= value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # Target &&= value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#VGFyZ2V0ICYmPSB2YWx1ZQo)
   class ConstantAndWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -8050,7 +8389,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -8102,13 +8441,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -8251,8 +8583,12 @@ module Ruby::Prism
 
   # Represents assigning to a constant using an operator that isn't `=`.
   #
-  #     Target += value
-  #     ^^^^^^^^^^^^^^^
+  # ```rb
+  # Target += value
+  # ^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#VGFyZ2V0ICs9IHZhbHVlCg)
   class ConstantOperatorWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -8262,7 +8598,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
     def initialize(source, node_id, location, flags, name, name_loc, binary_operator_loc, value, binary_operator)
       @source = source
       @node_id = node_id
@@ -8315,13 +8651,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -8465,8 +8794,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to a constant.
   #
-  #     Target ||= value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # Target ||= value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#VGFyZ2V0IHx8PSB2YWx1ZQo)
   class ConstantOrWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -8475,7 +8808,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -8527,13 +8860,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -8676,8 +9002,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to a constant path.
   #
-  #     Parent::Child &&= value
-  #     ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # Parent::Child &&= value
+  # ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#UGFyZW50OjpDaGlsZCAmJj0gdmFsdWUK)
   class ConstantPathAndWriteNode < Node
     # @rbs @target: ConstantPathNode
     # @rbs @operator_loc: Location
@@ -8685,7 +9015,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ConstantPathNode target, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ConstantPathNode target, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, target, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -8737,13 +9067,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [target, value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [target, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -8862,8 +9185,12 @@ module Ruby::Prism
 
   # Represents accessing a constant through a path of `::` operators.
   #
-  #     Foo::Bar
-  #     ^^^^^^^^
+  # ```rb
+  # Foo::Bar
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vOjpCYXIK)
   class ConstantPathNode < Node
     # @rbs @parent: Ruby::Prism::node?
     # @rbs @name: Symbol?
@@ -8872,7 +9199,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? parent, Symbol? name, Location delimiter_loc, Location name_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? parent, Symbol? name, Location | Integer delimiter_loc, Location | Integer name_loc) -> void
     def initialize(source, node_id, location, flags, parent, name, delimiter_loc, name_loc)
       @source = source
       @node_id = node_id
@@ -8926,13 +9253,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (parent = self.parent); compact << parent; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*parent, delimiter_loc, name_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -8990,14 +9310,18 @@ module Ruby::Prism
     #
     # The left-hand node of the path, if present. It can be `nil` or any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression). It will be `nil` when the constant lookup is at the root of the module tree.
     #
-    #     Foo::Bar
-    #     ^^^
+    # ```rb
+    # Foo::Bar
+    # ^^^
     #
-    #     self::Test
-    #     ^^^^
+    # self::Test
+    # ^^^^
     #
-    #     a.b::C
-    #     ^^^
+    # a.b::C
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vOjpCYXIKCnNlbGY6OlRlc3QKCmEuYjo6Qwo)
     #
     #: () -> Ruby::Prism::node?
     def parent
@@ -9020,11 +9344,15 @@ module Ruby::Prism
     #
     # The Location of the `::` delimiter.
     #
-    #     ::Foo
-    #     ^^
+    # ```rb
+    # ::Foo
+    # ^^
     #
-    #     One::Two
-    #        ^^
+    # One::Two
+    #    ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#OjpGb28KCk9uZTo6VHdvCg)
     #
     #: () -> Location
     def delimiter_loc
@@ -9048,11 +9376,15 @@ module Ruby::Prism
     #
     # The Location of the name of the constant.
     #
-    #     ::Foo
-    #       ^^^
+    # ```rb
+    # ::Foo
+    #   ^^^
     #
-    #     One::Two
-    #          ^^^
+    # One::Two
+    #      ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#OjpGb28KCk9uZTo6VHdvCg)
     #
     #: () -> Location
     def name_loc
@@ -9096,8 +9428,12 @@ module Ruby::Prism
 
   # Represents assigning to a constant path using an operator that isn't `=`.
   #
-  #     Parent::Child += value
-  #     ^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # Parent::Child += value
+  # ^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#UGFyZW50OjpDaGlsZCArPSB2YWx1ZQo)
   class ConstantPathOperatorWriteNode < Node
     # @rbs @target: ConstantPathNode
     # @rbs @binary_operator_loc: Location
@@ -9106,7 +9442,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ConstantPathNode target, Location binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ConstantPathNode target, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
     def initialize(source, node_id, location, flags, target, binary_operator_loc, value, binary_operator)
       @source = source
       @node_id = node_id
@@ -9159,13 +9495,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [target, value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [target, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -9285,8 +9614,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to a constant path.
   #
-  #     Parent::Child ||= value
-  #     ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # Parent::Child ||= value
+  # ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#UGFyZW50OjpDaGlsZCB8fD0gdmFsdWUK)
   class ConstantPathOrWriteNode < Node
     # @rbs @target: ConstantPathNode
     # @rbs @operator_loc: Location
@@ -9294,7 +9627,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ConstantPathNode target, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ConstantPathNode target, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, target, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -9346,13 +9679,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [target, value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [target, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -9471,8 +9797,12 @@ module Ruby::Prism
 
   # Represents writing to a constant path in a context that doesn't have an explicit value.
   #
-  #     Foo::Foo, Bar::Bar = baz
-  #     ^^^^^^^^  ^^^^^^^^
+  # ```rb
+  # Foo::Foo, Bar::Bar = baz
+  # ^^^^^^^^  ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vOjpGb28sIEJhcjo6QmFyID0gYmF6Cg)
   class ConstantPathTargetNode < Node
     # @rbs @parent: Ruby::Prism::node?
     # @rbs @name: Symbol?
@@ -9481,7 +9811,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? parent, Symbol? name, Location delimiter_loc, Location name_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? parent, Symbol? name, Location | Integer delimiter_loc, Location | Integer name_loc) -> void
     def initialize(source, node_id, location, flags, parent, name, delimiter_loc, name_loc)
       @source = source
       @node_id = node_id
@@ -9535,13 +9865,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (parent = self.parent); compact << parent; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*parent, delimiter_loc, name_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -9684,14 +10007,18 @@ module Ruby::Prism
 
   # Represents writing to a constant path.
   #
-  #     ::Foo = 1
-  #     ^^^^^^^^^
+  # ```rb
+  # ::Foo = 1
+  # ^^^^^^^^^
   #
-  #     Foo::Bar = 1
-  #     ^^^^^^^^^^^^
+  # Foo::Bar = 1
+  # ^^^^^^^^^^^^
   #
-  #     ::Foo::Bar = 1
-  #     ^^^^^^^^^^^^^^
+  # ::Foo::Bar = 1
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#OjpGb28gPSAxCgpGb286OkJhciA9IDEKCjo6Rm9vOjpCYXIgPSAxCg)
   class ConstantPathWriteNode < Node
     # @rbs @target: ConstantPathNode
     # @rbs @operator_loc: Location
@@ -9699,7 +10026,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantPathWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ConstantPathNode target, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ConstantPathNode target, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, target, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -9751,13 +10078,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [target, value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [target, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -9814,11 +10134,15 @@ module Ruby::Prism
     #
     # A node representing the constant path being written to.
     #
-    #     Foo::Bar = 1
-    #     ^^^^^^^^
+    # ```rb
+    # Foo::Bar = 1
+    # ^^^^^^^^
     #
-    #     ::Foo = :abc
-    #     ^^^^^
+    # ::Foo = :abc
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vOjpCYXIgPSAxCgo6OkZvbyA9IDphYmMK)
     #
     #: () -> ConstantPathNode
     def target
@@ -9831,8 +10155,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     ::ABC = 123
-    #           ^
+    # ```rb
+    # ::ABC = 123
+    #       ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#OjpBQkMgPSAxMjMK)
     #
     #: () -> Location
     def operator_loc
@@ -9855,8 +10183,12 @@ module Ruby::Prism
     #
     # The value to write to the constant path. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     FOO::BAR = :abc
-    #                ^^^^
+    # ```rb
+    # FOO::BAR = :abc
+    #            ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rk9POjpCQVIgPSA6YWJjCg)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -9888,14 +10220,18 @@ module Ruby::Prism
 
   # Represents referencing a constant.
   #
-  #     Foo
-  #     ^^^
+  # ```rb
+  # Foo
+  # ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vCg)
   class ConstantReadNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new ConstantReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -9943,13 +10279,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -10003,9 +10332,13 @@ module Ruby::Prism
     #
     # The name of the [constant](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#constants).
     #
-    #     X              # name `:X`
+    # ```rb
+    # X              # name `:X`
     #
-    #     SOME_CONSTANT  # name `:SOME_CONSTANT`
+    # SOME_CONSTANT  # name `:SOME_CONSTANT`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#WCAgICAgICAgICAgICAgIyBuYW1lIGA6WGAKClNPTUVfQ09OU1RBTlQgICMgbmFtZSBgOlNPTUVfQ09OU1RBTlRgCg)
     #
     #: () -> Symbol
     def name
@@ -10025,14 +10358,18 @@ module Ruby::Prism
 
   # Represents writing to a constant in a context that doesn't have an explicit value.
   #
-  #     Foo, Bar = baz
-  #     ^^^  ^^^
+  # ```rb
+  # Foo, Bar = baz
+  # ^^^  ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vLCBCYXIgPSBiYXoK)
   class ConstantTargetNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new ConstantTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -10080,13 +10417,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -10158,8 +10488,12 @@ module Ruby::Prism
 
   # Represents writing to a constant.
   #
-  #     Foo = 1
-  #     ^^^^^^^
+  # ```rb
+  # Foo = 1
+  # ^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vID0gMQo)
   class ConstantWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -10168,7 +10502,7 @@ module Ruby::Prism
 
     # Initialize a new ConstantWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -10220,13 +10554,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -10284,9 +10611,13 @@ module Ruby::Prism
     #
     # The name of the [constant](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#constants).
     #
-    #     Foo = :bar # name `:Foo`
+    # ```rb
+    # Foo = :bar # name `:Foo`
     #
-    #     XYZ = 1    # name `:XYZ`
+    # XYZ = 1    # name `:XYZ`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rm9vID0gOmJhciAjIG5hbWUgYDpGb29gCgpYWVogPSAxICAgICMgbmFtZSBgOlhZWmAK)
     #
     #: () -> Symbol
     def name
@@ -10299,8 +10630,12 @@ module Ruby::Prism
     #
     # The Location of the constant name.
     #
-    #     FOO = 1
-    #     ^^^
+    # ```rb
+    # FOO = 1
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rk9PID0gMQo)
     #
     #: () -> Location
     def name_loc
@@ -10323,11 +10658,15 @@ module Ruby::Prism
     #
     # The value to write to the constant. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     FOO = :bar
-    #           ^^^^
+    # ```rb
+    # FOO = :bar
+    #       ^^^^
     #
-    #     MyClass = Class.new
-    #               ^^^^^^^^^
+    # MyClass = Class.new
+    #           ^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rk9PID0gOmJhcgoKTXlDbGFzcyA9IENsYXNzLm5ldwo)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -10340,8 +10679,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     FOO = :bar
-    #         ^
+    # ```rb
+    # FOO = :bar
+    #     ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Rk9PID0gOmJhcgo)
     #
     #: () -> Location
     def operator_loc
@@ -10385,9 +10728,13 @@ module Ruby::Prism
 
   # Represents a method definition.
   #
-  #     def method
-  #     end
-  #     ^^^^^^^^^^
+  # ```rb
+  # def method
+  # end
+  # ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIG1ldGhvZAplbmQK)
   class DefNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -10404,7 +10751,7 @@ module Ruby::Prism
 
     # Initialize a new DefNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node? receiver, ParametersNode? parameters, (StatementsNode | BeginNode)? body, Array[Symbol] locals, Location def_keyword_loc, Location? operator_loc, Location? lparen_loc, Location? rparen_loc, Location? equal_loc, Location? end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node? receiver, ParametersNode? parameters, (StatementsNode | BeginNode)? body, Array[Symbol] locals, Location | Integer def_keyword_loc, (Location | Integer)? operator_loc, (Location | Integer)? lparen_loc, (Location | Integer)? rparen_loc, (Location | Integer)? equal_loc, (Location | Integer)? end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, receiver, parameters, body, locals, def_keyword_loc, operator_loc, lparen_loc, rparen_loc, equal_loc, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -10470,13 +10817,6 @@ module Ruby::Prism
       if (parameters = self.parameters); compact << parameters; end
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, *receiver, *parameters, *body, def_keyword_loc, *operator_loc, *lparen_loc, *rparen_loc, *equal_loc, *end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -10856,8 +11196,12 @@ module Ruby::Prism
 
   # Represents the use of the `defined?` keyword.
   #
-  #     defined?(a)
-  #     ^^^^^^^^^^^
+  # ```rb
+  # defined?(a)
+  # ^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmaW5lZD8oYSkK)
   class DefinedNode < Node
     # @rbs @lparen_loc: Location?
     # @rbs @value: Ruby::Prism::node
@@ -10866,7 +11210,7 @@ module Ruby::Prism
 
     # Initialize a new DefinedNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? lparen_loc, Ruby::Prism::node value, Location? rparen_loc, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? lparen_loc, Ruby::Prism::node value, (Location | Integer)? rparen_loc, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, lparen_loc, value, rparen_loc, keyword_loc)
       @source = source
       @node_id = node_id
@@ -10918,13 +11262,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*lparen_loc, value, *rparen_loc, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -11111,8 +11448,12 @@ module Ruby::Prism
 
   # Represents an `else` clause in a `case`, `if`, or `unless` statement.
   #
-  #     if a then b else c end
-  #                 ^^^^^^^^^^
+  # ```rb
+  # if a then b else c end
+  #             ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgYSB0aGVuIGIgZWxzZSBjIGVuZAo)
   class ElseNode < Node
     # @rbs @else_keyword_loc: Location
     # @rbs @statements: StatementsNode?
@@ -11120,7 +11461,7 @@ module Ruby::Prism
 
     # Initialize a new ElseNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location else_keyword_loc, StatementsNode? statements, Location? end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer else_keyword_loc, StatementsNode? statements, (Location | Integer)? end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, else_keyword_loc, statements, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -11173,13 +11514,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [else_keyword_loc, *statements, *end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -11326,8 +11660,12 @@ module Ruby::Prism
 
   # Represents an interpolated set of statements.
   #
-  #     "foo #{bar}"
-  #          ^^^^^^
+  # ```rb
+  # "foo #{bar}"
+  #      ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyAje2Jhcn0iCg)
   class EmbeddedStatementsNode < Node
     # @rbs @opening_loc: Location
     # @rbs @statements: StatementsNode?
@@ -11335,7 +11673,7 @@ module Ruby::Prism
 
     # Initialize a new EmbeddedStatementsNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, StatementsNode? statements, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, StatementsNode? statements, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, statements, closing_loc)
       @source = source
       @node_id = node_id
@@ -11388,13 +11726,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, *statements, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -11536,15 +11867,19 @@ module Ruby::Prism
 
   # Represents an interpolated variable.
   #
-  #     "foo #@bar"
-  #          ^^^^^
+  # ```rb
+  # "foo #@bar"
+  #      ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyAjQGJhciIK)
   class EmbeddedVariableNode < Node
     # @rbs @operator_loc: Location
     # @rbs @variable: (InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode)
 
     # Initialize a new EmbeddedVariableNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location operator_loc, (InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) variable) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer operator_loc, (InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode) variable) -> void
     def initialize(source, node_id, location, flags, operator_loc, variable)
       @source = source
       @node_id = node_id
@@ -11594,13 +11929,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [variable]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [operator_loc, variable] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -11707,12 +12035,16 @@ module Ruby::Prism
 
   # Represents an `ensure` clause in a `begin` statement.
   #
-  #     begin
-  #       foo
-  #     ensure
-  #     ^^^^^^
-  #       bar
-  #     end
+  # ```rb
+  # begin
+  #   foo
+  # ensure
+  # ^^^^^^
+  #   bar
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4KICBmb28KZW5zdXJlCgogIGJhcgplbmQK)
   class EnsureNode < Node
     # @rbs @ensure_keyword_loc: Location
     # @rbs @statements: StatementsNode?
@@ -11720,7 +12052,7 @@ module Ruby::Prism
 
     # Initialize a new EnsureNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location ensure_keyword_loc, StatementsNode? statements, Location end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer ensure_keyword_loc, StatementsNode? statements, Location | Integer end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, ensure_keyword_loc, statements, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -11773,13 +12105,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [ensure_keyword_loc, *statements, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -11925,7 +12250,7 @@ module Ruby::Prism
 
     # Initialize a new ErrorRecoveryNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? unexpected) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? unexpected) -> void
     def initialize(source, node_id, location, flags, unexpected)
       @source = source
       @node_id = node_id
@@ -11976,13 +12301,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (unexpected = self.unexpected); compact << unexpected; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*unexpected] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -12054,13 +12372,17 @@ module Ruby::Prism
 
   # Represents the use of the literal `false` keyword.
   #
-  #     false
-  #     ^^^^^
+  # ```rb
+  # false
+  # ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZmFsc2UK)
   class FalseNode < Node
 
     # Initialize a new FalseNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -12107,13 +12429,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -12173,17 +12488,21 @@ module Ruby::Prism
 
   # Represents a find pattern in pattern matching.
   #
-  #     foo in *bar, baz, *qux
-  #            ^^^^^^^^^^^^^^^
+  # ```rb
+  # foo in *bar, baz, *qux
+  #        ^^^^^^^^^^^^^^^
   #
-  #     foo in [*bar, baz, *qux]
-  #            ^^^^^^^^^^^^^^^^^
+  # foo in [*bar, baz, *qux]
+  #        ^^^^^^^^^^^^^^^^^
   #
-  #     foo in Foo(*bar, baz, *qux)
-  #            ^^^^^^^^^^^^^^^^^^^^
+  # foo in Foo(*bar, baz, *qux)
+  #        ^^^^^^^^^^^^^^^^^^^^
   #
-  #     foo => *bar, baz, *qux
-  #            ^^^^^^^^^^^^^^^
+  # foo => *bar, baz, *qux
+  #        ^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIsIGJheiwgKnF1eAoKZm9vIGluIFsqYmFyLCBiYXosICpxdXhdCgpmb28gaW4gRm9vKCpiYXIsIGJheiwgKnF1eCkKCmZvbyA9PiAqYmFyLCBiYXosICpxdXgK)
   class FindPatternNode < Node
     # @rbs @constant: (ConstantPathNode | ConstantReadNode)?
     # @rbs @left: SplatNode
@@ -12194,7 +12513,7 @@ module Ruby::Prism
 
     # Initialize a new FindPatternNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, SplatNode left, Array[Ruby::Prism::node] requireds, SplatNode right, Location? opening_loc, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, SplatNode left, Array[Ruby::Prism::node] requireds, SplatNode right, (Location | Integer)? opening_loc, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, constant, left, requireds, right, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -12258,13 +12577,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*constant, left, *requireds, right, *opening_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> FindPatternNode
     #
@@ -12323,8 +12635,12 @@ module Ruby::Prism
     #
     # Represents the optional constant preceding the pattern
     #
-    #     foo in Foo(*bar, baz, *qux)
-    #            ^^^
+    # ```rb
+    # foo in Foo(*bar, baz, *qux)
+    #        ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIEZvbygqYmFyLCBiYXosICpxdXgpCg)
     #
     #: () -> (ConstantPathNode | ConstantReadNode)?
     def constant
@@ -12336,11 +12652,15 @@ module Ruby::Prism
     #
     # Represents the first wildcard node in the pattern.
     #
-    #     foo in *bar, baz, *qux
-    #            ^^^^
+    # ```rb
+    # foo in *bar, baz, *qux
+    #        ^^^^
     #
-    #     foo in Foo(*bar, baz, *qux)
-    #                ^^^^
+    # foo in Foo(*bar, baz, *qux)
+    #            ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIsIGJheiwgKnF1eAoKZm9vIGluIEZvbygqYmFyLCBiYXosICpxdXgpCg)
     #
     #: () -> SplatNode
     def left
@@ -12352,11 +12672,15 @@ module Ruby::Prism
     #
     # Represents the nodes in between the wildcards.
     #
-    #     foo in *bar, baz, *qux
-    #                  ^^^
+    # ```rb
+    # foo in *bar, baz, *qux
+    #              ^^^
     #
-    #     foo in Foo(*bar, baz, 1, *qux)
-    #                      ^^^^^^
+    # foo in Foo(*bar, baz, 1, *qux)
+    #                  ^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIsIGJheiwgKnF1eAoKZm9vIGluIEZvbygqYmFyLCBiYXosIDEsICpxdXgpCg)
     #
     #: () -> Array[Ruby::Prism::node]
     def requireds
@@ -12368,11 +12692,15 @@ module Ruby::Prism
     #
     # Represents the second wildcard node in the pattern.
     #
-    #     foo in *bar, baz, *qux
-    #                       ^^^^
+    # ```rb
+    # foo in *bar, baz, *qux
+    #                   ^^^^
     #
-    #     foo in Foo(*bar, baz, *qux)
-    #                           ^^^^
+    # foo in Foo(*bar, baz, *qux)
+    #                       ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluICpiYXIsIGJheiwgKnF1eAoKZm9vIGluIEZvbygqYmFyLCBiYXosICpxdXgpCg)
     #
     #: () -> SplatNode
     def right
@@ -12385,11 +12713,15 @@ module Ruby::Prism
     #
     # The Location of the opening brace.
     #
-    #     foo in [*bar, baz, *qux]
-    #            ^
+    # ```rb
+    # foo in [*bar, baz, *qux]
+    #        ^
     #
-    #     foo in Foo(*bar, baz, *qux)
-    #               ^
+    # foo in Foo(*bar, baz, *qux)
+    #           ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIFsqYmFyLCBiYXosICpxdXhdCgpmb28gaW4gRm9vKCpiYXIsIGJheiwgKnF1eCkK)
     #
     #: () -> Location?
     def opening_loc
@@ -12418,11 +12750,15 @@ module Ruby::Prism
     #
     # The Location of the closing brace.
     #
-    #     foo in [*bar, baz, *qux]
-    #                            ^
+    # ```rb
+    # foo in [*bar, baz, *qux]
+    #                        ^
     #
-    #     foo in Foo(*bar, baz, *qux)
-    #                               ^
+    # foo in Foo(*bar, baz, *qux)
+    #                           ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIFsqYmFyLCBiYXosICpxdXhdCgpmb28gaW4gRm9vKCpiYXIsIGJheiwgKnF1eCkK)
     #
     #: () -> Location?
     def closing_loc
@@ -12484,8 +12820,12 @@ module Ruby::Prism
 
   # Represents the use of the `..` or `...` operators to create flip flops.
   #
-  #     baz if foo .. bar
-  #            ^^^^^^^^^^
+  # ```rb
+  # baz if foo .. bar
+  #        ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmF6IGlmIGZvbyAuLiBiYXIK)
   class FlipFlopNode < Node
     # @rbs @left: Ruby::Prism::node?
     # @rbs @right: Ruby::Prism::node?
@@ -12493,7 +12833,7 @@ module Ruby::Prism
 
     # Initialize a new FlipFlopNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? left, Ruby::Prism::node? right, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? left, Ruby::Prism::node? right, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, left, right, operator_loc)
       @source = source
       @node_id = node_id
@@ -12548,13 +12888,6 @@ module Ruby::Prism
       if (left = self.left); compact << left; end
       if (right = self.right); compact << right; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*left, *right, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -12673,7 +13006,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(FlipFlopNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (left === other.left) &&
         (right === other.right) &&
         (operator_loc.nil? == other.operator_loc.nil?)
@@ -12682,14 +13015,18 @@ module Ruby::Prism
 
   # Represents a floating point number literal.
   #
-  #     1.0
-  #     ^^^
+  # ```rb
+  # 1.0
+  # ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#MS4wCg)
   class FloatNode < Node
     # @rbs @value: Float
 
     # Initialize a new FloatNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Float value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Float value) -> void
     def initialize(source, node_id, location, flags, value)
       @source = source
       @node_id = node_id
@@ -12737,13 +13074,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -12815,8 +13145,12 @@ module Ruby::Prism
 
   # Represents the use of the `for` keyword.
   #
-  #     for i in a end
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # for i in a end
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
   class ForNode < Node
     # @rbs @index: (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode)
     # @rbs @collection: Ruby::Prism::node
@@ -12828,7 +13162,7 @@ module Ruby::Prism
 
     # Initialize a new ForNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode) index, Ruby::Prism::node collection, StatementsNode? statements, Location for_keyword_loc, Location in_keyword_loc, Location? do_keyword_loc, Location end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode) index, Ruby::Prism::node collection, StatementsNode? statements, Location | Integer for_keyword_loc, Location | Integer in_keyword_loc, (Location | Integer)? do_keyword_loc, Location | Integer end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, index, collection, statements, for_keyword_loc, in_keyword_loc, do_keyword_loc, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -12889,13 +13223,6 @@ module Ruby::Prism
       compact << collection
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [index, collection, *statements, for_keyword_loc, in_keyword_loc, *do_keyword_loc, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -12959,8 +13286,12 @@ module Ruby::Prism
     #
     # The index expression for `for` loops.
     #
-    #     for i in a end
-    #         ^
+    # ```rb
+    # for i in a end
+    #     ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
     #
     #: () -> (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode)
     def index
@@ -12972,8 +13303,12 @@ module Ruby::Prism
     #
     # The collection to iterate over.
     #
-    #     for i in a end
-    #              ^
+    # ```rb
+    # for i in a end
+    #          ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
     #
     #: () -> Ruby::Prism::node
     def collection
@@ -12985,10 +13320,14 @@ module Ruby::Prism
     #
     # Represents the body of statements to execute for each iteration of the loop.
     #
-    #     for i in a
-    #       foo(i)
-    #       ^^^^^^
-    #     end
+    # ```rb
+    # for i in a
+    #   foo(i)
+    #   ^^^^^^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYQogIGZvbyhpKQoKZW5kCg)
     #
     #: () -> StatementsNode?
     def statements
@@ -13001,8 +13340,12 @@ module Ruby::Prism
     #
     # The Location of the `for` keyword.
     #
-    #     for i in a end
-    #     ^^^
+    # ```rb
+    # for i in a end
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
     #
     #: () -> Location
     def for_keyword_loc
@@ -13026,8 +13369,12 @@ module Ruby::Prism
     #
     # The Location of the `in` keyword.
     #
-    #     for i in a end
-    #           ^^
+    # ```rb
+    # for i in a end
+    #       ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
     #
     #: () -> Location
     def in_keyword_loc
@@ -13051,8 +13398,12 @@ module Ruby::Prism
     #
     # The Location of the `do` keyword, if present.
     #
-    #     for i in a do end
-    #                ^^
+    # ```rb
+    # for i in a do end
+    #            ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBkbyBlbmQK)
     #
     #: () -> Location?
     def do_keyword_loc
@@ -13081,8 +13432,12 @@ module Ruby::Prism
     #
     # The Location of the `end` keyword.
     #
-    #     for i in a end
-    #                ^^^
+    # ```rb
+    # for i in a end
+    #            ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGkgaW4gYSBlbmQK)
     #
     #: () -> Location
     def end_keyword_loc
@@ -13159,15 +13514,19 @@ module Ruby::Prism
 
   # Represents forwarding all arguments to this method to another method.
   #
-  #     def foo(...)
-  #       bar(...)
-  #           ^^^
-  #     end
+  # ```rb
+  # def foo(...)
+  #   bar(...)
+  #       ^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGZvbyguLi4pCiAgYmFyKC4uLikKCmVuZAo)
   class ForwardingArgumentsNode < Node
 
     # Initialize a new ForwardingArgumentsNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -13214,13 +13573,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -13280,14 +13632,18 @@ module Ruby::Prism
 
   # Represents the use of the forwarding parameter in a method, block, or lambda declaration.
   #
-  #     def foo(...)
-  #             ^^^
-  #     end
+  # ```rb
+  # def foo(...)
+  #         ^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGZvbyguLi4pCgplbmQK)
   class ForwardingParameterNode < Node
 
     # Initialize a new ForwardingParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -13334,13 +13690,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -13400,12 +13749,16 @@ module Ruby::Prism
 
   # Represents the use of the `super` keyword without parentheses or arguments, but which might have a block.
   #
-  #     super
-  #     ^^^^^
+  # ```rb
+  # super
+  # ^^^^^
   #
-  #     super { 123 }
-  #     ^^^^^^^^^^^^^
+  # super { 123 }
+  # ^^^^^^^^^^^^^
   #
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#c3VwZXIKCnN1cGVyIHsgMTIzIH0K)
   # If it has any other arguments, it would be a `SuperNode` instead.
   class ForwardingSuperNode < Node
     # @rbs @keyword_loc: Location
@@ -13413,7 +13766,7 @@ module Ruby::Prism
 
     # Initialize a new ForwardingSuperNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location keyword_loc, BlockNode? block) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer keyword_loc, BlockNode? block) -> void
     def initialize(source, node_id, location, flags, keyword_loc, block)
       @source = source
       @node_id = node_id
@@ -13465,13 +13818,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (block = self.block); compact << block; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [keyword_loc, *block] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -13582,8 +13928,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to a global variable.
   #
-  #     $target &&= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # $target &&= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JHRhcmdldCAmJj0gdmFsdWUK)
   class GlobalVariableAndWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -13592,7 +13942,7 @@ module Ruby::Prism
 
     # Initialize a new GlobalVariableAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -13644,13 +13994,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -13793,8 +14136,12 @@ module Ruby::Prism
 
   # Represents assigning to a global variable using an operator that isn't `=`.
   #
-  #     $target += value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # $target += value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JHRhcmdldCArPSB2YWx1ZQo)
   class GlobalVariableOperatorWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -13804,7 +14151,7 @@ module Ruby::Prism
 
     # Initialize a new GlobalVariableOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
     def initialize(source, node_id, location, flags, name, name_loc, binary_operator_loc, value, binary_operator)
       @source = source
       @node_id = node_id
@@ -13857,13 +14204,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14007,8 +14347,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to a global variable.
   #
-  #     $target ||= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # $target ||= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JHRhcmdldCB8fD0gdmFsdWUK)
   class GlobalVariableOrWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -14017,7 +14361,7 @@ module Ruby::Prism
 
     # Initialize a new GlobalVariableOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -14069,13 +14413,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14218,14 +14555,18 @@ module Ruby::Prism
 
   # Represents referencing a global variable.
   #
-  #     $foo
-  #     ^^^^
+  # ```rb
+  # $foo
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbwo)
   class GlobalVariableReadNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new GlobalVariableReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -14273,13 +14614,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14333,9 +14667,13 @@ module Ruby::Prism
     #
     # The name of the global variable, which is a `$` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifier). Alternatively, it can be one of the special global variables designated by a symbol.
     #
-    #     $foo   # name `:$foo`
+    # ```rb
+    # $foo   # name `:$foo`
     #
-    #     $_Test # name `:$_Test`
+    # $_Test # name `:$_Test`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyAgICMgbmFtZSBgOiRmb29gCgokX1Rlc3QgIyBuYW1lIGA6JF9UZXN0YAo)
     #
     #: () -> Symbol
     def name
@@ -14355,14 +14693,18 @@ module Ruby::Prism
 
   # Represents writing to a global variable in a context that doesn't have an explicit value.
   #
-  #     $foo, $bar = baz
-  #     ^^^^  ^^^^
+  # ```rb
+  # $foo, $bar = baz
+  # ^^^^  ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbywgJGJhciA9IGJhego)
   class GlobalVariableTargetNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new GlobalVariableTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -14410,13 +14752,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14488,8 +14823,12 @@ module Ruby::Prism
 
   # Represents writing to a global variable.
   #
-  #     $foo = 1
-  #     ^^^^^^^^
+  # ```rb
+  # $foo = 1
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyA9IDEK)
   class GlobalVariableWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -14498,7 +14837,7 @@ module Ruby::Prism
 
     # Initialize a new GlobalVariableWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -14550,13 +14889,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14614,9 +14946,13 @@ module Ruby::Prism
     #
     # The name of the global variable, which is a `$` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifier). Alternatively, it can be one of the special global variables designated by a symbol.
     #
-    #     $foo = :bar  # name `:$foo`
+    # ```rb
+    # $foo = :bar  # name `:$foo`
     #
-    #     $_Test = 123 # name `:$_Test`
+    # $_Test = 123 # name `:$_Test`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyA9IDpiYXIgICMgbmFtZSBgOiRmb29gCgokX1Rlc3QgPSAxMjMgIyBuYW1lIGA6JF9UZXN0YAo)
     #
     #: () -> Symbol
     def name
@@ -14629,8 +14965,12 @@ module Ruby::Prism
     #
     # The Location of the global variable's name.
     #
-    #     $foo = :bar
-    #     ^^^^
+    # ```rb
+    # $foo = :bar
+    # ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyA9IDpiYXIK)
     #
     #: () -> Location
     def name_loc
@@ -14653,11 +14993,15 @@ module Ruby::Prism
     #
     # The value to write to the global variable. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     $foo = :bar
-    #            ^^^^
+    # ```rb
+    # $foo = :bar
+    #        ^^^^
     #
-    #     $-xyz = 123
-    #             ^^^
+    # $-xyz = 123
+    #         ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyA9IDpiYXIKCiQteHl6ID0gMTIzCg)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -14670,8 +15014,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     $foo = :bar
-    #          ^
+    # ```rb
+    # $foo = :bar
+    #      ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JGZvbyA9IDpiYXIK)
     #
     #: () -> Location
     def operator_loc
@@ -14715,8 +15063,12 @@ module Ruby::Prism
 
   # Represents a hash literal.
   #
-  #     { a => b }
-  #     ^^^^^^^^^^
+  # ```rb
+  # { a => b }
+  # ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhID0-IGIgfQo)
   class HashNode < Node
     # @rbs @opening_loc: Location
     # @rbs @elements: Array[AssocNode | AssocSplatNode]
@@ -14724,7 +15076,7 @@ module Ruby::Prism
 
     # Initialize a new HashNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Array[AssocNode | AssocSplatNode] elements, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Array[AssocNode | AssocSplatNode] elements, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, elements, closing_loc)
       @source = source
       @node_id = node_id
@@ -14775,13 +15127,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*elements]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, *elements, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -14840,8 +15185,12 @@ module Ruby::Prism
     #
     # The Location of the opening brace.
     #
-    #     { a => b }
-    #     ^
+    # ```rb
+    # { a => b }
+    # ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhID0-IGIgfQo)
     #
     #: () -> Location
     def opening_loc
@@ -14864,11 +15213,15 @@ module Ruby::Prism
     #
     # The elements of the hash. These can be either `AssocNode`s or `AssocSplatNode`s.
     #
-    #     { a: b }
-    #       ^^^^
+    # ```rb
+    # { a: b }
+    #   ^^^^
     #
-    #     { **foo }
-    #       ^^^^^
+    # { **foo }
+    #   ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhOiBiIH0KCnsgKipmb28gfQo)
     #
     #: () -> Array[AssocNode | AssocSplatNode]
     def elements
@@ -14881,8 +15234,12 @@ module Ruby::Prism
     #
     # The Location of the closing brace.
     #
-    #     { a => b }
-    #              ^
+    # ```rb
+    # { a => b }
+    #          ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBhID0-IGIgfQo)
     #
     #: () -> Location
     def closing_loc
@@ -14936,17 +15293,21 @@ module Ruby::Prism
 
   # Represents a hash pattern in pattern matching.
   #
-  #     foo => { a: 1, b: 2 }
-  #            ^^^^^^^^^^^^^^
+  # ```rb
+  # foo => { a: 1, b: 2 }
+  #        ^^^^^^^^^^^^^^
   #
-  #     foo => { a: 1, b: 2, **c }
-  #            ^^^^^^^^^^^^^^^^^^^
+  # foo => { a: 1, b: 2, **c }
+  #        ^^^^^^^^^^^^^^^^^^^
   #
-  #     foo => Bar[a: 1, b: 2]
-  #            ^^^^^^^^^^^^^^^
+  # foo => Bar[a: 1, b: 2]
+  #        ^^^^^^^^^^^^^^^
   #
-  #     foo in { a: 1, b: 2 }
-  #            ^^^^^^^^^^^^^^
+  # foo in { a: 1, b: 2 }
+  #        ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSwgYjogMiB9Cgpmb28gPT4geyBhOiAxLCBiOiAyLCAqKmMgfQoKZm9vID0-IEJhclthOiAxLCBiOiAyXQoKZm9vIGluIHsgYTogMSwgYjogMiB9Cg)
   class HashPatternNode < Node
     # @rbs @constant: (ConstantPathNode | ConstantReadNode)?
     # @rbs @elements: Array[AssocNode]
@@ -14956,7 +15317,7 @@ module Ruby::Prism
 
     # Initialize a new HashPatternNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, Array[AssocNode] elements, (AssocSplatNode | NoKeywordsParameterNode)? rest, Location? opening_loc, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (ConstantPathNode | ConstantReadNode)? constant, Array[AssocNode] elements, (AssocSplatNode | NoKeywordsParameterNode)? rest, (Location | Integer)? opening_loc, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, constant, elements, rest, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -15017,13 +15378,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*constant, *elements, *rest, *opening_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> HashPatternNode
     #
@@ -15081,11 +15435,15 @@ module Ruby::Prism
     #
     # Represents the optional constant preceding the Hash.
     #
-    #     foo => Bar[a: 1, b: 2]
-    #          ^^^
+    # ```rb
+    # foo => Bar[a: 1, b: 2]
+    #      ^^^
     #
-    #     foo => Bar::Baz[a: 1, b: 2]
-    #          ^^^^^^^^
+    # foo => Bar::Baz[a: 1, b: 2]
+    #      ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IEJhclthOiAxLCBiOiAyXQoKZm9vID0-IEJhcjo6QmF6W2E6IDEsIGI6IDJdCg)
     #
     #: () -> (ConstantPathNode | ConstantReadNode)?
     def constant
@@ -15097,8 +15455,12 @@ module Ruby::Prism
     #
     # Represents the explicit named hash keys and values.
     #
-    #     foo => { a: 1, b:, ** }
-    #              ^^^^^^^^
+    # ```rb
+    # foo => { a: 1, b:, ** }
+    #          ^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSwgYjosICoqIH0K)
     #
     #: () -> Array[AssocNode]
     def elements
@@ -15110,14 +15472,18 @@ module Ruby::Prism
     #
     # Represents the rest of the Hash keys and values. This can be named, unnamed, or explicitly forbidden via `**nil`, this last one results in a `NoKeywordsParameterNode`.
     #
-    #     foo => { a: 1, b:, **c }
-    #                        ^^^
+    # ```rb
+    # foo => { a: 1, b:, **c }
+    #                    ^^^
     #
-    #     foo => { a: 1, b:, ** }
-    #                        ^^
+    # foo => { a: 1, b:, ** }
+    #                    ^^
     #
-    #     foo => { a: 1, b:, **nil }
-    #                        ^^^^^
+    # foo => { a: 1, b:, **nil }
+    #                    ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSwgYjosICoqYyB9Cgpmb28gPT4geyBhOiAxLCBiOiwgKiogfQoKZm9vID0-IHsgYTogMSwgYjosICoqbmlsIH0K)
     #
     #: () -> (AssocSplatNode | NoKeywordsParameterNode)?
     def rest
@@ -15130,11 +15496,15 @@ module Ruby::Prism
     #
     # The Location of the opening brace.
     #
-    #     foo => { a: 1 }
-    #            ^
+    # ```rb
+    # foo => { a: 1 }
+    #        ^
     #
-    #     foo => Bar[a: 1]
-    #               ^
+    # foo => Bar[a: 1]
+    #           ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSB9Cgpmb28gPT4gQmFyW2E6IDFdCg)
     #
     #: () -> Location?
     def opening_loc
@@ -15163,11 +15533,15 @@ module Ruby::Prism
     #
     # The Location of the closing brace.
     #
-    #     foo => { a: 1 }
-    #                   ^
+    # ```rb
+    # foo => { a: 1 }
+    #               ^
     #
-    #     foo => Bar[a: 1]
-    #                    ^
+    # foo => Bar[a: 1]
+    #                ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSB9Cgpmb28gPT4gQmFyW2E6IDFdCg)
     #
     #: () -> Location?
     def closing_loc
@@ -15228,14 +15602,18 @@ module Ruby::Prism
 
   # Represents the use of the `if` keyword, either in the block form or the modifier form, or a ternary expression.
   #
-  #     bar if foo
-  #     ^^^^^^^^^^
+  # ```rb
+  # bar if foo
+  # ^^^^^^^^^^
   #
-  #     if foo then bar end
-  #     ^^^^^^^^^^^^^^^^^^^
+  # if foo then bar end
+  # ^^^^^^^^^^^^^^^^^^^
   #
-  #     foo ? bar : baz
-  #     ^^^^^^^^^^^^^^^
+  # foo ? bar : baz
+  # ^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyIGlmIGZvbwoKaWYgZm9vIHRoZW4gYmFyIGVuZAoKZm9vID8gYmFyIDogYmF6Cg)
   class IfNode < Node
     # @rbs @if_keyword_loc: Location?
     # @rbs @predicate: Ruby::Prism::node
@@ -15246,7 +15624,7 @@ module Ruby::Prism
 
     # Initialize a new IfNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? if_keyword_loc, Ruby::Prism::node predicate, Location? then_keyword_loc, StatementsNode? statements, (ElseNode | IfNode)? subsequent, Location? end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? if_keyword_loc, Ruby::Prism::node predicate, (Location | Integer)? then_keyword_loc, StatementsNode? statements, (ElseNode | IfNode)? subsequent, (Location | Integer)? end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, if_keyword_loc, predicate, then_keyword_loc, statements, subsequent, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -15306,13 +15684,6 @@ module Ruby::Prism
       if (statements = self.statements); compact << statements; end
       if (subsequent = self.subsequent); compact << subsequent; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*if_keyword_loc, predicate, *then_keyword_loc, *statements, *subsequent, *end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -15375,9 +15746,13 @@ module Ruby::Prism
     #
     # The Location of the `if` keyword if present.
     #
-    #     bar if foo
-    #         ^^
+    # ```rb
+    # bar if foo
+    #     ^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyIGlmIGZvbwo)
     # The `if_keyword_loc` field will be `nil` when the `IfNode` represents a ternary expression.
     #
     #: () -> Location?
@@ -15406,16 +15781,20 @@ module Ruby::Prism
     #
     # The node for the condition the `IfNode` is testing.
     #
-    #     if foo
+    # ```rb
+    # if foo
+    #    ^^^
+    #   bar
+    # end
+    #
+    # bar if foo
     #        ^^^
-    #       bar
-    #     end
     #
-    #     bar if foo
-    #            ^^^
+    # foo ? bar : baz
+    # ^^^
+    # ```
     #
-    #     foo ? bar : baz
-    #     ^^^
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgZm9vCgogIGJhcgplbmQKCmJhciBpZiBmb28KCmZvbyA_IGJhciA6IGJhego)
     #
     #: () -> Ruby::Prism::node
     def predicate
@@ -15428,11 +15807,15 @@ module Ruby::Prism
     #
     # The Location of the `then` keyword (if present) or the `?` in a ternary expression, `nil` otherwise.
     #
-    #     if foo then bar end
-    #            ^^^^
+    # ```rb
+    # if foo then bar end
+    #        ^^^^
     #
-    #     a ? b : c
-    #       ^
+    # a ? b : c
+    #   ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgZm9vIHRoZW4gYmFyIGVuZAoKYSA_IGIgOiBjCg)
     #
     #: () -> Location?
     def then_keyword_loc
@@ -15460,12 +15843,16 @@ module Ruby::Prism
     #
     # Represents the body of statements that will be executed when the predicate is evaluated as truthy. Will be `nil` when no body is provided.
     #
-    #     if foo
-    #       bar
-    #       ^^^
-    #       baz
-    #       ^^^
-    #     end
+    # ```rb
+    # if foo
+    #   bar
+    #   ^^^
+    #   baz
+    #   ^^^
+    # end
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgZm9vCiAgYmFyCgogIGJhegoKZW5kCg)
     #
     #: () -> StatementsNode?
     def statements
@@ -15477,17 +15864,21 @@ module Ruby::Prism
     #
     # Represents an `ElseNode` or an `IfNode` when there is an `else` or an `elsif` in the `if` statement.
     #
-    #     if foo
-    #       bar
-    #     elsif baz
-    #     ^^^^^^^^^
-    #       qux
-    #       ^^^
-    #     end
-    #     ^^^
+    # ```rb
+    # if foo
+    #   bar
+    # elsif baz
+    # ^^^^^^^^^
+    #   qux
+    #   ^^^
+    # end
+    # ^^^
     #
-    #     if foo then bar else baz end
-    #                     ^^^^^^^^^^^^
+    # if foo then bar else baz end
+    #                 ^^^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgZm9vCiAgYmFyCmVsc2lmIGJhegoKICBxdXgKCmVuZAoKaWYgZm9vIHRoZW4gYmFyIGVsc2UgYmF6IGVuZAo)
     #
     #: () -> (ElseNode | IfNode)?
     def subsequent
@@ -15500,10 +15891,14 @@ module Ruby::Prism
     #
     # The Location of the `end` keyword if present, `nil` otherwise.
     #
-    #     if foo
-    #       bar
-    #     end
-    #     ^^^
+    # ```rb
+    # if foo
+    #   bar
+    # end
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgZm9vCiAgYmFyCmVuZAo)
     #
     #: () -> Location?
     def end_keyword_loc
@@ -15574,14 +15969,18 @@ module Ruby::Prism
 
   # Represents an imaginary number literal.
   #
-  #     1.0i
-  #     ^^^^
+  # ```rb
+  # 1.0i
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#MS4waQo)
   class ImaginaryNode < Node
     # @rbs @numeric: (FloatNode | IntegerNode | RationalNode)
 
     # Initialize a new ImaginaryNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (FloatNode | IntegerNode | RationalNode) numeric) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (FloatNode | IntegerNode | RationalNode) numeric) -> void
     def initialize(source, node_id, location, flags, numeric)
       @source = source
       @node_id = node_id
@@ -15630,13 +16029,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [numeric]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [numeric] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -15708,20 +16100,24 @@ module Ruby::Prism
 
   # Represents a node that is implicitly being added to the tree but doesn't correspond directly to a node in the source.
   #
-  #     { foo: }
-  #       ^^^^
+  # ```rb
+  # { foo: }
+  #   ^^^^
   #
-  #     { Foo: }
-  #       ^^^^
+  # { Foo: }
+  #   ^^^^
   #
-  #     foo in { bar: }
-  #              ^^^^
+  # foo in { bar: }
+  #          ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#eyBmb286IH0KCnsgRm9vOiB9Cgpmb28gaW4geyBiYXI6IH0K)
   class ImplicitNode < Node
-    # @rbs @value: (LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)
+    # @rbs @value: (LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)
 
     # Initialize a new ImplicitNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode) value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode) value) -> void
     def initialize(source, node_id, location, flags, value)
       @source = source
       @node_id = node_id
@@ -15772,19 +16168,12 @@ module Ruby::Prism
       [value]
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [value] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> ImplicitNode
     #
     # Creates a copy of self with the given fields, using self as the template.
     #
-    #: (?node_id: Integer, ?location: Location, ?flags: Integer, ?value: (LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)) -> ImplicitNode
+    #: (?node_id: Integer, ?location: Location, ?flags: Integer, ?value: (LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)) -> ImplicitNode
     def copy(node_id: self.node_id, location: self.location, flags: self.flags, value: self.value)
       ImplicitNode.new(source, node_id, location, flags, value)
     end
@@ -15826,11 +16215,11 @@ module Ruby::Prism
     # :section:
 
     # :call-seq:
-    #   value -> LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode
+    #   value -> LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode
     #
     # Returns the `value` attribute.
     #
-    #: () -> (LocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)
+    #: () -> (LocalVariableReadNode | ItLocalVariableReadNode | CallNode | ConstantReadNode | LocalVariableTargetNode)
     def value
       @value
     end
@@ -15848,22 +16237,26 @@ module Ruby::Prism
 
   # Represents using a trailing comma to indicate an implicit rest parameter.
   #
-  #     foo { |bar,| }
-  #               ^
+  # ```rb
+  # foo { |bar,| }
+  #           ^
   #
-  #     foo in [bar,]
-  #                ^
-  #
-  #     for foo, in bar do end
+  # foo in [bar,]
   #            ^
   #
-  #     foo, = bar
+  # for foo, in bar do end
   #        ^
+  #
+  # foo, = bar
+  #    ^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIHsgfGJhcix8IH0KCmZvbyBpbiBbYmFyLF0KCmZvciBmb28sIGluIGJhciBkbyBlbmQKCmZvbywgPSBiYXIK)
   class ImplicitRestNode < Node
 
     # Initialize a new ImplicitRestNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -15910,13 +16303,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -15976,8 +16362,12 @@ module Ruby::Prism
 
   # Represents the use of the `in` keyword in a case statement.
   #
-  #     case a; in b then c end
-  #             ^^^^^^^^^^^
+  # ```rb
+  # case a; in b then c end
+  #         ^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSBhOyBpbiBiIHRoZW4gYyBlbmQK)
   class InNode < Node
     # @rbs @pattern: Ruby::Prism::node
     # @rbs @statements: StatementsNode?
@@ -15986,7 +16376,7 @@ module Ruby::Prism
 
     # Initialize a new InNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node pattern, StatementsNode? statements, Location in_keyword_loc, Location? then_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node pattern, StatementsNode? statements, Location | Integer in_keyword_loc, (Location | Integer)? then_keyword_loc) -> void
     def initialize(source, node_id, location, flags, pattern, statements, in_keyword_loc, then_keyword_loc)
       @source = source
       @node_id = node_id
@@ -16042,13 +16432,6 @@ module Ruby::Prism
       compact << pattern
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [pattern, *statements, in_keyword_loc, *then_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -16207,8 +16590,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator on a call to the `[]` method.
   #
-  #     foo.bar[baz] &&= value
-  #     ^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar[baz] &&= value
+  # ^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcltiYXpdICYmPSB2YWx1ZQo)
   class IndexAndWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -16221,7 +16608,7 @@ module Ruby::Prism
 
     # Initialize a new IndexAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location opening_loc, ArgumentsNode? arguments, Location closing_loc, BlockArgumentNode? block, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, Location | Integer opening_loc, ArgumentsNode? arguments, Location | Integer closing_loc, BlockArgumentNode? block, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, opening_loc, arguments, closing_loc, block, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -16285,13 +16672,6 @@ module Ruby::Prism
       if (block = self.block); compact << block; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, opening_loc, *arguments, closing_loc, *block, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -16563,7 +16943,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(IndexAndWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
@@ -16577,8 +16957,12 @@ module Ruby::Prism
 
   # Represents the use of an assignment operator on a call to `[]`.
   #
-  #     foo.bar[baz] += value
-  #     ^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar[baz] += value
+  # ^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcltiYXpdICs9IHZhbHVlCg)
   class IndexOperatorWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -16592,7 +16976,7 @@ module Ruby::Prism
 
     # Initialize a new IndexOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location opening_loc, ArgumentsNode? arguments, Location closing_loc, BlockArgumentNode? block, Symbol binary_operator, Location binary_operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, Location | Integer opening_loc, ArgumentsNode? arguments, Location | Integer closing_loc, BlockArgumentNode? block, Symbol binary_operator, Location | Integer binary_operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, opening_loc, arguments, closing_loc, block, binary_operator, binary_operator_loc, value)
       @source = source
       @node_id = node_id
@@ -16657,13 +17041,6 @@ module Ruby::Prism
       if (block = self.block); compact << block; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, opening_loc, *arguments, closing_loc, *block, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -16935,7 +17312,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(IndexOperatorWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
@@ -16950,8 +17327,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator on a call to `[]`.
   #
-  #     foo.bar[baz] ||= value
-  #     ^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # foo.bar[baz] ||= value
+  # ^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLmJhcltiYXpdIHx8PSB2YWx1ZQo)
   class IndexOrWriteNode < Node
     # @rbs @receiver: Ruby::Prism::node?
     # @rbs @call_operator_loc: Location?
@@ -16964,7 +17345,7 @@ module Ruby::Prism
 
     # Initialize a new IndexOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? receiver, Location? call_operator_loc, Location opening_loc, ArgumentsNode? arguments, Location closing_loc, BlockArgumentNode? block, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? receiver, (Location | Integer)? call_operator_loc, Location | Integer opening_loc, ArgumentsNode? arguments, Location | Integer closing_loc, BlockArgumentNode? block, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, receiver, call_operator_loc, opening_loc, arguments, closing_loc, block, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -17028,13 +17409,6 @@ module Ruby::Prism
       if (block = self.block); compact << block; end
       compact << value
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*receiver, *call_operator_loc, opening_loc, *arguments, closing_loc, *block, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -17306,7 +17680,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(IndexOrWriteNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (call_operator_loc.nil? == other.call_operator_loc.nil?) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
@@ -17320,16 +17694,20 @@ module Ruby::Prism
 
   # Represents assigning to an index.
   #
-  #     foo[bar], = 1
+  # ```rb
+  # foo[bar], = 1
+  # ^^^^^^^^
+  #
+  # begin
+  # rescue => foo[bar]
+  #           ^^^^^^^^
+  # end
+  #
+  # for foo[bar] in baz do end
   #     ^^^^^^^^
+  # ```
   #
-  #     begin
-  #     rescue => foo[bar]
-  #               ^^^^^^^^
-  #     end
-  #
-  #     for foo[bar] in baz do end
-  #         ^^^^^^^^
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vW2Jhcl0sID0gMQoKYmVnaW4KcmVzY3VlID0-IGZvb1tiYXJdCgplbmQKCmZvciBmb29bYmFyXSBpbiBiYXogZG8gZW5kCg)
   class IndexTargetNode < Node
     # @rbs @receiver: Ruby::Prism::node
     # @rbs @opening_loc: Location
@@ -17339,7 +17717,7 @@ module Ruby::Prism
 
     # Initialize a new IndexTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node receiver, Location opening_loc, ArgumentsNode? arguments, Location closing_loc, BlockArgumentNode? block) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node receiver, Location | Integer opening_loc, ArgumentsNode? arguments, Location | Integer closing_loc, BlockArgumentNode? block) -> void
     def initialize(source, node_id, location, flags, receiver, opening_loc, arguments, closing_loc, block)
       @source = source
       @node_id = node_id
@@ -17398,13 +17776,6 @@ module Ruby::Prism
       if (arguments = self.arguments); compact << arguments; end
       if (block = self.block); compact << block; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [receiver, opening_loc, *arguments, closing_loc, *block] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -17592,7 +17963,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(IndexTargetNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (receiver === other.receiver) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (arguments === other.arguments) &&
@@ -17603,8 +17974,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to an instance variable.
   #
-  #     @target &&= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # @target &&= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QHRhcmdldCAmJj0gdmFsdWUK)
   class InstanceVariableAndWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -17613,7 +17988,7 @@ module Ruby::Prism
 
     # Initialize a new InstanceVariableAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -17665,13 +18040,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -17814,8 +18182,12 @@ module Ruby::Prism
 
   # Represents assigning to an instance variable using an operator that isn't `=`.
   #
-  #     @target += value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # @target += value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QHRhcmdldCArPSB2YWx1ZQo)
   class InstanceVariableOperatorWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -17825,7 +18197,7 @@ module Ruby::Prism
 
     # Initialize a new InstanceVariableOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol binary_operator) -> void
     def initialize(source, node_id, location, flags, name, name_loc, binary_operator_loc, value, binary_operator)
       @source = source
       @node_id = node_id
@@ -17878,13 +18250,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18028,8 +18393,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to an instance variable.
   #
-  #     @target ||= value
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # @target ||= value
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QHRhcmdldCB8fD0gdmFsdWUK)
   class InstanceVariableOrWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -18038,7 +18407,7 @@ module Ruby::Prism
 
     # Initialize a new InstanceVariableOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -18090,13 +18459,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18239,14 +18601,18 @@ module Ruby::Prism
 
   # Represents referencing an instance variable.
   #
-  #     @foo
-  #     ^^^^
+  # ```rb
+  # @foo
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QGZvbwo)
   class InstanceVariableReadNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new InstanceVariableReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -18294,13 +18660,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18354,9 +18713,13 @@ module Ruby::Prism
     #
     # The name of the instance variable, which is a `@` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     @x     # name `:@x`
+    # ```rb
+    # @x     # name `:@x`
     #
-    #     @_test # name `:@_test`
+    # @_test # name `:@_test`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QHggICAgICMgbmFtZSBgOkB4YAoKQF90ZXN0ICMgbmFtZSBgOkBfdGVzdGAK)
     #
     #: () -> Symbol
     def name
@@ -18376,14 +18739,18 @@ module Ruby::Prism
 
   # Represents writing to an instance variable in a context that doesn't have an explicit value.
   #
-  #     @foo, @bar = baz
-  #     ^^^^  ^^^^
+  # ```rb
+  # @foo, @bar = baz
+  # ^^^^  ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QGZvbywgQGJhciA9IGJhego)
   class InstanceVariableTargetNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new InstanceVariableTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -18431,13 +18798,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18509,8 +18869,12 @@ module Ruby::Prism
 
   # Represents writing to an instance variable.
   #
-  #     @foo = 1
-  #     ^^^^^^^^
+  # ```rb
+  # @foo = 1
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QGZvbyA9IDEK)
   class InstanceVariableWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -18519,7 +18883,7 @@ module Ruby::Prism
 
     # Initialize a new InstanceVariableWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -18571,13 +18935,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18635,9 +18992,13 @@ module Ruby::Prism
     #
     # The name of the instance variable, which is a `@` followed by an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     @x = :y       # name `:@x`
+    # ```rb
+    # @x = :y       # name `:@x`
     #
-    #     @_foo = "bar" # name `@_foo`
+    # @_foo = "bar" # name `@_foo`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QHggPSA6eSAgICAgICAjIG5hbWUgYDpAeGAKCkBfZm9vID0gImJhciIgIyBuYW1lIGBAX2Zvb2AK)
     #
     #: () -> Symbol
     def name
@@ -18650,8 +19011,12 @@ module Ruby::Prism
     #
     # The Location of the variable name.
     #
-    #     @_x = 1
-    #     ^^^
+    # ```rb
+    # @_x = 1
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QF94ID0gMQo)
     #
     #: () -> Location
     def name_loc
@@ -18674,11 +19039,15 @@ module Ruby::Prism
     #
     # The value to write to the instance variable. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     @foo = :bar
-    #            ^^^^
+    # ```rb
+    # @foo = :bar
+    #        ^^^^
     #
-    #     @_x = 1234
-    #           ^^^^
+    # @_x = 1234
+    #       ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QGZvbyA9IDpiYXIKCkBfeCA9IDEyMzQK)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -18691,8 +19060,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     @x = y
-    #        ^
+    # ```rb
+    # @x = y
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#QHggPSB5Cg)
     #
     #: () -> Location
     def operator_loc
@@ -18736,14 +19109,18 @@ module Ruby::Prism
 
   # Represents an integer number literal.
   #
-  #     1
-  #     ^
+  # ```rb
+  # 1
+  # ^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#MQo)
   class IntegerNode < Node
     # @rbs @value: Integer
 
     # Initialize a new IntegerNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Integer value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Integer value) -> void
     def initialize(source, node_id, location, flags, value)
       @source = source
       @node_id = node_id
@@ -18791,13 +19168,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -18895,15 +19265,19 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(IntegerNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (value === other.value)
     end
   end
 
   # Represents a regular expression literal that contains interpolation that is being used in the predicate of a conditional to implicitly match against the last line read by an IO object.
   #
-  #     if /foo #{bar} baz/ then end
-  #        ^^^^^^^^^^^^^^^^
+  # ```rb
+  # if /foo #{bar} baz/ then end
+  #    ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgL2ZvbyAje2Jhcn0gYmF6LyB0aGVuIGVuZAo)
   class InterpolatedMatchLastLineNode < Node
     # @rbs @opening_loc: Location
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode]
@@ -18911,7 +19285,7 @@ module Ruby::Prism
 
     # Initialize a new InterpolatedMatchLastLineNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, parts, closing_loc)
       @source = source
       @node_id = node_id
@@ -18962,13 +19336,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*parts]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, *parts, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -19190,7 +19557,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedMatchLastLineNode) &&
-        (flags === other.flags) &&
+        ((flags & 8191) == (other.flags & 8191)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -19200,8 +19567,12 @@ module Ruby::Prism
 
   # Represents a regular expression literal that contains interpolation.
   #
-  #     /foo #{bar} baz/
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # /foo #{bar} baz/
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#L2ZvbyAje2Jhcn0gYmF6Lwo)
   class InterpolatedRegularExpressionNode < Node
     # @rbs @opening_loc: Location
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode]
@@ -19209,7 +19580,7 @@ module Ruby::Prism
 
     # Initialize a new InterpolatedRegularExpressionNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, parts, closing_loc)
       @source = source
       @node_id = node_id
@@ -19260,13 +19631,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*parts]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, *parts, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -19488,7 +19852,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedRegularExpressionNode) &&
-        (flags === other.flags) &&
+        ((flags & 8191) == (other.flags & 8191)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -19498,8 +19862,12 @@ module Ruby::Prism
 
   # Represents a string literal that contains interpolation.
   #
-  #     "foo #{bar} baz"
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # "foo #{bar} baz"
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyAje2Jhcn0gYmF6Igo)
   class InterpolatedStringNode < Node
     # @rbs @opening_loc: Location?
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode | InterpolatedStringNode]
@@ -19507,7 +19875,7 @@ module Ruby::Prism
 
     # Initialize a new InterpolatedStringNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode | InterpolatedStringNode] parts, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode | InterpolatedStringNode] parts, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, parts, closing_loc)
       @source = source
       @node_id = node_id
@@ -19558,13 +19926,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*parts]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*opening_loc, *parts, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -19724,7 +20085,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedStringNode) &&
-        (flags === other.flags) &&
+        ((flags & 15) == (other.flags & 15)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -19734,8 +20095,12 @@ module Ruby::Prism
 
   # Represents a symbol literal that contains interpolation.
   #
-  #     :"foo #{bar} baz"
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # :"foo #{bar} baz"
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#OiJmb28gI3tiYXJ9IGJheiIK)
   class InterpolatedSymbolNode < Node
     # @rbs @opening_loc: Location?
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode]
@@ -19743,7 +20108,7 @@ module Ruby::Prism
 
     # Initialize a new InterpolatedSymbolNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location? closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, (Location | Integer)? closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, parts, closing_loc)
       @source = source
       @node_id = node_id
@@ -19794,13 +20159,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*parts]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*opening_loc, *parts, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -19953,8 +20311,12 @@ module Ruby::Prism
 
   # Represents an xstring literal that contains interpolation.
   #
-  #     `foo #{bar} baz`
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # `foo #{bar} baz`
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YGZvbyAje2Jhcn0gYmF6YAo)
   class InterpolatedXStringNode < Node
     # @rbs @opening_loc: Location
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode]
@@ -19962,7 +20324,7 @@ module Ruby::Prism
 
     # Initialize a new InterpolatedXStringNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode] parts, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, opening_loc, parts, closing_loc)
       @source = source
       @node_id = node_id
@@ -20013,13 +20375,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*parts]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, *parts, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -20162,13 +20517,17 @@ module Ruby::Prism
 
   # Represents reading from the implicit `it` local variable.
   #
-  #     -> { it }
-  #          ^^
+  # ```rb
+  # -> { it }
+  #      ^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4geyBpdCB9Cg)
   class ItLocalVariableReadNode < Node
 
     # Initialize a new ItLocalVariableReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -20215,13 +20574,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -20281,13 +20633,17 @@ module Ruby::Prism
 
   # Represents an implicit set of parameters through the use of the `it` keyword within a block or lambda.
   #
-  #     -> { it + it }
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # -> { it + it }
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4geyBpdCArIGl0IH0K)
   class ItParametersNode < Node
 
     # Initialize a new ItParametersNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -20334,13 +20690,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -20400,14 +20749,18 @@ module Ruby::Prism
 
   # Represents a hash literal without opening and closing braces.
   #
-  #     foo(a: b)
-  #         ^^^^
+  # ```rb
+  # foo(a: b)
+  #     ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vKGE6IGIpCg)
   class KeywordHashNode < Node
     # @rbs @elements: Array[AssocNode | AssocSplatNode]
 
     # Initialize a new KeywordHashNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[AssocNode | AssocSplatNode] elements) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[AssocNode | AssocSplatNode] elements) -> void
     def initialize(source, node_id, location, flags, elements)
       @source = source
       @node_id = node_id
@@ -20456,13 +20809,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*elements]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*elements] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -20536,7 +20882,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(KeywordHashNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (elements.length == other.elements.length) &&
         elements.zip(other.elements).all? { |left, right| left === right }
     end
@@ -20544,9 +20890,13 @@ module Ruby::Prism
 
   # Represents a keyword rest parameter to a method, block, or lambda definition.
   #
-  #     def a(**b)
-  #           ^^^
-  #     end
+  # ```rb
+  # def a(**b)
+  #       ^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoKipiKQoKZW5kCg)
   class KeywordRestParameterNode < Node
     # @rbs @name: Symbol?
     # @rbs @name_loc: Location?
@@ -20554,7 +20904,7 @@ module Ruby::Prism
 
     # Initialize a new KeywordRestParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol? name, Location? name_loc, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol? name, (Location | Integer)? name_loc, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc)
       @source = source
       @node_id = node_id
@@ -20604,13 +20954,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*name_loc, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -20746,7 +21089,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(KeywordRestParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?) &&
         (operator_loc.nil? == other.operator_loc.nil?)
@@ -20755,8 +21098,12 @@ module Ruby::Prism
 
   # Represents using a lambda literal (not the lambda method call).
   #
-  #     ->(value) { value * 2 }
-  #     ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # ->(value) { value * 2 }
+  # ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4odmFsdWUpIHsgdmFsdWUgKiAyIH0K)
   class LambdaNode < Node
     # @rbs @locals: Array[Symbol]
     # @rbs @operator_loc: Location
@@ -20767,7 +21114,7 @@ module Ruby::Prism
 
     # Initialize a new LambdaNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, Location operator_loc, Location opening_loc, Location closing_loc, (BlockParametersNode | NumberedParametersNode | ItParametersNode)? parameters, (StatementsNode | BeginNode)? body) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, Location | Integer operator_loc, Location | Integer opening_loc, Location | Integer closing_loc, (BlockParametersNode | NumberedParametersNode | ItParametersNode)? parameters, (StatementsNode | BeginNode)? body) -> void
     def initialize(source, node_id, location, flags, locals, operator_loc, opening_loc, closing_loc, parameters, body)
       @source = source
       @node_id = node_id
@@ -20825,13 +21172,6 @@ module Ruby::Prism
       if (parameters = self.parameters); compact << parameters; end
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [operator_loc, opening_loc, closing_loc, *parameters, *body] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -21033,8 +21373,12 @@ module Ruby::Prism
 
   # Represents the use of the `&&=` operator for assignment to a local variable.
   #
-  #     target &&= value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # target &&= value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#dGFyZ2V0ICYmPSB2YWx1ZQo)
   class LocalVariableAndWriteNode < Node
     # @rbs @name_loc: Location
     # @rbs @operator_loc: Location
@@ -21044,7 +21388,7 @@ module Ruby::Prism
 
     # Initialize a new LocalVariableAndWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location name_loc, Location operator_loc, Ruby::Prism::node value, Symbol name, Integer depth) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value, Symbol name, Integer depth) -> void
     def initialize(source, node_id, location, flags, name_loc, operator_loc, value, name, depth)
       @source = source
       @node_id = node_id
@@ -21097,13 +21441,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -21258,8 +21595,12 @@ module Ruby::Prism
 
   # Represents assigning to a local variable using an operator that isn't `=`.
   #
-  #     target += value
-  #     ^^^^^^^^^^^^^^^
+  # ```rb
+  # target += value
+  # ^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#dGFyZ2V0ICs9IHZhbHVlCg)
   class LocalVariableOperatorWriteNode < Node
     # @rbs @name_loc: Location
     # @rbs @binary_operator_loc: Location
@@ -21270,7 +21611,7 @@ module Ruby::Prism
 
     # Initialize a new LocalVariableOperatorWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location name_loc, Location binary_operator_loc, Ruby::Prism::node value, Symbol name, Symbol binary_operator, Integer depth) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer name_loc, Location | Integer binary_operator_loc, Ruby::Prism::node value, Symbol name, Symbol binary_operator, Integer depth) -> void
     def initialize(source, node_id, location, flags, name_loc, binary_operator_loc, value, name, binary_operator, depth)
       @source = source
       @node_id = node_id
@@ -21324,13 +21665,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, binary_operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -21486,8 +21820,12 @@ module Ruby::Prism
 
   # Represents the use of the `||=` operator for assignment to a local variable.
   #
-  #     target ||= value
-  #     ^^^^^^^^^^^^^^^^
+  # ```rb
+  # target ||= value
+  # ^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#dGFyZ2V0IHx8PSB2YWx1ZQo)
   class LocalVariableOrWriteNode < Node
     # @rbs @name_loc: Location
     # @rbs @operator_loc: Location
@@ -21497,7 +21835,7 @@ module Ruby::Prism
 
     # Initialize a new LocalVariableOrWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location name_loc, Location operator_loc, Ruby::Prism::node value, Symbol name, Integer depth) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value, Symbol name, Integer depth) -> void
     def initialize(source, node_id, location, flags, name_loc, operator_loc, value, name, depth)
       @source = source
       @node_id = node_id
@@ -21550,13 +21888,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -21711,15 +22042,19 @@ module Ruby::Prism
 
   # Represents reading a local variable. Note that this requires that a local variable of the same name has already been written to in the same scope, otherwise it is parsed as a method call.
   #
-  #     foo
-  #     ^^^
+  # ```rb
+  # foo
+  # ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vCg)
   class LocalVariableReadNode < Node
     # @rbs @name: Symbol
     # @rbs @depth: Integer
 
     # Initialize a new LocalVariableReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Integer depth) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Integer depth) -> void
     def initialize(source, node_id, location, flags, name, depth)
       @source = source
       @node_id = node_id
@@ -21768,13 +22103,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -21829,13 +22157,21 @@ module Ruby::Prism
     #
     # The name of the local variable, which is an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     x      # name `:x`
+    # ```rb
+    # x      # name `:x`
     #
-    #     _Test  # name `:_Test`
+    # _Test  # name `:_Test`
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eCAgICAgICMgbmFtZSBgOnhgCgpfVGVzdCAgIyBuYW1lIGA6X1Rlc3RgCg)
     # Note that this can also be an underscore followed by a number for the default block parameters.
     #
-    #     _1     # name `:_1`
+    # ```rb
+    # _1     # name `:_1`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#XzEgICAgICMgbmFtZSBgOl8xYAo)
     #
     #: () -> Symbol
     def name
@@ -21847,10 +22183,14 @@ module Ruby::Prism
     #
     # The number of visible scopes that should be searched to find the origin of this local variable.
     #
-    #     foo = 1; foo # depth 0
+    # ```rb
+    # foo = 1; foo # depth 0
     #
-    #     bar = 2; tap { bar } # depth 1
+    # bar = 2; tap { bar } # depth 1
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gMTsgZm9vICMgZGVwdGggMAoKYmFyID0gMjsgdGFwIHsgYmFyIH0gIyBkZXB0aCAxCg)
     # The specific rules for calculating the depth may differ from individual Ruby implementations, as they are not specified by the language. For more information, see [the Prism documentation](https://github.com/ruby/prism/blob/main/docs/local_variable_depth.md).
     #
     #: () -> Integer
@@ -21872,18 +22212,22 @@ module Ruby::Prism
 
   # Represents writing to a local variable in a context that doesn't have an explicit value.
   #
-  #     foo, bar = baz
-  #     ^^^  ^^^
+  # ```rb
+  # foo, bar = baz
+  # ^^^  ^^^
   #
-  #     foo => baz
-  #            ^^^
+  # foo => baz
+  #        ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vLCBiYXIgPSBiYXoKCmZvbyA9PiBiYXoK)
   class LocalVariableTargetNode < Node
     # @rbs @name: Symbol
     # @rbs @depth: Integer
 
     # Initialize a new LocalVariableTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Integer depth) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Integer depth) -> void
     def initialize(source, node_id, location, flags, name, depth)
       @source = source
       @node_id = node_id
@@ -21932,13 +22276,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -22022,8 +22359,12 @@ module Ruby::Prism
 
   # Represents writing to a local variable.
   #
-  #     foo = 1
-  #     ^^^^^^^
+  # ```rb
+  # foo = 1
+  # ^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gMQo)
   class LocalVariableWriteNode < Node
     # @rbs @name: Symbol
     # @rbs @depth: Integer
@@ -22033,7 +22374,7 @@ module Ruby::Prism
 
     # Initialize a new LocalVariableWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Integer depth, Location name_loc, Ruby::Prism::node value, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Integer depth, Location | Integer name_loc, Ruby::Prism::node value, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, depth, name_loc, value, operator_loc)
       @source = source
       @node_id = node_id
@@ -22086,13 +22427,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -22151,9 +22485,13 @@ module Ruby::Prism
     #
     # The name of the local variable, which is an [identifier](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#identifiers).
     #
-    #     foo = :bar # name `:foo`
+    # ```rb
+    # foo = :bar # name `:foo`
     #
-    #     abc = 123  # name `:abc`
+    # abc = 123  # name `:abc`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gOmJhciAjIG5hbWUgYDpmb29gCgphYmMgPSAxMjMgICMgbmFtZSBgOmFiY2AK)
     #
     #: () -> Symbol
     def name
@@ -22165,10 +22503,14 @@ module Ruby::Prism
     #
     # The number of semantic scopes we have to traverse to find the declaration of this variable.
     #
-    #     foo = 1         # depth 0
+    # ```rb
+    # foo = 1         # depth 0
     #
-    #     tap { foo = 1 } # depth 1
+    # tap { foo = 1 } # depth 1
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gMSAgICAgICAgICMgZGVwdGggMAoKdGFwIHsgZm9vID0gMSB9ICMgZGVwdGggMQo)
     # The specific rules for calculating the depth may differ from individual Ruby implementations, as they are not specified by the language. For more information, see [the Prism documentation](https://github.com/ruby/prism/blob/main/docs/local_variable_depth.md).
     #
     #: () -> Integer
@@ -22182,8 +22524,12 @@ module Ruby::Prism
     #
     # The Location of the variable name.
     #
-    #     foo = :bar
-    #     ^^^
+    # ```rb
+    # foo = :bar
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gOmJhcgo)
     #
     #: () -> Location
     def name_loc
@@ -22206,15 +22552,23 @@ module Ruby::Prism
     #
     # The value to write to the local variable. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     foo = :bar
-    #           ^^^^
+    # ```rb
+    # foo = :bar
+    #       ^^^^
     #
-    #     abc = 1234
-    #           ^^^^
+    # abc = 1234
+    #       ^^^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gOmJhcgoKYWJjID0gMTIzNAo)
     # Note that since the name of a local variable is known before the value is parsed, it is valid for a local variable to appear within the value of its own write.
     #
-    #     foo = foo
+    # ```rb
+    # foo = foo
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0gZm9vCg)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -22227,8 +22581,12 @@ module Ruby::Prism
     #
     # The Location of the `=` operator.
     #
-    #     x = :y
-    #       ^
+    # ```rb
+    # x = :y
+    #   ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#eCA9IDp5Cg)
     #
     #: () -> Location
     def operator_loc
@@ -22273,8 +22631,12 @@ module Ruby::Prism
 
   # Represents a regular expression literal used in the predicate of a conditional to implicitly match against the last line read by an IO object.
   #
-  #     if /foo/i then end
-  #        ^^^^^^
+  # ```rb
+  # if /foo/i then end
+  #    ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#aWYgL2Zvby9pIHRoZW4gZW5kCg)
   class MatchLastLineNode < Node
     # @rbs @opening_loc: Location
     # @rbs @content_loc: Location
@@ -22283,7 +22645,7 @@ module Ruby::Prism
 
     # Initialize a new MatchLastLineNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Location content_loc, Location closing_loc, String unescaped) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Location | Integer content_loc, Location | Integer closing_loc, String unescaped) -> void
     def initialize(source, node_id, location, flags, opening_loc, content_loc, closing_loc, unescaped)
       @source = source
       @node_id = node_id
@@ -22334,13 +22696,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, content_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -22596,7 +22951,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(MatchLastLineNode) &&
-        (flags === other.flags) &&
+        ((flags & 8191) == (other.flags & 8191)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -22606,8 +22961,12 @@ module Ruby::Prism
 
   # Represents the use of the modifier `in` operator.
   #
-  #     foo in bar
-  #     ^^^^^^^^^^
+  # ```rb
+  # foo in bar
+  # ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIGJhcgo)
   class MatchPredicateNode < Node
     # @rbs @value: Ruby::Prism::node
     # @rbs @pattern: Ruby::Prism::node
@@ -22615,7 +22974,7 @@ module Ruby::Prism
 
     # Initialize a new MatchPredicateNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node value, Ruby::Prism::node pattern, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node value, Ruby::Prism::node pattern, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, value, pattern, keyword_loc)
       @source = source
       @node_id = node_id
@@ -22667,13 +23026,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value, pattern]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [value, pattern, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -22792,8 +23144,12 @@ module Ruby::Prism
 
   # Represents the use of the `=>` operator.
   #
-  #     foo => bar
-  #     ^^^^^^^^^^
+  # ```rb
+  # foo => bar
+  # ^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
   class MatchRequiredNode < Node
     # @rbs @value: Ruby::Prism::node
     # @rbs @pattern: Ruby::Prism::node
@@ -22801,7 +23157,7 @@ module Ruby::Prism
 
     # Initialize a new MatchRequiredNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node value, Ruby::Prism::node pattern, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node value, Ruby::Prism::node pattern, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, value, pattern, operator_loc)
       @source = source
       @node_id = node_id
@@ -22853,13 +23209,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value, pattern]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [value, pattern, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -22916,8 +23265,12 @@ module Ruby::Prism
     #
     # Represents the left-hand side of the operator.
     #
-    #     foo => bar
-    #     ^^^
+    # ```rb
+    # foo => bar
+    # ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -22931,45 +23284,73 @@ module Ruby::Prism
     #
     # Anything that looks like a local variable name (including `_`) will result in a `LocalVariableTargetNode`.
     #
-    #     foo => a # This is equivalent to writing `a = foo`
-    #            ^
+    # ```rb
+    # foo => a # This is equivalent to writing `a = foo`
+    #        ^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGEgIyBUaGlzIGlzIGVxdWl2YWxlbnQgdG8gd3JpdGluZyBgYSA9IGZvb2AK)
     # Using an explicit `Array` or combining expressions with `,` will result in a `ArrayPatternNode`. This can be preceded by a constant.
     #
-    #     foo => [a]
-    #            ^^^
+    # ```rb
+    # foo => [a]
+    #        ^^^
     #
-    #     foo => a, b
-    #            ^^^^
+    # foo => a, b
+    #        ^^^^
     #
-    #     foo => Bar[a, b]
-    #            ^^^^^^^^^
+    # foo => Bar[a, b]
+    #        ^^^^^^^^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IFthXQoKZm9vID0-IGEsIGIKCmZvbyA9PiBCYXJbYSwgYl0K)
     # If the array pattern contains at least two wildcard matches, a `FindPatternNode` is created instead.
     #
-    #     foo => *, 1, *a
-    #            ^^^^^
+    # ```rb
+    # foo => *, 1, *a
+    #        ^^^^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-ICosIDEsICphCg)
     # Using an explicit `Hash` or a constant with square brackets and hash keys in the square brackets will result in a `HashPatternNode`.
     #
-    #     foo => { a: 1, b: }
+    # ```rb
+    # foo => { a: 1, b: }
     #
-    #     foo => Bar[a: 1, b:]
+    # foo => Bar[a: 1, b:]
     #
-    #     foo => Bar[**]
+    # foo => Bar[**]
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IHsgYTogMSwgYjogfQoKZm9vID0-IEJhclthOiAxLCBiOl0KCmZvbyA9PiBCYXJbKipdCg)
     # To use any variable that needs run time evaluation, pinning is required. This results in a `PinnedVariableNode`
     #
-    #     foo => ^a
-    #            ^^
+    # ```rb
+    # foo => ^a
+    #        ^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IF5hCg)
     # Similar, any expression can be used with pinning. This results in a `PinnedExpressionNode`.
     #
-    #     foo => ^(a + 1)
+    # ```rb
+    # foo => ^(a + 1)
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IF4oYSArIDEpCg)
     # Anything else will result in the regular node for that expression, for example a `ConstantReadNode`.
     #
-    #     foo => CONST
+    # ```rb
+    # foo => CONST
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IENPTlNUCg)
     #
     #: () -> Ruby::Prism::node
     def pattern
@@ -22982,8 +23363,12 @@ module Ruby::Prism
     #
     # The Location of the operator.
     #
-    #     foo => bar
-    #         ^^
+    # ```rb
+    # foo => bar
+    #     ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vID0-IGJhcgo)
     #
     #: () -> Location
     def operator_loc
@@ -23026,15 +23411,19 @@ module Ruby::Prism
 
   # Represents writing local variables using a regular expression match with named capture groups.
   #
-  #     /(?<foo>bar)/ =~ baz
-  #     ^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # /(?<foo>bar)/ =~ baz
+  # ^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Lyg_PGZvbz5iYXIpLyA9fiBiYXoK)
   class MatchWriteNode < Node
     # @rbs @call: CallNode
     # @rbs @targets: Array[LocalVariableTargetNode]
 
     # Initialize a new MatchWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, CallNode call, Array[LocalVariableTargetNode] targets) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, CallNode call, Array[LocalVariableTargetNode] targets) -> void
     def initialize(source, node_id, location, flags, call, targets)
       @source = source
       @node_id = node_id
@@ -23085,13 +23474,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [call, *targets]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [call, *targets] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -23176,8 +23558,12 @@ module Ruby::Prism
 
   # Represents a module declaration involving the `module` keyword.
   #
-  #     module Foo end
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # module Foo end
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#bW9kdWxlIEZvbyBlbmQK)
   class ModuleNode < Node
     # @rbs @locals: Array[Symbol]
     # @rbs @module_keyword_loc: Location
@@ -23188,7 +23574,7 @@ module Ruby::Prism
 
     # Initialize a new ModuleNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, Location module_keyword_loc, (ConstantReadNode | ConstantPathNode) constant_path, (StatementsNode | BeginNode)? body, Location end_keyword_loc, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, Location | Integer module_keyword_loc, (ConstantReadNode | ConstantPathNode) constant_path, (StatementsNode | BeginNode)? body, Location | Integer end_keyword_loc, Symbol name) -> void
     def initialize(source, node_id, location, flags, locals, module_keyword_loc, constant_path, body, end_keyword_loc, name)
       @source = source
       @node_id = node_id
@@ -23246,13 +23632,6 @@ module Ruby::Prism
       compact << constant_path
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [module_keyword_loc, constant_path, *body, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -23431,13 +23810,21 @@ module Ruby::Prism
 
   # Represents a multi-target expression.
   #
-  #     a, (b, c) = 1, 2, 3
-  #        ^^^^^^
+  # ```rb
+  # a, (b, c) = 1, 2, 3
+  #    ^^^^^^
   #
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsIGMpID0gMSwgMiwgMwo)
   # This can be a part of `MultiWriteNode` as above, or the target of a `for` loop
   #
-  #     for a, b in [[1, 2], [3, 4]]
-  #         ^^^^
+  # ```rb
+  # for a, b in [[1, 2], [3, 4]]
+  #     ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9yIGEsIGIgaW4gW1sxLCAyXSwgWzMsIDRdXQo)
   class MultiTargetNode < Node
     # @rbs @lefts: Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode]
     # @rbs @rest: (ImplicitRestNode | SplatNode)?
@@ -23447,7 +23834,7 @@ module Ruby::Prism
 
     # Initialize a new MultiTargetNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode] lefts, (ImplicitRestNode | SplatNode)? rest, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode] rights, Location? lparen_loc, Location? rparen_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode] lefts, (ImplicitRestNode | SplatNode)? rest, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode] rights, (Location | Integer)? lparen_loc, (Location | Integer)? rparen_loc) -> void
     def initialize(source, node_id, location, flags, lefts, rest, rights, lparen_loc, rparen_loc)
       @source = source
       @node_id = node_id
@@ -23508,13 +23895,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*lefts, *rest, *rights, *lparen_loc, *rparen_loc] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> MultiTargetNode
     #
@@ -23572,13 +23952,21 @@ module Ruby::Prism
     #
     # Represents the targets expressions before a splat node.
     #
-    #     a, (b, c, *) = 1, 2, 3, 4, 5
-    #         ^^^^
+    # ```rb
+    # a, (b, c, *) = 1, 2, 3, 4, 5
+    #     ^^^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsIGMsICopID0gMSwgMiwgMywgNCwgNQo)
     # The splat node can be absent, in that case all target expressions are in the left field.
     #
-    #     a, (b, c) = 1, 2, 3, 4, 5
-    #         ^^^^
+    # ```rb
+    # a, (b, c) = 1, 2, 3, 4, 5
+    #     ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsIGMpID0gMSwgMiwgMywgNCwgNQo)
     #
     #: () -> Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode]
     def lefts
@@ -23590,18 +23978,30 @@ module Ruby::Prism
     #
     # Represents a splat node in the target expression.
     #
-    #     a, (b, *c) = 1, 2, 3, 4
-    #            ^^
+    # ```rb
+    # a, (b, *c) = 1, 2, 3, 4
+    #        ^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsICpjKSA9IDEsIDIsIDMsIDQK)
     # The variable can be empty, this results in a `SplatNode` with a `nil` expression field.
     #
-    #     a, (b, *) = 1, 2, 3, 4
-    #            ^
+    # ```rb
+    # a, (b, *) = 1, 2, 3, 4
+    #        ^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsICopID0gMSwgMiwgMywgNAo)
     # If the `*` is omitted, this field will contain an `ImplicitRestNode`
     #
-    #     a, (b,) = 1, 2, 3, 4
-    #          ^
+    # ```rb
+    # a, (b,) = 1, 2, 3, 4
+    #      ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsKSA9IDEsIDIsIDMsIDQK)
     #
     #: () -> (ImplicitRestNode | SplatNode)?
     def rest
@@ -23613,8 +24013,12 @@ module Ruby::Prism
     #
     # Represents the targets expressions after a splat node.
     #
-    #     a, (*, b, c) = 1, 2, 3, 4, 5
-    #            ^^^^
+    # ```rb
+    # a, (*, b, c) = 1, 2, 3, 4, 5
+    #        ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKCosIGIsIGMpID0gMSwgMiwgMywgNCwgNQo)
     #
     #: () -> Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode | RequiredParameterNode]
     def rights
@@ -23627,8 +24031,12 @@ module Ruby::Prism
     #
     # The Location of the opening parenthesis.
     #
-    #     a, (b, c) = 1, 2, 3
-    #        ^
+    # ```rb
+    # a, (b, c) = 1, 2, 3
+    #    ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsIGMpID0gMSwgMiwgMwo)
     #
     #: () -> Location?
     def lparen_loc
@@ -23657,8 +24065,12 @@ module Ruby::Prism
     #
     # The Location of the closing parenthesis.
     #
-    #     a, (b, c) = 1, 2, 3
-    #             ^
+    # ```rb
+    # a, (b, c) = 1, 2, 3
+    #         ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKGIsIGMpID0gMSwgMiwgMwo)
     #
     #: () -> Location?
     def rparen_loc
@@ -23720,8 +24132,12 @@ module Ruby::Prism
 
   # Represents a write to a multi-target expression.
   #
-  #     a, b, c = 1, 2, 3
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # a, b, c = 1, 2, 3
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgYyA9IDEsIDIsIDMK)
   class MultiWriteNode < Node
     # @rbs @lefts: Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode]
     # @rbs @rest: (ImplicitRestNode | SplatNode)?
@@ -23733,7 +24149,7 @@ module Ruby::Prism
 
     # Initialize a new MultiWriteNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode] lefts, (ImplicitRestNode | SplatNode)? rest, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode] rights, Location? lparen_loc, Location? rparen_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode] lefts, (ImplicitRestNode | SplatNode)? rest, Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode] rights, (Location | Integer)? lparen_loc, (Location | Integer)? rparen_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, lefts, rest, rights, lparen_loc, rparen_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -23798,13 +24214,6 @@ module Ruby::Prism
       compact
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*lefts, *rest, *rights, *lparen_loc, *rparen_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> MultiWriteNode
     #
@@ -23865,13 +24274,21 @@ module Ruby::Prism
     #
     # Represents the targets expressions before a splat node.
     #
-    #     a, b, * = 1, 2, 3, 4, 5
-    #     ^^^^
+    # ```rb
+    # a, b, * = 1, 2, 3, 4, 5
+    # ^^^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgKiA9IDEsIDIsIDMsIDQsIDUK)
     # The splat node can be absent, in that case all target expressions are in the left field.
     #
-    #     a, b, c = 1, 2, 3, 4, 5
-    #     ^^^^^^^
+    # ```rb
+    # a, b, c = 1, 2, 3, 4, 5
+    # ^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgYyA9IDEsIDIsIDMsIDQsIDUK)
     #
     #: () -> Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode]
     def lefts
@@ -23883,18 +24300,30 @@ module Ruby::Prism
     #
     # Represents a splat node in the target expression.
     #
-    #     a, b, *c = 1, 2, 3, 4
-    #           ^^
+    # ```rb
+    # a, b, *c = 1, 2, 3, 4
+    #       ^^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgKmMgPSAxLCAyLCAzLCA0Cg)
     # The variable can be empty, this results in a `SplatNode` with a `nil` expression field.
     #
-    #     a, b, * = 1, 2, 3, 4
-    #           ^
+    # ```rb
+    # a, b, * = 1, 2, 3, 4
+    #       ^
     #
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgKiA9IDEsIDIsIDMsIDQK)
     # If the `*` is omitted, this field will contain an `ImplicitRestNode`
     #
-    #     a, b, = 1, 2, 3, 4
-    #         ^
+    # ```rb
+    # a, b, = 1, 2, 3, 4
+    #     ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgPSAxLCAyLCAzLCA0Cg)
     #
     #: () -> (ImplicitRestNode | SplatNode)?
     def rest
@@ -23906,8 +24335,12 @@ module Ruby::Prism
     #
     # Represents the targets expressions after a splat node.
     #
-    #     a, *, b, c = 1, 2, 3, 4, 5
-    #           ^^^^
+    # ```rb
+    # a, *, b, c = 1, 2, 3, 4, 5
+    #       ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgKiwgYiwgYyA9IDEsIDIsIDMsIDQsIDUK)
     #
     #: () -> Array[LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode | MultiTargetNode]
     def rights
@@ -23920,8 +24353,12 @@ module Ruby::Prism
     #
     # The Location of the opening parenthesis.
     #
-    #     (a, b, c) = 1, 2, 3
-    #     ^
+    # ```rb
+    # (a, b, c) = 1, 2, 3
+    # ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#KGEsIGIsIGMpID0gMSwgMiwgMwo)
     #
     #: () -> Location?
     def lparen_loc
@@ -23950,8 +24387,12 @@ module Ruby::Prism
     #
     # The Location of the closing parenthesis.
     #
-    #     (a, b, c) = 1, 2, 3
-    #             ^
+    # ```rb
+    # (a, b, c) = 1, 2, 3
+    #         ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#KGEsIGIsIGMpID0gMSwgMiwgMwo)
     #
     #: () -> Location?
     def rparen_loc
@@ -23980,8 +24421,12 @@ module Ruby::Prism
     #
     # The Location of the operator.
     #
-    #     a, b, c = 1, 2, 3
-    #             ^
+    # ```rb
+    # a, b, c = 1, 2, 3
+    #         ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgYyA9IDEsIDIsIDMK)
     #
     #: () -> Location
     def operator_loc
@@ -24004,8 +24449,12 @@ module Ruby::Prism
     #
     # The value to write to the targets. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     a, b, c = 1, 2, 3
-    #               ^^^^^^^
+    # ```rb
+    # a, b, c = 1, 2, 3
+    #           ^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#YSwgYiwgYyA9IDEsIDIsIDMK)
     #
     #: () -> Ruby::Prism::node
     def value
@@ -24063,15 +24512,19 @@ module Ruby::Prism
 
   # Represents the use of the `next` keyword.
   #
-  #     next 1
-  #     ^^^^^^
+  # ```rb
+  # next 1
+  # ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#bmV4dCAxCg)
   class NextNode < Node
     # @rbs @arguments: ArgumentsNode?
     # @rbs @keyword_loc: Location
 
     # Initialize a new NextNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ArgumentsNode? arguments, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ArgumentsNode? arguments, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, arguments, keyword_loc)
       @source = source
       @node_id = node_id
@@ -24123,13 +24576,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (arguments = self.arguments); compact << arguments; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*arguments, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24236,13 +24682,17 @@ module Ruby::Prism
 
   # Represents the use of the `nil` keyword.
   #
-  #     nil
-  #     ^^^
+  # ```rb
+  # nil
+  # ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#bmlsCg)
   class NilNode < Node
 
     # Initialize a new NilNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -24289,13 +24739,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24355,16 +24798,20 @@ module Ruby::Prism
 
   # Represents the use of `&nil` inside method arguments.
   #
-  #     def a(&nil)
-  #           ^^^^
-  #     end
+  # ```rb
+  # def a(&nil)
+  #       ^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoJm5pbCkKCmVuZAo)
   class NoBlockParameterNode < Node
     # @rbs @operator_loc: Location
     # @rbs @keyword_loc: Location
 
     # Initialize a new NoBlockParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location operator_loc, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer operator_loc, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, operator_loc, keyword_loc)
       @source = source
       @node_id = node_id
@@ -24413,13 +24860,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [operator_loc, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24549,16 +24989,20 @@ module Ruby::Prism
 
   # Represents the use of `**nil` inside method arguments.
   #
-  #     def a(**nil)
-  #           ^^^^^
-  #     end
+  # ```rb
+  # def a(**nil)
+  #       ^^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoKipuaWwpCgplbmQK)
   class NoKeywordsParameterNode < Node
     # @rbs @operator_loc: Location
     # @rbs @keyword_loc: Location
 
     # Initialize a new NoKeywordsParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location operator_loc, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer operator_loc, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, operator_loc, keyword_loc)
       @source = source
       @node_id = node_id
@@ -24607,13 +25051,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [operator_loc, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24743,14 +25180,18 @@ module Ruby::Prism
 
   # Represents an implicit set of parameters through the use of numbered parameters within a block or lambda.
   #
-  #     -> { _1 + _2 }
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # -> { _1 + _2 }
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#LT4geyBfMSArIF8yIH0K)
   class NumberedParametersNode < Node
     # @rbs @maximum: Integer
 
     # Initialize a new NumberedParametersNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Integer maximum) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Integer maximum) -> void
     def initialize(source, node_id, location, flags, maximum)
       @source = source
       @node_id = node_id
@@ -24798,13 +25239,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24876,14 +25310,18 @@ module Ruby::Prism
 
   # Represents reading a numbered reference to a capture in the previous match.
   #
-  #     $1
-  #     ^^
+  # ```rb
+  # $1
+  # ^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#JDEK)
   class NumberedReferenceReadNode < Node
     # @rbs @number: Integer
 
     # Initialize a new NumberedReferenceReadNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Integer number) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Integer number) -> void
     def initialize(source, node_id, location, flags, number)
       @source = source
       @node_id = node_id
@@ -24931,13 +25369,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -24991,11 +25422,15 @@ module Ruby::Prism
     #
     # The (1-indexed, from the left) number of the capture group. Numbered references that are too large result in this value being `0`.
     #
-    #     $1          # number `1`
+    # ```rb
+    # $1          # number `1`
     #
-    #     $5432       # number `5432`
+    # $5432       # number `5432`
     #
-    #     $4294967296 # number `0`
+    # $4294967296 # number `0`
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#JDEgICAgICAgICAgIyBudW1iZXIgYDFgCgokNTQzMiAgICAgICAjIG51bWJlciBgNTQzMmAKCiQ0Mjk0OTY3Mjk2ICMgbnVtYmVyIGAwYAo)
     #
     #: () -> Integer
     def number
@@ -25015,9 +25450,13 @@ module Ruby::Prism
 
   # Represents an optional keyword parameter to a method, block, or lambda definition.
   #
-  #     def a(b: 1)
-  #           ^^^^
-  #     end
+  # ```rb
+  # def a(b: 1)
+  #       ^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoYjogMSkKCmVuZAo)
   class OptionalKeywordParameterNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -25025,7 +25464,7 @@ module Ruby::Prism
 
     # Initialize a new OptionalKeywordParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, value)
       @source = source
       @node_id = node_id
@@ -25076,13 +25515,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -25190,7 +25622,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(OptionalKeywordParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?) &&
         (value === other.value)
@@ -25199,9 +25631,13 @@ module Ruby::Prism
 
   # Represents an optional parameter to a method, block, or lambda definition.
   #
-  #     def a(b = 1)
-  #           ^^^^^
-  #     end
+  # ```rb
+  # def a(b = 1)
+  #       ^^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoYiA9IDEpCgplbmQK)
   class OptionalParameterNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
@@ -25210,7 +25646,7 @@ module Ruby::Prism
 
     # Initialize a new OptionalParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc, Location operator_loc, Ruby::Prism::node value) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc, Location | Integer operator_loc, Ruby::Prism::node value) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc, value)
       @source = source
       @node_id = node_id
@@ -25262,13 +25698,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [value]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc, operator_loc, value] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -25410,7 +25839,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(OptionalParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?) &&
         (operator_loc.nil? == other.operator_loc.nil?) &&
@@ -25420,8 +25849,12 @@ module Ruby::Prism
 
   # Represents the use of the `||` operator or the `or` keyword.
   #
-  #     left or right
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # left or right
+  # ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBvciByaWdodAo)
   class OrNode < Node
     # @rbs @left: Ruby::Prism::node
     # @rbs @right: Ruby::Prism::node
@@ -25429,7 +25862,7 @@ module Ruby::Prism
 
     # Initialize a new OrNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node left, Ruby::Prism::node right, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, left, right, operator_loc)
       @source = source
       @node_id = node_id
@@ -25481,13 +25914,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [left, right]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [left, right, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -25544,11 +25970,15 @@ module Ruby::Prism
     #
     # Represents the left side of the expression. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     left or right
-    #     ^^^^
+    # ```rb
+    # left or right
+    # ^^^^
     #
-    #     1 || 2
-    #     ^
+    # 1 || 2
+    # ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBvciByaWdodAoKMSB8fCAyCg)
     #
     #: () -> Ruby::Prism::node
     def left
@@ -25560,11 +25990,15 @@ module Ruby::Prism
     #
     # Represents the right side of the expression.
     #
-    #     left || right
-    #             ^^^^^
+    # ```rb
+    # left || right
+    #         ^^^^^
     #
-    #     1 or 2
-    #          ^
+    # 1 or 2
+    #      ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCB8fCByaWdodAoKMSBvciAyCg)
     #
     #: () -> Ruby::Prism::node
     def right
@@ -25577,8 +26011,12 @@ module Ruby::Prism
     #
     # The Location of the `or` keyword or the `||` operator.
     #
-    #     left or right
-    #          ^^
+    # ```rb
+    # left or right
+    #      ^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#bGVmdCBvciByaWdodAo)
     #
     #: () -> Location
     def operator_loc
@@ -25621,9 +26059,13 @@ module Ruby::Prism
 
   # Represents the list of parameters on a method, block, or lambda definition.
   #
-  #     def a(b, c, d)
-  #           ^^^^^^^
-  #     end
+  # ```rb
+  # def a(b, c, d)
+  #       ^^^^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoYiwgYywgZCkKCmVuZAo)
   class ParametersNode < Node
     # @rbs @requireds: Array[RequiredParameterNode | MultiTargetNode]
     # @rbs @optionals: Array[OptionalParameterNode]
@@ -25635,7 +26077,7 @@ module Ruby::Prism
 
     # Initialize a new ParametersNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[RequiredParameterNode | MultiTargetNode] requireds, Array[OptionalParameterNode] optionals, (RestParameterNode | ImplicitRestNode)? rest, Array[RequiredParameterNode | MultiTargetNode] posts, Array[RequiredKeywordParameterNode | OptionalKeywordParameterNode] keywords, (KeywordRestParameterNode | ForwardingParameterNode | NoKeywordsParameterNode)? keyword_rest, (BlockParameterNode | NoBlockParameterNode)? block) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[RequiredParameterNode | MultiTargetNode] requireds, Array[OptionalParameterNode] optionals, (RestParameterNode | ImplicitRestNode)? rest, Array[RequiredParameterNode | MultiTargetNode] posts, Array[RequiredKeywordParameterNode | OptionalKeywordParameterNode] keywords, (KeywordRestParameterNode | ForwardingParameterNode | NoKeywordsParameterNode)? keyword_rest, (BlockParameterNode | NoBlockParameterNode)? block) -> void
     def initialize(source, node_id, location, flags, requireds, optionals, rest, posts, keywords, keyword_rest, block)
       @source = source
       @node_id = node_id
@@ -25704,13 +26146,6 @@ module Ruby::Prism
       if (keyword_rest = self.keyword_rest); compact << keyword_rest; end
       if (block = self.block); compact << block; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*requireds, *optionals, *rest, *posts, *keywords, *keyword_rest, *block] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -25858,8 +26293,12 @@ module Ruby::Prism
 
   # Represents a parenthesized expression
   #
-  #     (10 + 34)
-  #     ^^^^^^^^^
+  # ```rb
+  # (10 + 34)
+  # ^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#KDEwICsgMzQpCg)
   class ParenthesesNode < Node
     # @rbs @body: Ruby::Prism::node?
     # @rbs @opening_loc: Location
@@ -25867,7 +26306,7 @@ module Ruby::Prism
 
     # Initialize a new ParenthesesNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? body, Location opening_loc, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? body, Location | Integer opening_loc, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, body, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -25920,13 +26359,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*body, opening_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -26068,7 +26500,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(ParenthesesNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (body === other.body) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?)
@@ -26077,8 +26509,12 @@ module Ruby::Prism
 
   # Represents the use of the `^` operator for pinning an expression in a pattern matching expression.
   #
-  #     foo in ^(bar)
-  #            ^^^^^^
+  # ```rb
+  # foo in ^(bar)
+  #        ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF4oYmFyKQo)
   class PinnedExpressionNode < Node
     # @rbs @expression: Ruby::Prism::node
     # @rbs @operator_loc: Location
@@ -26087,7 +26523,7 @@ module Ruby::Prism
 
     # Initialize a new PinnedExpressionNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node expression, Location operator_loc, Location lparen_loc, Location rparen_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node expression, Location | Integer operator_loc, Location | Integer lparen_loc, Location | Integer rparen_loc) -> void
     def initialize(source, node_id, location, flags, expression, operator_loc, lparen_loc, rparen_loc)
       @source = source
       @node_id = node_id
@@ -26139,13 +26575,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [expression]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [expression, operator_loc, lparen_loc, rparen_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -26205,8 +26634,12 @@ module Ruby::Prism
     #
     # The expression used in the pinned expression
     #
-    #     foo in ^(bar)
-    #              ^^^
+    # ```rb
+    # foo in ^(bar)
+    #          ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF4oYmFyKQo)
     #
     #: () -> Ruby::Prism::node
     def expression
@@ -26219,8 +26652,12 @@ module Ruby::Prism
     #
     # The Location of the `^` operator
     #
-    #     foo in ^(bar)
-    #            ^
+    # ```rb
+    # foo in ^(bar)
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF4oYmFyKQo)
     #
     #: () -> Location
     def operator_loc
@@ -26244,8 +26681,12 @@ module Ruby::Prism
     #
     # The Location of the opening parenthesis.
     #
-    #     foo in ^(bar)
-    #             ^
+    # ```rb
+    # foo in ^(bar)
+    #         ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF4oYmFyKQo)
     #
     #: () -> Location
     def lparen_loc
@@ -26269,8 +26710,12 @@ module Ruby::Prism
     #
     # The Location of the closing parenthesis.
     #
-    #     foo in ^(bar)
-    #                 ^
+    # ```rb
+    # foo in ^(bar)
+    #             ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF4oYmFyKQo)
     #
     #: () -> Location
     def rparen_loc
@@ -26334,15 +26779,19 @@ module Ruby::Prism
 
   # Represents the use of the `^` operator for pinning a variable in a pattern matching expression.
   #
-  #     foo in ^bar
-  #            ^^^^
+  # ```rb
+  # foo in ^bar
+  #        ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF5iYXIK)
   class PinnedVariableNode < Node
     # @rbs @variable: (LocalVariableReadNode | InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode | ItLocalVariableReadNode)
     # @rbs @operator_loc: Location
 
     # Initialize a new PinnedVariableNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (LocalVariableReadNode | InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode | ItLocalVariableReadNode) variable, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (LocalVariableReadNode | InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode | ItLocalVariableReadNode) variable, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, variable, operator_loc)
       @source = source
       @node_id = node_id
@@ -26392,13 +26841,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [variable]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [variable, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -26454,8 +26896,12 @@ module Ruby::Prism
     #
     # The variable used in the pinned expression
     #
-    #     foo in ^bar
-    #             ^^^
+    # ```rb
+    # foo in ^bar
+    #         ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF5iYXIK)
     #
     #: () -> (LocalVariableReadNode | InstanceVariableReadNode | ClassVariableReadNode | GlobalVariableReadNode | BackReferenceReadNode | NumberedReferenceReadNode | ItLocalVariableReadNode)
     def variable
@@ -26468,8 +26914,12 @@ module Ruby::Prism
     #
     # The Location of the `^` operator
     #
-    #     foo in ^bar
-    #            ^
+    # ```rb
+    # foo in ^bar
+    #        ^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIGluIF5iYXIK)
     #
     #: () -> Location
     def operator_loc
@@ -26511,8 +26961,12 @@ module Ruby::Prism
 
   # Represents the use of the `END` keyword.
   #
-  #     END { foo }
-  #     ^^^^^^^^^^^
+  # ```rb
+  # END { foo }
+  # ^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#RU5EIHsgZm9vIH0K)
   class PostExecutionNode < Node
     # @rbs @statements: StatementsNode?
     # @rbs @keyword_loc: Location
@@ -26521,7 +26975,7 @@ module Ruby::Prism
 
     # Initialize a new PostExecutionNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, StatementsNode? statements, Location keyword_loc, Location opening_loc, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, StatementsNode? statements, Location | Integer keyword_loc, Location | Integer opening_loc, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, statements, keyword_loc, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -26575,13 +27029,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*statements, keyword_loc, opening_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -26758,8 +27205,12 @@ module Ruby::Prism
 
   # Represents the use of the `BEGIN` keyword.
   #
-  #     BEGIN { foo }
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # BEGIN { foo }
+  # ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#QkVHSU4geyBmb28gfQo)
   class PreExecutionNode < Node
     # @rbs @statements: StatementsNode?
     # @rbs @keyword_loc: Location
@@ -26768,7 +27219,7 @@ module Ruby::Prism
 
     # Initialize a new PreExecutionNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, StatementsNode? statements, Location keyword_loc, Location opening_loc, Location closing_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, StatementsNode? statements, Location | Integer keyword_loc, Location | Integer opening_loc, Location | Integer closing_loc) -> void
     def initialize(source, node_id, location, flags, statements, keyword_loc, opening_loc, closing_loc)
       @source = source
       @node_id = node_id
@@ -26822,13 +27273,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*statements, keyword_loc, opening_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27010,7 +27454,7 @@ module Ruby::Prism
 
     # Initialize a new ProgramNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, StatementsNode statements) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, StatementsNode statements) -> void
     def initialize(source, node_id, location, flags, locals, statements)
       @source = source
       @node_id = node_id
@@ -27060,13 +27504,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [statements]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [statements] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27151,11 +27588,15 @@ module Ruby::Prism
 
   # Represents the use of the `..` or `...` operators.
   #
-  #     1..2
-  #     ^^^^
+  # ```rb
+  # 1..2
+  # ^^^^
   #
-  #     c if a =~ /left/ ... b =~ /right/
-  #          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  # c if a =~ /left/ ... b =~ /right/
+  #      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#MS4uMgoKYyBpZiBhID1-IC9sZWZ0LyAuLi4gYiA9fiAvcmlnaHQvCg)
   class RangeNode < Node
     # @rbs @left: Ruby::Prism::node?
     # @rbs @right: Ruby::Prism::node?
@@ -27163,7 +27604,7 @@ module Ruby::Prism
 
     # Initialize a new RangeNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node? left, Ruby::Prism::node? right, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node? left, Ruby::Prism::node? right, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, left, right, operator_loc)
       @source = source
       @node_id = node_id
@@ -27218,13 +27659,6 @@ module Ruby::Prism
       if (left = self.left); compact << left; end
       if (right = self.right); compact << right; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*left, *right, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27289,11 +27723,15 @@ module Ruby::Prism
     #
     # The left-hand side of the range, if present. It can be either `nil` or any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     1...
-    #     ^
+    # ```rb
+    # 1...
+    # ^
     #
-    #     hello...goodbye
-    #     ^^^^^
+    # hello...goodbye
+    # ^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#MS4uLgoKaGVsbG8uLi5nb29kYnllCg)
     #
     #: () -> Ruby::Prism::node?
     def left
@@ -27305,11 +27743,15 @@ module Ruby::Prism
     #
     # The right-hand side of the range, if present. It can be either `nil` or any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     ..5
-    #       ^
+    # ```rb
+    # ..5
+    #   ^
     #
-    #     1...foo
-    #         ^^^
+    # 1...foo
+    #     ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#Li41CgoxLi4uZm9vCg)
     # If neither right-hand or left-hand side was included, this will be an ErrorRecoveryNode.
     #
     #: () -> Ruby::Prism::node?
@@ -27356,7 +27798,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RangeNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (left === other.left) &&
         (right === other.right) &&
         (operator_loc.nil? == other.operator_loc.nil?)
@@ -27365,15 +27807,19 @@ module Ruby::Prism
 
   # Represents a rational number literal.
   #
-  #     1.0r
-  #     ^^^^
+  # ```rb
+  # 1.0r
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#MS4wcgo)
   class RationalNode < Node
     # @rbs @numerator: Integer
     # @rbs @denominator: Integer
 
     # Initialize a new RationalNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Integer numerator, Integer denominator) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Integer numerator, Integer denominator) -> void
     def initialize(source, node_id, location, flags, numerator, denominator)
       @source = source
       @node_id = node_id
@@ -27422,13 +27868,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27515,7 +27954,11 @@ module Ruby::Prism
     #
     # The numerator of the rational number.
     #
-    #     1.5r # numerator 3
+    # ```rb
+    # 1.5r # numerator 3
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#MS41ciAjIG51bWVyYXRvciAzCg)
     #
     #: () -> Integer
     def numerator
@@ -27527,7 +27970,11 @@ module Ruby::Prism
     #
     # The denominator of the rational number.
     #
-    #     1.5r # denominator 2
+    # ```rb
+    # 1.5r # denominator 2
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#MS41ciAjIGRlbm9taW5hdG9yIDIK)
     #
     #: () -> Integer
     def denominator
@@ -27541,7 +27988,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RationalNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (numerator === other.numerator) &&
         (denominator === other.denominator)
     end
@@ -27549,13 +27996,17 @@ module Ruby::Prism
 
   # Represents the use of the `redo` keyword.
   #
-  #     redo
-  #     ^^^^
+  # ```rb
+  # redo
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#cmVkbwo)
   class RedoNode < Node
 
     # Initialize a new RedoNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -27602,13 +28053,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27668,8 +28112,12 @@ module Ruby::Prism
 
   # Represents a regular expression literal with no interpolation.
   #
-  #     /foo/i
-  #     ^^^^^^
+  # ```rb
+  # /foo/i
+  # ^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#L2Zvby9pCg)
   class RegularExpressionNode < Node
     # @rbs @opening_loc: Location
     # @rbs @content_loc: Location
@@ -27678,7 +28126,7 @@ module Ruby::Prism
 
     # Initialize a new RegularExpressionNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Location content_loc, Location closing_loc, String unescaped) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Location | Integer content_loc, Location | Integer closing_loc, String unescaped) -> void
     def initialize(source, node_id, location, flags, opening_loc, content_loc, closing_loc, unescaped)
       @source = source
       @node_id = node_id
@@ -27729,13 +28177,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, content_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -27991,7 +28432,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RegularExpressionNode) &&
-        (flags === other.flags) &&
+        ((flags & 8191) == (other.flags & 8191)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -28001,16 +28442,20 @@ module Ruby::Prism
 
   # Represents a required keyword parameter to a method, block, or lambda definition.
   #
-  #     def a(b: )
-  #           ^^
-  #     end
+  # ```rb
+  # def a(b: )
+  #       ^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoYjogKQoKZW5kCg)
   class RequiredKeywordParameterNode < Node
     # @rbs @name: Symbol
     # @rbs @name_loc: Location
 
     # Initialize a new RequiredKeywordParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name, Location name_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name, Location | Integer name_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc)
       @source = source
       @node_id = node_id
@@ -28059,13 +28504,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [name_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -28162,7 +28600,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RequiredKeywordParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?)
     end
@@ -28170,15 +28608,19 @@ module Ruby::Prism
 
   # Represents a required parameter to a method, block, or lambda definition.
   #
-  #     def a(b)
-  #           ^
-  #     end
+  # ```rb
+  # def a(b)
+  #       ^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoYikKCmVuZAo)
   class RequiredParameterNode < Node
     # @rbs @name: Symbol
 
     # Initialize a new RequiredParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol name) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol name) -> void
     def initialize(source, node_id, location, flags, name)
       @source = source
       @node_id = node_id
@@ -28226,13 +28668,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -28306,15 +28741,19 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RequiredParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name)
     end
   end
 
   # Represents an expression modified with a rescue.
   #
-  #     foo rescue nil
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # foo rescue nil
+  # ^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vIHJlc2N1ZSBuaWwK)
   class RescueModifierNode < Node
     # @rbs @expression: Ruby::Prism::node
     # @rbs @keyword_loc: Location
@@ -28322,7 +28761,7 @@ module Ruby::Prism
 
     # Initialize a new RescueModifierNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Ruby::Prism::node expression, Location keyword_loc, Ruby::Prism::node rescue_expression) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Ruby::Prism::node expression, Location | Integer keyword_loc, Ruby::Prism::node rescue_expression) -> void
     def initialize(source, node_id, location, flags, expression, keyword_loc, rescue_expression)
       @source = source
       @node_id = node_id
@@ -28374,13 +28813,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [expression, rescue_expression]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [expression, keyword_loc, rescue_expression] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -28499,12 +28931,16 @@ module Ruby::Prism
 
   # Represents a rescue statement.
   #
-  #     begin
-  #     rescue Foo, *splat, Bar => ex
-  #       foo
-  #     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  #     end
+  # ```rb
+  # begin
+  # rescue Foo, *splat, Bar => ex
+  #   foo
+  # ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  # end
   #
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmVnaW4KcmVzY3VlIEZvbywgKnNwbGF0LCBCYXIgPT4gZXgKICBmb28KCmVuZAo)
   # `Foo, *splat, Bar` are in the `exceptions` field. `ex` is in the `reference` field.
   class RescueNode < Node
     # @rbs @keyword_loc: Location
@@ -28517,7 +28953,7 @@ module Ruby::Prism
 
     # Initialize a new RescueNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location keyword_loc, Array[Ruby::Prism::node] exceptions, Location? operator_loc, (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode)? reference, Location? then_keyword_loc, StatementsNode? statements, RescueNode? subsequent) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer keyword_loc, Array[Ruby::Prism::node] exceptions, (Location | Integer)? operator_loc, (LocalVariableTargetNode | InstanceVariableTargetNode | ClassVariableTargetNode | GlobalVariableTargetNode | ConstantTargetNode | ConstantPathTargetNode | CallTargetNode | IndexTargetNode)? reference, (Location | Integer)? then_keyword_loc, StatementsNode? statements, RescueNode? subsequent) -> void
     def initialize(source, node_id, location, flags, keyword_loc, exceptions, operator_loc, reference, then_keyword_loc, statements, subsequent)
       @source = source
       @node_id = node_id
@@ -28580,13 +29016,6 @@ module Ruby::Prism
       if (statements = self.statements); compact << statements; end
       if (subsequent = self.subsequent); compact << subsequent; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [keyword_loc, *exceptions, *operator_loc, *reference, *then_keyword_loc, *statements, *subsequent] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -28810,9 +29239,13 @@ module Ruby::Prism
 
   # Represents a rest parameter to a method, block, or lambda definition.
   #
-  #     def a(*b)
-  #           ^^
-  #     end
+  # ```rb
+  # def a(*b)
+  #       ^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ZGVmIGEoKmIpCgplbmQK)
   class RestParameterNode < Node
     # @rbs @name: Symbol?
     # @rbs @name_loc: Location?
@@ -28820,7 +29253,7 @@ module Ruby::Prism
 
     # Initialize a new RestParameterNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Symbol? name, Location? name_loc, Location operator_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Symbol? name, (Location | Integer)? name_loc, Location | Integer operator_loc) -> void
     def initialize(source, node_id, location, flags, name, name_loc, operator_loc)
       @source = source
       @node_id = node_id
@@ -28870,13 +29303,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*name_loc, operator_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29012,7 +29438,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RestParameterNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (name === other.name) &&
         (name_loc.nil? == other.name_loc.nil?) &&
         (operator_loc.nil? == other.operator_loc.nil?)
@@ -29021,13 +29447,17 @@ module Ruby::Prism
 
   # Represents the use of the `retry` keyword.
   #
-  #     retry
-  #     ^^^^^
+  # ```rb
+  # retry
+  # ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#cmV0cnkK)
   class RetryNode < Node
 
     # Initialize a new RetryNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -29074,13 +29504,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29140,15 +29563,19 @@ module Ruby::Prism
 
   # Represents the use of the `return` keyword.
   #
-  #     return 1
-  #     ^^^^^^^^
+  # ```rb
+  # return 1
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#cmV0dXJuIDEK)
   class ReturnNode < Node
     # @rbs @keyword_loc: Location
     # @rbs @arguments: ArgumentsNode?
 
     # Initialize a new ReturnNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location keyword_loc, ArgumentsNode? arguments) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer keyword_loc, ArgumentsNode? arguments) -> void
     def initialize(source, node_id, location, flags, keyword_loc, arguments)
       @source = source
       @node_id = node_id
@@ -29200,13 +29627,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (arguments = self.arguments); compact << arguments; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [keyword_loc, *arguments] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29313,13 +29733,17 @@ module Ruby::Prism
 
   # Represents the `self` keyword.
   #
-  #     self
-  #     ^^^^
+  # ```rb
+  # self
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#c2VsZgo)
   class SelfNode < Node
 
     # Initialize a new SelfNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -29366,13 +29790,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29432,15 +29849,19 @@ module Ruby::Prism
 
   # This node wraps a constant write to indicate that when the value is written, it should have its shareability state modified.
   #
-  #     # shareable_constant_value: literal
-  #     C = { a: 1 }
-  #     ^^^^^^^^^^^^
+  # ```rb
+  # # shareable_constant_value: literal
+  # C = { a: 1 }
+  # ^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#IyBzaGFyZWFibGVfY29uc3RhbnRfdmFsdWU6IGxpdGVyYWwKQyA9IHsgYTogMSB9Cg)
   class ShareableConstantNode < Node
     # @rbs @write: (ConstantWriteNode | ConstantAndWriteNode | ConstantOrWriteNode | ConstantOperatorWriteNode | ConstantPathWriteNode | ConstantPathAndWriteNode | ConstantPathOrWriteNode | ConstantPathOperatorWriteNode)
 
     # Initialize a new ShareableConstantNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, (ConstantWriteNode | ConstantAndWriteNode | ConstantOrWriteNode | ConstantOperatorWriteNode | ConstantPathWriteNode | ConstantPathAndWriteNode | ConstantPathOrWriteNode | ConstantPathOperatorWriteNode) write) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (ConstantWriteNode | ConstantAndWriteNode | ConstantOrWriteNode | ConstantOperatorWriteNode | ConstantPathWriteNode | ConstantPathAndWriteNode | ConstantPathOrWriteNode | ConstantPathOperatorWriteNode) write) -> void
     def initialize(source, node_id, location, flags, write)
       @source = source
       @node_id = node_id
@@ -29489,13 +29910,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [write]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [write] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29585,15 +29999,19 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(ShareableConstantNode) &&
-        (flags === other.flags) &&
+        ((flags & 31) == (other.flags & 31)) &&
         (write === other.write)
     end
   end
 
   # Represents a singleton class declaration involving the `class` keyword.
   #
-  #     class << self end
-  #     ^^^^^^^^^^^^^^^^^
+  # ```rb
+  # class << self end
+  # ^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2xhc3MgPDwgc2VsZiBlbmQK)
   class SingletonClassNode < Node
     # @rbs @locals: Array[Symbol]
     # @rbs @class_keyword_loc: Location
@@ -29604,7 +30022,7 @@ module Ruby::Prism
 
     # Initialize a new SingletonClassNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Symbol] locals, Location class_keyword_loc, Location operator_loc, Ruby::Prism::node expression, (StatementsNode | BeginNode)? body, Location end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Symbol] locals, Location | Integer class_keyword_loc, Location | Integer operator_loc, Ruby::Prism::node expression, (StatementsNode | BeginNode)? body, Location | Integer end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, locals, class_keyword_loc, operator_loc, expression, body, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -29662,13 +30080,6 @@ module Ruby::Prism
       compact << expression
       if (body = self.body); compact << body; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [class_keyword_loc, operator_loc, expression, *body, end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29870,13 +30281,17 @@ module Ruby::Prism
 
   # Represents the use of the `__ENCODING__` keyword.
   #
-  #     __ENCODING__
-  #     ^^^^^^^^^^^^
+  # ```rb
+  # __ENCODING__
+  # ^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#X19FTkNPRElOR19fCg)
   class SourceEncodingNode < Node
 
     # Initialize a new SourceEncodingNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -29923,13 +30338,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -29989,14 +30397,18 @@ module Ruby::Prism
 
   # Represents the use of the `__FILE__` keyword.
   #
-  #     __FILE__
-  #     ^^^^^^^^
+  # ```rb
+  # __FILE__
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#X19GSUxFX18K)
   class SourceFileNode < Node
     # @rbs @filepath: String
 
     # Initialize a new SourceFileNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, String filepath) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, String filepath) -> void
     def initialize(source, node_id, location, flags, filepath)
       @source = source
       @node_id = node_id
@@ -30044,13 +30456,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -30148,20 +30553,24 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(SourceFileNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (filepath === other.filepath)
     end
   end
 
   # Represents the use of the `__LINE__` keyword.
   #
-  #     __LINE__
-  #     ^^^^^^^^
+  # ```rb
+  # __LINE__
+  # ^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#X19MSU5FX18K)
   class SourceLineNode < Node
 
     # Initialize a new SourceLineNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -30208,13 +30617,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -30274,15 +30676,19 @@ module Ruby::Prism
 
   # Represents the use of the splat operator.
   #
-  #     [*a]
-  #      ^^
+  # ```rb
+  # [*a]
+  #  ^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#WyphXQo)
   class SplatNode < Node
     # @rbs @operator_loc: Location
     # @rbs @expression: Ruby::Prism::node?
 
     # Initialize a new SplatNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location operator_loc, Ruby::Prism::node? expression) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer operator_loc, Ruby::Prism::node? expression) -> void
     def initialize(source, node_id, location, flags, operator_loc, expression)
       @source = source
       @node_id = node_id
@@ -30334,13 +30740,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (expression = self.expression); compact << expression; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [operator_loc, *expression] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -30447,14 +30846,18 @@ module Ruby::Prism
 
   # Represents a set of statements contained within some scope.
   #
-  #     foo; bar; baz
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # foo; bar; baz
+  # ^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Zm9vOyBiYXI7IGJhego)
   class StatementsNode < Node
     # @rbs @body: Array[Ruby::Prism::node]
 
     # Initialize a new StatementsNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[Ruby::Prism::node] body) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[Ruby::Prism::node] body) -> void
     def initialize(source, node_id, location, flags, body)
       @source = source
       @node_id = node_id
@@ -30505,13 +30908,6 @@ module Ruby::Prism
       [*body]
     end
 
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*body] #: Array[Ruby::Prism::node | Location]
-    end
-
     # :call-seq:
     #   copy(**fields) -> StatementsNode
     #
@@ -30558,6 +30954,22 @@ module Ruby::Prism
 
     # :section:
 
+    # :category: Flags
+    # the statement list directly contains a `BEGIN` block
+    #
+    #: () -> bool
+    def contains_pre_execution?
+      flags.anybits?(StatementsFlags::CONTAINS_PRE_EXECUTION)
+    end
+
+    # :category: Flags
+    # a semicolon precedes the first statement in the list
+    #
+    #: () -> bool
+    def leading_semicolon?
+      flags.anybits?(StatementsFlags::LEADING_SEMICOLON)
+    end
+
     # :call-seq:
     #   body -> Array[Node]
     #
@@ -30575,6 +30987,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(StatementsNode) &&
+        ((flags & 15) == (other.flags & 15)) &&
         (body.length == other.body.length) &&
         body.zip(other.body).all? { |left, right| left === right }
     end
@@ -30582,14 +30995,18 @@ module Ruby::Prism
 
   # Represents a string literal, a string contained within a `%w` list, or plain string content within an interpolated string.
   #
-  #     "foo"
-  #     ^^^^^
+  # ```rb
+  # "foo"
+  # ^^^^^
   #
-  #     %w[foo]
-  #        ^^^
+  # %w[foo]
+  #    ^^^
   #
-  #     "foo #{bar} baz"
-  #      ^^^^      ^^^^
+  # "foo #{bar} baz"
+  #  ^^^^      ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyIKCiV3W2Zvb10KCiJmb28gI3tiYXJ9IGJheiIK)
   class StringNode < Node
     # @rbs @opening_loc: Location?
     # @rbs @content_loc: Location
@@ -30598,7 +31015,7 @@ module Ruby::Prism
 
     # Initialize a new StringNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? opening_loc, Location content_loc, Location? closing_loc, String unescaped) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? opening_loc, Location | Integer content_loc, (Location | Integer)? closing_loc, String unescaped) -> void
     def initialize(source, node_id, location, flags, opening_loc, content_loc, closing_loc, unescaped)
       @source = source
       @node_id = node_id
@@ -30649,13 +31066,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*opening_loc, content_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -30865,7 +31275,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(StringNode) &&
-        (flags === other.flags) &&
+        ((flags & 63) == (other.flags & 63)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -30875,12 +31285,16 @@ module Ruby::Prism
 
   # Represents the use of the `super` keyword with parentheses or arguments.
   #
-  #     super()
-  #     ^^^^^^^
+  # ```rb
+  # super()
+  # ^^^^^^^
   #
-  #     super foo, bar
-  #     ^^^^^^^^^^^^^^
+  # super foo, bar
+  # ^^^^^^^^^^^^^^
   #
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#c3VwZXIoKQoKc3VwZXIgZm9vLCBiYXIK)
   # If no arguments are provided (except for a block), it would be a `ForwardingSuperNode` instead.
   class SuperNode < Node
     # @rbs @keyword_loc: Location
@@ -30891,7 +31305,7 @@ module Ruby::Prism
 
     # Initialize a new SuperNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location keyword_loc, Location? lparen_loc, ArgumentsNode? arguments, Location? rparen_loc, (BlockNode | BlockArgumentNode)? block) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer keyword_loc, (Location | Integer)? lparen_loc, ArgumentsNode? arguments, (Location | Integer)? rparen_loc, (BlockNode | BlockArgumentNode)? block) -> void
     def initialize(source, node_id, location, flags, keyword_loc, lparen_loc, arguments, rparen_loc, block)
       @source = source
       @node_id = node_id
@@ -30948,13 +31362,6 @@ module Ruby::Prism
       if (arguments = self.arguments); compact << arguments; end
       if (block = self.block); compact << block; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [keyword_loc, *lparen_loc, *arguments, *rparen_loc, *block] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -31153,11 +31560,15 @@ module Ruby::Prism
 
   # Represents a symbol literal or a symbol contained within a `%i` list.
   #
-  #     :foo
-  #     ^^^^
+  # ```rb
+  # :foo
+  # ^^^^
   #
-  #     %i[foo]
-  #        ^^^
+  # %i[foo]
+  #    ^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#OmZvbwoKJWlbZm9vXQo)
   class SymbolNode < Node
     # @rbs @opening_loc: Location?
     # @rbs @content_loc: Location
@@ -31166,7 +31577,7 @@ module Ruby::Prism
 
     # Initialize a new SymbolNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location? opening_loc, Location content_loc, Location? closing_loc, String unescaped) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, (Location | Integer)? opening_loc, Location | Integer content_loc, (Location | Integer)? closing_loc, String unescaped) -> void
     def initialize(source, node_id, location, flags, opening_loc, content_loc, closing_loc, unescaped)
       @source = source
       @node_id = node_id
@@ -31217,13 +31628,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*opening_loc, content_loc, *closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -31425,7 +31829,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(SymbolNode) &&
-        (flags === other.flags) &&
+        ((flags & 31) == (other.flags & 31)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -31435,13 +31839,17 @@ module Ruby::Prism
 
   # Represents the use of the literal `true` keyword.
   #
-  #     true
-  #     ^^^^
+  # ```rb
+  # true
+  # ^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#dHJ1ZQo)
   class TrueNode < Node
 
     # Initialize a new TrueNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, ) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, ) -> void
     def initialize(source, node_id, location, flags)
       @source = source
       @node_id = node_id
@@ -31488,13 +31896,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -31554,15 +31955,19 @@ module Ruby::Prism
 
   # Represents the use of the `undef` keyword.
   #
-  #     undef :foo, :bar, :baz
-  #     ^^^^^^^^^^^^^^^^^^^^^^
+  # ```rb
+  # undef :foo, :bar, :baz
+  # ^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5kZWYgOmZvbywgOmJhciwgOmJhego)
   class UndefNode < Node
     # @rbs @names: Array[SymbolNode | InterpolatedSymbolNode]
     # @rbs @keyword_loc: Location
 
     # Initialize a new UndefNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Array[SymbolNode | InterpolatedSymbolNode] names, Location keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Array[SymbolNode | InterpolatedSymbolNode] names, Location | Integer keyword_loc) -> void
     def initialize(source, node_id, location, flags, names, keyword_loc)
       @source = source
       @node_id = node_id
@@ -31612,13 +32017,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       [*names]
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [*names, keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -31726,11 +32124,15 @@ module Ruby::Prism
 
   # Represents the use of the `unless` keyword, either in the block form or the modifier form.
   #
-  #     bar unless foo
-  #     ^^^^^^^^^^^^^^
+  # ```rb
+  # bar unless foo
+  # ^^^^^^^^^^^^^^
   #
-  #     unless foo then bar end
-  #     ^^^^^^^^^^^^^^^^^^^^^^^
+  # unless foo then bar end
+  # ^^^^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyIHVubGVzcyBmb28KCnVubGVzcyBmb28gdGhlbiBiYXIgZW5kCg)
   class UnlessNode < Node
     # @rbs @unless_keyword_loc: Location
     # @rbs @predicate: Ruby::Prism::node
@@ -31741,7 +32143,7 @@ module Ruby::Prism
 
     # Initialize a new UnlessNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location unless_keyword_loc, Ruby::Prism::node predicate, Location? then_keyword_loc, StatementsNode? statements, ElseNode? else_clause, Location? end_keyword_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer unless_keyword_loc, Ruby::Prism::node predicate, (Location | Integer)? then_keyword_loc, StatementsNode? statements, ElseNode? else_clause, (Location | Integer)? end_keyword_loc) -> void
     def initialize(source, node_id, location, flags, unless_keyword_loc, predicate, then_keyword_loc, statements, else_clause, end_keyword_loc)
       @source = source
       @node_id = node_id
@@ -31801,13 +32203,6 @@ module Ruby::Prism
       if (statements = self.statements); compact << statements; end
       if (else_clause = self.else_clause); compact << else_clause; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [unless_keyword_loc, predicate, *then_keyword_loc, *statements, *else_clause, *end_keyword_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -31870,11 +32265,15 @@ module Ruby::Prism
     #
     # The Location of the `unless` keyword.
     #
-    #     unless cond then bar end
-    #     ^^^^^^
+    # ```rb
+    # unless cond then bar end
+    # ^^^^^^
     #
-    #     bar unless cond
-    #         ^^^^^^
+    # bar unless cond
+    #     ^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZW5kCgpiYXIgdW5sZXNzIGNvbmQK)
     #
     #: () -> Location
     def unless_keyword_loc
@@ -31897,11 +32296,15 @@ module Ruby::Prism
     #
     # The condition to be evaluated for the unless expression. It can be any [non-void expression](https://github.com/ruby/prism/blob/main/docs/parsing_rules.md#non-void-expression).
     #
-    #     unless cond then bar end
-    #            ^^^^
+    # ```rb
+    # unless cond then bar end
+    #        ^^^^
     #
-    #     bar unless cond
-    #                ^^^^
+    # bar unless cond
+    #            ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZW5kCgpiYXIgdW5sZXNzIGNvbmQK)
     #
     #: () -> Ruby::Prism::node
     def predicate
@@ -31914,8 +32317,12 @@ module Ruby::Prism
     #
     # The Location of the `then` keyword, if present.
     #
-    #     unless cond then bar end
-    #                 ^^^^
+    # ```rb
+    # unless cond then bar end
+    #             ^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZW5kCg)
     #
     #: () -> Location?
     def then_keyword_loc
@@ -31944,8 +32351,12 @@ module Ruby::Prism
     # The body of statements that will executed if the unless condition is
     # falsey. Will be `nil` if no body is provided.
     #
-    #     unless cond then bar end
-    #                      ^^^
+    # ```rb
+    # unless cond then bar end
+    #                  ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZW5kCg)
     #
     #: () -> StatementsNode?
     def statements
@@ -31957,8 +32368,12 @@ module Ruby::Prism
     #
     # The else clause of the unless expression, if present.
     #
-    #     unless cond then bar else baz end
-    #                          ^^^^^^^^^^^^
+    # ```rb
+    # unless cond then bar else baz end
+    #                      ^^^^^^^^^^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZWxzZSBiYXogZW5kCg)
     #
     #: () -> ElseNode?
     def else_clause
@@ -31971,8 +32386,12 @@ module Ruby::Prism
     #
     # The Location of the `end` keyword, if present.
     #
-    #     unless cond then bar end
-    #                          ^^^
+    # ```rb
+    # unless cond then bar end
+    #                      ^^^
+    # ```
+    #
+    # [Explore code sample](https://ruby.github.io/prism/playground.html#dW5sZXNzIGNvbmQgdGhlbiBiYXIgZW5kCg)
     #
     #: () -> Location?
     def end_keyword_loc
@@ -32043,11 +32462,15 @@ module Ruby::Prism
 
   # Represents the use of the `until` keyword, either in the block form or the modifier form.
   #
-  #     bar until foo
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # bar until foo
+  # ^^^^^^^^^^^^^
   #
-  #     until foo do bar end
-  #     ^^^^^^^^^^^^^^^^^^^^
+  # until foo do bar end
+  # ^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyIHVudGlsIGZvbwoKdW50aWwgZm9vIGRvIGJhciBlbmQK)
   class UntilNode < Node
     # @rbs @until_keyword_loc: Location
     # @rbs @do_keyword_loc: Location?
@@ -32057,7 +32480,7 @@ module Ruby::Prism
 
     # Initialize a new UntilNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location until_keyword_loc, Location? do_keyword_loc, Location? end_keyword_loc, Ruby::Prism::node predicate, StatementsNode? statements) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer until_keyword_loc, (Location | Integer)? do_keyword_loc, (Location | Integer)? end_keyword_loc, Ruby::Prism::node predicate, StatementsNode? statements) -> void
     def initialize(source, node_id, location, flags, until_keyword_loc, do_keyword_loc, end_keyword_loc, predicate, statements)
       @source = source
       @node_id = node_id
@@ -32114,13 +32537,6 @@ module Ruby::Prism
       compact << predicate
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [until_keyword_loc, *do_keyword_loc, *end_keyword_loc, predicate, *statements] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -32317,7 +32733,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(UntilNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (until_keyword_loc.nil? == other.until_keyword_loc.nil?) &&
         (do_keyword_loc.nil? == other.do_keyword_loc.nil?) &&
         (end_keyword_loc.nil? == other.end_keyword_loc.nil?) &&
@@ -32328,10 +32744,14 @@ module Ruby::Prism
 
   # Represents the use of the `when` keyword within a case statement.
   #
-  #     case true
-  #     when true
-  #     ^^^^^^^^^
-  #     end
+  # ```rb
+  # case true
+  # when true
+  # ^^^^^^^^^
+  # end
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#Y2FzZSB0cnVlCndoZW4gdHJ1ZQoKZW5kCg)
   class WhenNode < Node
     # @rbs @when_keyword_loc: Location
     # @rbs @conditions: Array[Ruby::Prism::node]
@@ -32340,7 +32760,7 @@ module Ruby::Prism
 
     # Initialize a new WhenNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location when_keyword_loc, Array[Ruby::Prism::node] conditions, Location? then_keyword_loc, StatementsNode? statements) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer when_keyword_loc, Array[Ruby::Prism::node] conditions, (Location | Integer)? then_keyword_loc, StatementsNode? statements) -> void
     def initialize(source, node_id, location, flags, when_keyword_loc, conditions, then_keyword_loc, statements)
       @source = source
       @node_id = node_id
@@ -32396,13 +32816,6 @@ module Ruby::Prism
       compact.concat(conditions)
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [when_keyword_loc, *conditions, *then_keyword_loc, *statements] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -32562,11 +32975,15 @@ module Ruby::Prism
 
   # Represents the use of the `while` keyword, either in the block form or the modifier form.
   #
-  #     bar while foo
-  #     ^^^^^^^^^^^^^
+  # ```rb
+  # bar while foo
+  # ^^^^^^^^^^^^^
   #
-  #     while foo do bar end
-  #     ^^^^^^^^^^^^^^^^^^^^
+  # while foo do bar end
+  # ^^^^^^^^^^^^^^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YmFyIHdoaWxlIGZvbwoKd2hpbGUgZm9vIGRvIGJhciBlbmQK)
   class WhileNode < Node
     # @rbs @while_keyword_loc: Location
     # @rbs @do_keyword_loc: Location?
@@ -32576,7 +32993,7 @@ module Ruby::Prism
 
     # Initialize a new WhileNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location while_keyword_loc, Location? do_keyword_loc, Location? end_keyword_loc, Ruby::Prism::node predicate, StatementsNode? statements) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer while_keyword_loc, (Location | Integer)? do_keyword_loc, (Location | Integer)? end_keyword_loc, Ruby::Prism::node predicate, StatementsNode? statements) -> void
     def initialize(source, node_id, location, flags, while_keyword_loc, do_keyword_loc, end_keyword_loc, predicate, statements)
       @source = source
       @node_id = node_id
@@ -32633,13 +33050,6 @@ module Ruby::Prism
       compact << predicate
       if (statements = self.statements); compact << statements; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [while_keyword_loc, *do_keyword_loc, *end_keyword_loc, predicate, *statements] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -32836,7 +33246,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(WhileNode) &&
-        (flags === other.flags) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (while_keyword_loc.nil? == other.while_keyword_loc.nil?) &&
         (do_keyword_loc.nil? == other.do_keyword_loc.nil?) &&
         (end_keyword_loc.nil? == other.end_keyword_loc.nil?) &&
@@ -32847,8 +33257,12 @@ module Ruby::Prism
 
   # Represents an xstring literal with no interpolation.
   #
-  #     `foo`
-  #     ^^^^^
+  # ```rb
+  # `foo`
+  # ^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#YGZvb2AK)
   class XStringNode < Node
     # @rbs @opening_loc: Location
     # @rbs @content_loc: Location
@@ -32857,7 +33271,7 @@ module Ruby::Prism
 
     # Initialize a new XStringNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location opening_loc, Location content_loc, Location closing_loc, String unescaped) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer opening_loc, Location | Integer content_loc, Location | Integer closing_loc, String unescaped) -> void
     def initialize(source, node_id, location, flags, opening_loc, content_loc, closing_loc, unescaped)
       @source = source
       @node_id = node_id
@@ -32908,13 +33322,6 @@ module Ruby::Prism
     #: () -> Array[node]
     def compact_child_nodes
       []
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [opening_loc, content_loc, closing_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -33098,7 +33505,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(XStringNode) &&
-        (flags === other.flags) &&
+        ((flags & 15) == (other.flags & 15)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -33108,8 +33515,12 @@ module Ruby::Prism
 
   # Represents the use of the `yield` keyword.
   #
-  #     yield 1
-  #     ^^^^^^^
+  # ```rb
+  # yield 1
+  # ^^^^^^^
+  # ```
+  #
+  # [Explore code sample](https://ruby.github.io/prism/playground.html#eWllbGQgMQo)
   class YieldNode < Node
     # @rbs @keyword_loc: Location
     # @rbs @lparen_loc: Location?
@@ -33118,7 +33529,7 @@ module Ruby::Prism
 
     # Initialize a new YieldNode node.
     #
-    #: (Source source, Integer node_id, Location location, Integer flags, Location keyword_loc, Location? lparen_loc, ArgumentsNode? arguments, Location? rparen_loc) -> void
+    #: (Source source, Integer node_id, Location | Integer location, Integer flags, Location | Integer keyword_loc, (Location | Integer)? lparen_loc, ArgumentsNode? arguments, (Location | Integer)? rparen_loc) -> void
     def initialize(source, node_id, location, flags, keyword_loc, lparen_loc, arguments, rparen_loc)
       @source = source
       @node_id = node_id
@@ -33172,13 +33583,6 @@ module Ruby::Prism
       compact = [] #: Array[Ruby::Prism::node]
       if (arguments = self.arguments); compact << arguments; end
       compact
-    end
-
-    # See Node.comment_targets.
-    #
-    #: () -> Array[node | Location]
-    def comment_targets
-      [keyword_loc, *lparen_loc, *arguments, *rparen_loc] #: Array[Ruby::Prism::node | Location]
     end
 
     # :call-seq:
@@ -33511,6 +33915,15 @@ module Ruby::Prism
 
     # constant writes that should be modified with shareable constant value experimental copy
     EXPERIMENTAL_COPY = 1 << 4
+  end
+
+  # Flags for statement lists.
+  module StatementsFlags
+    # the statement list directly contains a `BEGIN` block
+    CONTAINS_PRE_EXECUTION = 1 << 2
+
+    # a semicolon precedes the first statement in the list
+    LEADING_SEMICOLON = 1 << 3
   end
 
   # Flags for string nodes.

@@ -28,6 +28,7 @@ struct rb_cref_struct;                  /* in method.h */
 struct rb_execution_context_struct;     /* in vm_core.h */
 struct rb_control_frame_struct;         /* in vm_core.h */
 struct rb_callinfo;                     /* in vm_core.h */
+struct rb_gc_mark_ctx;                  /* in internal/gc.h */
 
 enum method_missing_reason {
     MISSING_NOENTRY   = 0x00,
@@ -42,6 +43,7 @@ enum method_missing_reason {
 
 /* vm_insnhelper.h */
 VALUE rb_vm_push_frame_fname(struct rb_execution_context_struct *ec, VALUE fname);
+void rb_vm_push_frame_dummy(struct rb_execution_context_struct *ec, VALUE dmy_iseq);
 
 /* vm.c */
 VALUE rb_obj_is_thread(VALUE obj);
@@ -58,6 +60,7 @@ int rb_vm_check_optimizable_mid(VALUE mid);
 VALUE rb_yield_refine_block(VALUE refinement, VALUE refinements);
 struct rb_cref_struct *rb_vm_cref_dup(const struct rb_cref_struct *cref);
 VALUE ruby_vm_special_exception_copy(VALUE);
+void rb_vm_init_redefined_flag(void);
 
 void rb_lastline_set_up(VALUE val, unsigned int up);
 
@@ -119,7 +122,7 @@ int rb_backtrace_p(VALUE obj);
 VALUE rb_backtrace_dup(VALUE btobj);
 void *rb_backtrace_blob_dump(VALUE btobj, int *size_out);
 VALUE rb_backtrace_blob_load(const void *blob, int size);
-void rb_backtrace_blob_mark(const void *blob, int size);
+void rb_backtrace_blob_mark_ctx(const struct rb_gc_mark_ctx *ctx, const void *blob, int size);
 VALUE rb_backtrace_to_str_ary(VALUE obj);
 VALUE rb_backtrace_to_location_ary(VALUE obj);
 VALUE rb_location_ary_to_backtrace(VALUE ary);

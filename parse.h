@@ -190,9 +190,10 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 2683 "parse.y"
+#line 2698 "parse.y"
 
     NODE *node;
+    struct numparam_save *numparam_save;
     rb_node_fcall_t *node_fcall;
     rb_node_args_t *node_args;
     rb_node_args_aux_t *node_args_aux;
@@ -212,7 +213,7 @@ union YYSTYPE
     struct lex_context ctxt;
     enum lex_state_e state;
 
-#line 216 "parse.h"
+#line 217 "parse.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

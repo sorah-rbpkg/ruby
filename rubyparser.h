@@ -61,7 +61,7 @@ typedef struct rb_parser_string {
     enum rb_parser_string_coderange_type coderange;
     rb_encoding *enc;
     /* Length of the string, not including terminating NUL character. */
-    long len;
+    rb_len_t len;
     /* Pointer to the contents of the string. */
     char *ptr;
 } rb_parser_string_t;
@@ -1347,8 +1347,6 @@ typedef struct rb_parser_config_struct {
     VALUE (*make_backtrace)(void);
 
     /* Util */
-    unsigned long (*scan_hex)(const char *start, size_t len, size_t *retlen);
-    unsigned long (*scan_oct)(const char *start, size_t len, size_t *retlen);
     unsigned long (*scan_digits)(const char *str, ssize_t len, int base, size_t *retlen, int *overflow);
     double (*strtod)(const char *s00, char **se);
 

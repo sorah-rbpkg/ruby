@@ -183,7 +183,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_alias@Base 4.1.0~preview1-0nkmi1
  rb_alias_variable@Base 4.1.0~preview1-0nkmi1
  rb_alloc_tmp_buffer@Base 4.1.0~preview1-0nkmi1
- rb_alloc_tmp_buffer_with_count@Base 4.1.0~preview1-0nkmi1
  rb_any_to_s@Base 4.1.0~preview1-0nkmi1
  rb_apply@Base 4.1.0~preview1-0nkmi1
  rb_argv0@Base 4.1.0~preview1-0nkmi1
@@ -213,8 +212,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_ary_new_from_values@Base 4.1.0~preview1-0nkmi1
  rb_ary_plus@Base 4.1.0~preview1-0nkmi1
  rb_ary_pop@Base 4.1.0~preview1-0nkmi1
- rb_ary_ptr_use_end@Base 4.1.0~preview1-0nkmi1
- rb_ary_ptr_use_start@Base 4.1.0~preview1-0nkmi1
  rb_ary_push@Base 4.1.0~preview1-0nkmi1
  rb_ary_rassoc@Base 4.1.0~preview1-0nkmi1
  rb_ary_replace@Base 4.1.0~preview1-0nkmi1
@@ -303,6 +300,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_bug@Base 4.1.0~preview1-0nkmi1
  rb_bug_errno@Base 4.1.0~preview1-0nkmi1
  rb_bug_reporter_add@Base 4.1.0~preview1-0nkmi1
+ rb_builtin_unset@Base 4.1.0~preview2-0nkmi1
  rb_cArray@Base 4.1.0~preview1-0nkmi1
  rb_cBasicObject@Base 4.1.0~preview1-0nkmi1
  rb_cBinding@Base 4.1.0~preview1-0nkmi1
@@ -416,7 +414,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_complex_new@Base 4.1.0~preview1-0nkmi1
  rb_complex_new_polar@Base 4.1.0~preview1-0nkmi1
  rb_complex_plus@Base 4.1.0~preview1-0nkmi1
- rb_complex_polar@Base 4.1.0~preview1-0nkmi1
  rb_complex_pow@Base 4.1.0~preview1-0nkmi1
  rb_complex_raw@Base 4.1.0~preview1-0nkmi1
  rb_complex_real@Base 4.1.0~preview1-0nkmi1
@@ -429,6 +426,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_const_get_from@Base 4.1.0~preview1-0nkmi1
  rb_const_list@Base 4.1.0~preview1-0nkmi1
  rb_const_missing@Base 4.1.0~preview1-0nkmi1
+ rb_const_path_tree@Base 4.1.0~preview2-0nkmi1
  rb_const_remove@Base 4.1.0~preview1-0nkmi1
  rb_const_set@Base 4.1.0~preview1-0nkmi1
  rb_convert_type@Base 4.1.0~preview1-0nkmi1
@@ -446,8 +444,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_cvar_get@Base 4.1.0~preview1-0nkmi1
  rb_cvar_set@Base 4.1.0~preview1-0nkmi1
  rb_data_define@Base 4.1.0~preview1-0nkmi1
- rb_data_object_wrap@Base 4.1.0~preview1-0nkmi1
- rb_data_object_zalloc@Base 4.1.0~preview1-0nkmi1
  rb_data_typed_object_wrap@Base 4.1.0~preview1-0nkmi1
  rb_data_typed_object_zalloc@Base 4.1.0~preview1-0nkmi1
  rb_dbl2big@Base 4.1.0~preview1-0nkmi1
@@ -788,8 +784,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_before_updating_jit_code@Base 4.1.0~preview1-0nkmi1
  rb_gc_copy_finalizer@Base 4.1.0~preview1-0nkmi1
  rb_gc_count@Base 4.1.0~preview1-0nkmi1
- rb_gc_cr_lock@Base 4.1.0~preview1-0nkmi1
- rb_gc_cr_unlock@Base 4.1.0~preview1-0nkmi1
  rb_gc_declare_weak_references@Base 4.1.0~preview1-0nkmi1
  rb_gc_disable@Base 4.1.0~preview1-0nkmi1
  rb_gc_disable_no_rest@Base 4.1.0~preview1-0nkmi1
@@ -802,7 +796,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_gc_disabled_global_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_get_objspace@Base 4.1.0~preview1-0nkmi1
  rb_gc_get_ractor_newobj_cache@Base 4.1.0~preview1-0nkmi1
- rb_gc_get_shape@Base 4.1.0~preview1-0nkmi1
  rb_gc_handle_weak_references@Base 4.1.0~preview1-0nkmi1
  rb_gc_handle_weak_references_alive_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_initialize_vm_context@Base 4.1.0~preview1-0nkmi1
@@ -831,11 +824,8 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_obj_shareable_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_obj_slot_size@Base 4.1.0~preview1-0nkmi1
  rb_gc_object_metadata@Base 4.1.0~preview1-0nkmi1
- rb_gc_pointer_to_heap_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_prepare_heap_process_object@Base 4.1.0~preview1-0nkmi1
  rb_gc_print_backtrace@Base 4.1.0~preview1-0nkmi1
- rb_gc_ractor_newobj_cache_foreach@Base 4.1.0~preview1-0nkmi1
- rb_gc_rebuild_shape@Base 4.1.0~preview1-0nkmi1
  rb_gc_register_address@Base 4.1.0~preview1-0nkmi1
  rb_gc_register_mark_object@Base 4.1.0~preview1-0nkmi1
  rb_gc_registered_addr_owned_by_registrant_p@Base 4.1.0~preview1-0nkmi1
@@ -846,7 +836,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_run_obj_finalizer@Base 4.1.0~preview1-0nkmi1
  rb_gc_save_machine_context@Base 4.1.0~preview1-0nkmi1
  rb_gc_set_pending_interrupt@Base 4.1.0~preview1-0nkmi1
- rb_gc_set_shape@Base 4.1.0~preview1-0nkmi1
  rb_gc_shutdown_call_finalizer_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_single_objspace_p@Base 4.1.0~preview1-0nkmi1
  rb_gc_start@Base 4.1.0~preview1-0nkmi1
@@ -869,15 +858,10 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_vm_lock@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_lock_no_barrier@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_ractor_count@Base 4.1.0~preview1-0nkmi1
- rb_gc_vm_refresh_zombie_pages@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_top_self@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_unlock@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_unlock_no_barrier@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_weak_table_foreach@Base 4.1.0~preview1-0nkmi1
- rb_gc_vm_zombie_objspace_p@Base 4.1.0~preview1-0nkmi1
- rb_gc_vm_zombie_total_pages@Base 4.1.0~preview1-0nkmi1
- rb_gc_worker_thread_set_vm_context@Base 4.1.0~preview1-0nkmi1
- rb_gc_worker_thread_unset_vm_context@Base 4.1.0~preview1-0nkmi1
  rb_gc_writebarrier@Base 4.1.0~preview1-0nkmi1
  rb_gc_writebarrier_remember@Base 4.1.0~preview1-0nkmi1
  rb_gc_writebarrier_unprotect@Base 4.1.0~preview1-0nkmi1
@@ -910,10 +894,10 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gvar_var_marker@Base 4.1.0~preview1-0nkmi1
  rb_gvar_var_setter@Base 4.1.0~preview1-0nkmi1
  rb_hash@Base 4.1.0~preview1-0nkmi1
+ rb_hash_alloc_capa@Base 4.1.0~preview2-0nkmi1
  rb_hash_aref@Base 4.1.0~preview1-0nkmi1
  rb_hash_aset@Base 4.1.0~preview1-0nkmi1
  rb_hash_bulk_insert@Base 4.1.0~preview1-0nkmi1
- rb_hash_bulk_insert_into_st_table@Base 4.1.0~preview1-0nkmi1
  rb_hash_clear@Base 4.1.0~preview1-0nkmi1
  rb_hash_delete@Base 4.1.0~preview1-0nkmi1
  rb_hash_delete_entry@Base 4.1.0~preview1-0nkmi1
@@ -926,6 +910,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_hash_lookup@Base 4.1.0~preview1-0nkmi1
  rb_hash_new@Base 4.1.0~preview1-0nkmi1
  rb_hash_new_capa@Base 4.1.0~preview1-0nkmi1
+ rb_hash_s_new@Base 4.1.0~preview2-0nkmi1
  rb_hash_set_ifnone@Base 4.1.0~preview1-0nkmi1
  rb_hash_size@Base 4.1.0~preview1-0nkmi1
  rb_hash_size_num@Base 4.1.0~preview1-0nkmi1
@@ -938,6 +923,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_id2str@Base 4.1.0~preview1-0nkmi1
  rb_id2sym@Base 4.1.0~preview1-0nkmi1
  rb_id_attrset@Base 4.1.0~preview1-0nkmi1
+ rb_id_serial_to_id@Base 4.1.0~preview2-0nkmi1
  rb_id_table_size@Base 4.1.0~preview1-0nkmi1
  rb_ident_hash_new@Base 4.1.0~preview1-0nkmi1
  rb_imemo_callcache_get_data@Base 4.1.0~preview1-0nkmi1
@@ -1066,9 +1052,11 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseq_disasm_insn@Base 4.1.0~preview1-0nkmi1
  rb_iseq_eval@Base 4.1.0~preview1-0nkmi1
  rb_iseq_eval_main@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_events@Base 4.1.0~preview2-0nkmi1
  rb_iseq_first_lineno@Base 4.1.0~preview1-0nkmi1
  rb_iseq_from_eval_p@Base 4.1.0~preview1-0nkmi1
- rb_iseq_insns_info_encode_positions@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_insn_info_at@Base 4.1.0~preview2-0nkmi1
+ rb_iseq_insn_info_setup@Base 4.1.0~preview2-0nkmi1
  rb_iseq_label@Base 4.1.0~preview1-0nkmi1
  rb_iseq_line_no@Base 4.1.0~preview1-0nkmi1
  rb_iseq_load@Base 4.1.0~preview1-0nkmi1
@@ -1086,6 +1074,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseq_original_iseq@Base 4.1.0~preview1-0nkmi1
  rb_iseq_parameters@Base 4.1.0~preview1-0nkmi1
  rb_iseq_path@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_previous_lineno@Base 4.1.0~preview2-0nkmi1
  rb_iseq_realpath@Base 4.1.0~preview1-0nkmi1
  rb_iseq_remove_coverage_all@Base 4.1.0~preview1-0nkmi1
  rb_iseq_trace_set@Base 4.1.0~preview1-0nkmi1
@@ -1095,7 +1084,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseqw_to_iseq@Base 4.1.0~preview1-0nkmi1
  rb_iter_break@Base 4.1.0~preview1-0nkmi1
  rb_iter_break_value@Base 4.1.0~preview1-0nkmi1
- rb_iterate@Base 4.1.0~preview1-0nkmi1
  rb_iv_get@Base 4.1.0~preview1-0nkmi1
  rb_iv_set@Base 4.1.0~preview1-0nkmi1
  rb_ivar_count@Base 4.1.0~preview1-0nkmi1
@@ -1375,8 +1363,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_pipe@Base 4.1.0~preview1-0nkmi1
  rb_postponed_job_flush@Base 4.1.0~preview1-0nkmi1
  rb_postponed_job_preregister@Base 4.1.0~preview1-0nkmi1
- rb_postponed_job_register@Base 4.1.0~preview1-0nkmi1
- rb_postponed_job_register_one@Base 4.1.0~preview1-0nkmi1
  rb_postponed_job_trigger@Base 4.1.0~preview1-0nkmi1
  rb_postponed_job_trigger_for_ractor@Base 4.1.0~preview1-0nkmi1
  rb_prepend_module@Base 4.1.0~preview1-0nkmi1
@@ -1387,8 +1373,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_proc_call_with_block_kw@Base 4.1.0~preview1-0nkmi1
  rb_proc_exec@Base 4.1.0~preview1-0nkmi1
  rb_proc_get_iseq@Base 4.1.0~preview1-0nkmi1
- rb_proc_isolate@Base 4.1.0~preview1-0nkmi1
- rb_proc_isolate_bang@Base 4.1.0~preview1-0nkmi1
  rb_proc_lambda_p@Base 4.1.0~preview1-0nkmi1
  rb_proc_new@Base 4.1.0~preview1-0nkmi1
  rb_proc_ractor_make_shareable@Base 4.1.0~preview1-0nkmi1
@@ -1453,6 +1437,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_reg_adjust_startpos@Base 4.1.0~preview1-0nkmi1
  rb_reg_alloc@Base 4.1.0~preview1-0nkmi1
  rb_reg_backref_number@Base 4.1.0~preview1-0nkmi1
+ rb_reg_check_ints@Base 4.1.0~preview2-0nkmi1
  rb_reg_fragment_setenc@Base 4.1.0~preview1-0nkmi1
  rb_reg_init_str@Base 4.1.0~preview1-0nkmi1
  rb_reg_last_match@Base 4.1.0~preview1-0nkmi1
@@ -1475,6 +1460,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_reg_regsub@Base 4.1.0~preview1-0nkmi1
  rb_reg_search@Base 4.1.0~preview1-0nkmi1
  rb_reg_timeout_p@Base 4.1.0~preview1-0nkmi1
+ rb_reg_warn@Base 4.1.0~preview2-0nkmi1
  rb_register_transcoder@Base 4.1.0~preview1-0nkmi1
  rb_remove_event_hook@Base 4.1.0~preview1-0nkmi1
  rb_remove_event_hook_with_data@Base 4.1.0~preview1-0nkmi1
@@ -1720,6 +1706,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_thread_lock_native_thread@Base 4.1.0~preview1-0nkmi1
  rb_thread_main@Base 4.1.0~preview1-0nkmi1
  rb_thread_prevent_fork@Base 4.1.0~preview1-0nkmi1
+ rb_thread_register_exiting@Base 4.1.0~preview2-0nkmi1
  rb_thread_remove_event_hook@Base 4.1.0~preview1-0nkmi1
  rb_thread_remove_event_hook_with_data@Base 4.1.0~preview1-0nkmi1
  rb_thread_run@Base 4.1.0~preview1-0nkmi1
@@ -1809,8 +1796,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_warn_deprecated_to_remove@Base 4.1.0~preview1-0nkmi1
  rb_warn_to_remove@Base 4.1.0~preview1-0nkmi1
  rb_warning@Base 4.1.0~preview1-0nkmi1
- rb_wb_protected_newobj_of@Base 4.1.0~preview1-0nkmi1
- rb_wb_unprotected_newobj_of@Base 4.1.0~preview1-0nkmi1
  rb_write_error2@Base 4.1.0~preview1-0nkmi1
  rb_write_error@Base 4.1.0~preview1-0nkmi1
  rb_write_error_str@Base 4.1.0~preview1-0nkmi1
@@ -1821,7 +1806,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_yield_values2@Base 4.1.0~preview1-0nkmi1
  rb_yield_values@Base 4.1.0~preview1-0nkmi1
  rb_yield_values_kw@Base 4.1.0~preview1-0nkmi1
- rb_yjit_before_ractor_spawn@Base 4.1.0~preview1-0nkmi1
  rb_yjit_bop_redefined@Base 4.1.0~preview1-0nkmi1
  rb_yjit_c_builtin_p@Base 4.1.0~preview1-0nkmi1
  rb_yjit_call_threshold@Base 4.1.0~preview1-0nkmi1
@@ -1875,7 +1859,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_yjit_update_max_compile_time_ns@Base 4.1.0~preview1-0nkmi1
  rb_yytnamerr@Base 4.1.0~preview1-0nkmi1
  rb_zjit_assert_compiles@Base 4.1.0~preview1-0nkmi1
- rb_zjit_before_ractor_spawn@Base 4.1.0~preview1-0nkmi1
  rb_zjit_bop_redefined@Base 4.1.0~preview1-0nkmi1
  rb_zjit_call_threshold@Base 4.1.0~preview1-0nkmi1
  rb_zjit_cme_free@Base 4.1.0~preview1-0nkmi1
@@ -1884,7 +1867,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_zjit_constant_state_changed@Base 4.1.0~preview1-0nkmi1
  rb_zjit_enable@Base 4.1.0~preview1-0nkmi1
  rb_zjit_entry@Base 4.1.0~preview1-0nkmi1
- rb_zjit_get_exit_locations@Base 4.1.0~preview1-0nkmi1
  rb_zjit_get_stats_file_path_p@Base 4.1.0~preview1-0nkmi1
  rb_zjit_init@Base 4.1.0~preview1-0nkmi1
  rb_zjit_init_builtin_cmes@Base 4.1.0~preview1-0nkmi1
@@ -1897,10 +1879,10 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_zjit_iseq_gen_entry_point@Base 4.1.0~preview1-0nkmi1
  rb_zjit_iseq_mark@Base 4.1.0~preview1-0nkmi1
  rb_zjit_iseq_update_references@Base 4.1.0~preview1-0nkmi1
- rb_zjit_jit_frame_update_references@Base 4.1.0~preview1-0nkmi1
  rb_zjit_klass_free@Base 4.1.0~preview1-0nkmi1
  rb_zjit_mark_all_executable@Base 4.1.0~preview1-0nkmi1
  rb_zjit_mark_all_writable@Base 4.1.0~preview1-0nkmi1
+ rb_zjit_max_compile_time_ns@Base 4.1.0~preview2-0nkmi1
  rb_zjit_option_enable@Base 4.1.0~preview1-0nkmi1
  rb_zjit_parse_option@Base 4.1.0~preview1-0nkmi1
  rb_zjit_prepare_options@Base 4.1.0~preview1-0nkmi1
@@ -1915,8 +1897,10 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_zjit_show_usage@Base 4.1.0~preview1-0nkmi1
  rb_zjit_stats@Base 4.1.0~preview1-0nkmi1
  rb_zjit_stats_enabled_p@Base 4.1.0~preview1-0nkmi1
+ rb_zjit_total_compile_time_ns@Base 4.1.0~preview2-0nkmi1
  rb_zjit_trace_exit_locations_enabled_p@Base 4.1.0~preview1-0nkmi1
  rb_zjit_tracing_invalidate_all@Base 4.1.0~preview1-0nkmi1
+ rb_zjit_update_max_compile_time_ns@Base 4.1.0~preview2-0nkmi1
  rbimpl_enc_str_coderange_scan@Base 4.1.0~preview1-0nkmi1
  ruby_Init_Continuation_body@Base 4.1.0~preview1-0nkmi1
  ruby_api_version@Base 4.1.0~preview1-0nkmi1
@@ -1927,6 +1911,8 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  ruby_debug_counter_get@Base 4.1.0~preview1-0nkmi1
  ruby_debug_counter_reset@Base 4.1.0~preview1-0nkmi1
  ruby_debug_counter_show_at_exit@Base 4.1.0~preview1-0nkmi1
+ ruby_debug_current_ec@Base 4.1.0~preview2-0nkmi1
+ ruby_debug_global_symbols@Base 4.1.0~preview2-0nkmi1
  ruby_debug_print_id@Base 4.1.0~preview1-0nkmi1
  ruby_debug_print_indent@Base 4.1.0~preview1-0nkmi1
  ruby_debug_print_n@Base 4.1.0~preview1-0nkmi1
@@ -1934,6 +1920,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  ruby_debug_print_v@Base 4.1.0~preview1-0nkmi1
  ruby_debug_print_value@Base 4.1.0~preview1-0nkmi1
  ruby_debug_printf@Base 4.1.0~preview1-0nkmi1
+ ruby_debug_vm_exec@Base 4.1.0~preview2-0nkmi1
  ruby_default_signal@Base 4.1.0~preview1-0nkmi1
  ruby_description@Base 4.1.0~preview1-0nkmi1
  ruby_digit36_to_number_table@Base 4.1.0~preview1-0nkmi1
@@ -1979,9 +1966,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  ruby_show_version@Base 4.1.0~preview1-0nkmi1
  ruby_sig_finalize@Base 4.1.0~preview1-0nkmi1
  ruby_signal_name@Base 4.1.0~preview1-0nkmi1
- ruby_sized_xfree@Base 4.1.0~preview1-0nkmi1
- ruby_sized_xrealloc2@Base 4.1.0~preview1-0nkmi1
- ruby_sized_xrealloc@Base 4.1.0~preview1-0nkmi1
  ruby_snprintf@Base 4.1.0~preview1-0nkmi1
  ruby_stack_check@Base 4.1.0~preview1-0nkmi1
  ruby_stack_length@Base 4.1.0~preview1-0nkmi1

@@ -59,12 +59,10 @@ impl WeakProcessor {
 
         if can_parallel_free {
             let num_buckets = self.parallel_obj_free_candidates.len();
-            for idx in 0..num_buckets {
-                let mut bucket = self.parallel_obj_free_candidates[idx].lock().unwrap();
-                for (i, &obj) in objects.iter().enumerate() {
-                    if i % num_buckets == idx {
-                        bucket.push(obj);
-                    }
+            for (idx, candidates) in self.parallel_obj_free_candidates.iter().enumerate() {
+                let mut bucket = candidates.lock().unwrap();
+                for &obj in objects.iter().skip(idx).step_by(num_buckets) {
+                    bucket.push(obj);
                 }
             }
         } else {
@@ -120,7 +118,7 @@ impl WeakProcessor {
 
         worker.add_work(WorkBucketStage::Prepare, UpdateFinalizerTable);
 
-        let global_tables_count = (crate::upcalls().global_tables_count)();
+        let global_tables_count = crate::upcalls::global_tables_count();
         let work_packets = (0..global_tables_count)
             .map(|i| Box::new(UpdateGlobalTables { idx: i }) as _)
             .collect();
@@ -133,21 +131,31 @@ impl WeakProcessor {
 }
 
 fn process_obj_free_candidates(obj_free_candidates: &mut Vec<ObjectReference>) {
-    // Process obj_free
-    let mut new_candidates = Vec::new();
+    let num_candidates = obj_free_candidates.len();
+    let mut num_retained = 0;
+    let mut num_need_obj_free = 0;
 
-    for object in obj_free_candidates.iter().copied() {
+    obj_free_candidates.retain_mut(|object| {
         if object.is_reachable() {
-            // Forward and add back to the candidate list.
             let new_object = object.forward();
             trace!("Forwarding obj_free candidate: {object} -> {new_object}");
-            new_candidates.push(new_object);
+            *object = new_object;
+            num_retained += 1;
+            true
         } else {
-            (upcalls().call_obj_free)(object);
+            if upcalls::call_obj_free(*object) {
+                num_need_obj_free += 1;
+            }
+            false
         }
-    }
-
-    *obj_free_candidates = new_candidates;
+    });
+    probe::probe!(
+        ruby_mmtk,
+        process_obj_free_candidates,
+        num_candidates,
+        num_retained,
+        num_need_obj_free,
+    );
 }
 
 struct ProcessParallelObjFreeCandidates {
@@ -216,6 +224,9 @@ impl ProcessWeakReferences {
             .try_lock()
             .expect("Mutators should not be holding the lock.");
 
+        let num_weakrefs = weak_references.len();
+        let mut num_retained = 0;
+
         weak_references.retain_mut(|object_ptr| {
             let object = object_ptr.get_forwarded_object().unwrap_or(*object_ptr);
 
@@ -224,13 +235,20 @@ impl ProcessWeakReferences {
             }
 
             if object.is_reachable() {
-                (upcalls().handle_weak_references)(object, moving_gc);
-
+                upcalls::handle_weak_references(object, moving_gc);
+                num_retained += 1;
                 true
             } else {
                 false
             }
         });
+
+        probe::probe!(
+            ruby_mmtk,
+            process_weak_references,
+            num_weakrefs,
+            num_retained
+        );
     }
 }
 
@@ -263,7 +281,7 @@ trait GlobalTableProcessingWork {
 struct UpdateFinalizerTable;
 impl GlobalTableProcessingWork for UpdateFinalizerTable {
     fn process_table(&mut self) {
-        (crate::upcalls().update_finalizer_table)();
+        crate::upcalls::update_finalizer_table();
     }
 }
 impl GCWork<Ruby> for UpdateFinalizerTable {
@@ -277,7 +295,7 @@ struct UpdateGlobalTables {
 }
 impl GlobalTableProcessingWork for UpdateGlobalTables {
     fn process_table(&mut self) {
-        (crate::upcalls().update_global_tables)(
+        crate::upcalls::update_global_tables(
             self.idx,
             crate::mmtk().get_plan().current_gc_may_move_object(),
         )

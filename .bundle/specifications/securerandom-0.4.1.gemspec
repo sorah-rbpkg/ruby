@@ -1,22 +1,22 @@
 # -*- encoding: utf-8 -*-
 # stub: securerandom 0.4.1 ruby lib
-# default: ./lib/securerandom.gemspec 1791726996.000000000
+# default: ./lib/securerandom.gemspec 1796694149.000000000
 
 Gem::Specification.new do |s|
   s.name = "securerandom".freeze
-  s.version = "0.4.1"
+  s.version = "0.4.1".freeze
 
   s.required_rubygems_version = Gem::Requirement.new(">= 0".freeze) if s.respond_to? :required_rubygems_version=
   s.metadata = { "changelog_uri" => "https://github.com/ruby/securerandom/releases", "homepage_uri" => "https://github.com/ruby/securerandom", "source_code_uri" => "https://github.com/ruby/securerandom" } if s.respond_to? :metadata=
   s.require_paths = ["lib".freeze]
   s.authors = ["Tanaka Akira".freeze]
   s.bindir = "exe".freeze
-  s.date = "2026-10-11"
+  s.date = "1980-01-02"
   s.description = "Interface for secure random number generator.".freeze
   s.email = ["akr@fsij.org".freeze]
   s.homepage = "https://github.com/ruby/securerandom".freeze
   s.licenses = ["Ruby".freeze, "BSD-2-Clause".freeze]
   s.required_ruby_version = Gem::Requirement.new(">= 3.1.0".freeze)
-  s.rubygems_version = "3.4.20".freeze
+  s.rubygems_version = "3.6.7".freeze
   s.summary = "Interface for secure random number generator.".freeze
 end

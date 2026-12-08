@@ -118,7 +118,6 @@ fn main() {
         .allowlist_function("rb_yjit_rb_ary_subseq_length")
         .allowlist_function("rb_ec_ary_new_from_values")
         .allowlist_function("rb_ary_tmp_new_from_values")
-        .allowlist_function("rb_class_attached_object")
         .allowlist_function("rb_singleton_class")
         .allowlist_function("rb_class_get_superclass")
         .allowlist_function("rb_gc_mark")
@@ -158,6 +157,7 @@ fn main() {
         .allowlist_var("VM_ENV_DATA_INDEX_ME_CREF")
         .allowlist_var("VM_KW_SPECIFIED_BITS_MAX")
         .allowlist_var("rb_block_param_proxy")
+        .allowlist_var("rb_builtin_unset")
         .allowlist_function("rb_range_new")
         .allowlist_function("rb_intern")
         .allowlist_function("rb_intern2")
@@ -262,7 +262,6 @@ fn main() {
         .allowlist_function("rb_iseq_reset_jit_func")
         .allowlist_function("rb_yjit_dump_iseq_loc")
         .allowlist_function("rb_yjit_obj_written")
-        .allowlist_function("rb_jit_str_simple_append")
         .allowlist_function("rb_RSTRING_PTR")
         .allowlist_function("rb_RSTRING_LEN")
         .allowlist_function("rb_ENCODING_GET")
@@ -274,6 +273,7 @@ fn main() {
         .allowlist_function("rb_yjit_sendish_sp_pops")
         .allowlist_function("rb_yjit_invokeblock_sp_pops")
         .allowlist_function("rb_yjit_cme_ractor_serial")
+        .allowlist_function("rb_yjit_attached_object_is")
         .allowlist_function("rb_yjit_set_exception_return")
         .allowlist_function("rb_jit_str_concat_codepoint")
         .allowlist_type("rstring_offsets")
@@ -281,6 +281,8 @@ fn main() {
         .allowlist_function("rb_jit_shape_complex_p")
         .allowlist_function("rb_jit_multi_ractor_p")
         .allowlist_function("rb_jit_constcache_shareable")
+        .allowlist_function("rb_jit_const_path_aref")
+        .allowlist_function("rb_jit_const_path_absolute_p")
         .allowlist_function("rb_jit_vm_lock_then_barrier")
         .allowlist_function("rb_jit_vm_unlock")
         .allowlist_function("rb_jit_for_each_iseq")
@@ -422,6 +424,8 @@ fn main() {
         // These are unsigned long on LP64 but unsigned long long on LLP64 (Windows)
         ("pub type ID = ::std::os::raw::c_ulong;", "pub type ID = u64;"),
         ("pub type st_data_t = ::std::os::raw::c_ulong;", "pub type st_data_t = u64;"),
+        // long on LP64 but int64_t on mswin
+        ("pub type rb_len_t = ::std::os::raw::c_long;", "pub type rb_len_t = i64;"),
     ];
     // Each needle is a whole line of the output, so plain replacement is unambiguous.
     // Yes, this search-and-replace could be faster, but it's a small file.

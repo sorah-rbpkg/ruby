@@ -2467,8 +2467,8 @@ impl<'a> JITState<'a> {
         for cme in unsafe { blockref.as_ref() }.cme_dependencies.iter() {
             track_method_lookup_stability_assumption(blockref, cme.get());
         }
-        if let Some(idlist) = self.stable_constant_names_assumption {
-            track_stable_constant_names_assumption(blockref, idlist);
+        if let Some(const_path) = self.stable_constant_names_assumption {
+            track_stable_constant_names_assumption(blockref, const_path);
         }
         for klass in self.no_singleton_class_assumptions {
             track_no_singleton_class_assumption(blockref, klass);
@@ -3185,7 +3185,7 @@ fn gen_block_series_body(
             for blockref in batch {
                 remove_block_version(&blockref);
                 // SAFETY: block was well connected because it was in a version_map
-                unsafe { free_block(blockref, false) };
+                unsafe { free_block(blockref, true) };
             }
 
             // Stop compiling

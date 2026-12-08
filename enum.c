@@ -777,13 +777,13 @@ enum_to_h_ii(RB_BLOCK_CALL_FUNC_ARGLIST(i, hash))
  *  returns a hash each of whose entries is the key-value pair
  *  formed from one of those arrays:
  *
- *    [[:foo, 0], [:bar, 1], [:baz, 2]].to_h # => {:foo=>0, :bar=>1, :baz=>2}
+ *    [[:foo, 0], [:bar, 1], [:baz, 2]].to_h # => {foo: 0, bar: 1, baz: 2}
  *
  *  When a block is given, the block is called with each element of +self+;
  *  the block should return a 2-element array which becomes a key-value pair
  *  in the returned hash:
  *
- *    (0..3).to_h {|i| [i, i ** 2]} # => {0=>0, 1=>1, 2=>4, 3=>9}
+ *    (0..3).to_h {|i| [i, i ** 2]} # => {0 => 0, 1 => 1, 2 => 4, 3 => 9}
  *
  *  Raises an exception if an element of +self+ is not a 2-element array,
  *  and a block is not passed.
@@ -1021,7 +1021,7 @@ ary_inject_op(VALUE ary, VALUE init, VALUE op)
  *      end
  *
  *      position = "nnneesw".chars.reduce(Turtle.new, :move)
- *      position  #=>> #<Turtle:0x00000001052f4698 @y=2, @x=1>
+ *      position  #=> #<Turtle:0x00000001052f4698 @y=2, @x=1>
  *
  *  <b>Third Shortcut: Reducer With no Initial Value</b>
  *
@@ -1956,9 +1956,10 @@ struct nmin_data {
     int by: 1; /* min_by if 1 */
 };
 
-static VALUE
-cmpint_reenter_check(struct nmin_data *data, VALUE val)
+static int
+cmpint_reenter_check(struct nmin_data *data, VALUE cmp, VALUE a, VALUE b)
 {
+    int val = rb_cmpint(cmp, a, b);
     if (RBASIC(data->buf)->klass) {
         rb_raise(rb_eRuntimeError, "%s%s reentered",
                  data->rev ? "max" : "min",
@@ -1972,7 +1973,7 @@ nmin_cmp(const void *ap, const void *bp, void *_data)
 {
     struct nmin_data *data = (struct nmin_data *)_data;
     VALUE a = *(const VALUE *)ap, b = *(const VALUE *)bp;
-#define rb_cmpint(cmp, a, b) rb_cmpint(cmpint_reenter_check(data, (cmp)), a, b)
+#define rb_cmpint(cmp, a, b) cmpint_reenter_check(data, cmp, a, b)
     return OPTIMIZED_CMP(a, b);
 #undef rb_cmpint
 }
@@ -1983,8 +1984,7 @@ nmin_block_cmp(const void *ap, const void *bp, void *_data)
     struct nmin_data *data = (struct nmin_data *)_data;
     VALUE a = *(const VALUE *)ap, b = *(const VALUE *)bp;
     VALUE cmp = rb_yield_values(2, a, b);
-    cmpint_reenter_check(data, cmp);
-    return rb_cmpint(cmp, a, b);
+    return cmpint_reenter_check(data, cmp, a, b);
 }
 
 static void
@@ -2697,6 +2697,9 @@ enum_minmax(VALUE obj)
         if (!UNDEF_P(m->last))
             minmax_i_update(m->last, m->last, m);
     }
+    /* m points into memo, and the last update may trigger GC, calling the
+     * block or #<=>, before m is read. */
+    RB_GC_GUARD(memo);
     if (!UNDEF_P(m->min)) {
         return rb_assoc_new(m->min, m->max);
     }
@@ -4088,6 +4091,9 @@ slicebefore_i(RB_BLOCK_CALL_FUNC_ARGLIST(yielder, enumerator))
     memo = MEMO_FOR(struct slicebefore_arg, arg);
     if (!NIL_P(memo->prev_elts))
         rb_funcallv(memo->yielder, id_lshift, 1, &memo->prev_elts);
+    /* &memo->prev_elts points into arg, and the call may trigger GC before
+     * it reads the argument. */
+    RB_GC_GUARD(arg);
     return Qnil;
 }
 
@@ -4334,6 +4340,9 @@ sliceafter_i(RB_BLOCK_CALL_FUNC_ARGLIST(yielder, enumerator))
     memo = MEMO_FOR(struct sliceafter_arg, arg);
     if (!NIL_P(memo->prev_elts))
         rb_funcallv(memo->yielder, id_lshift, 1, &memo->prev_elts);
+    /* &memo->prev_elts points into arg, and the call may trigger GC before
+     * it reads the argument. */
+    RB_GC_GUARD(arg);
     return Qnil;
 }
 
@@ -4465,6 +4474,9 @@ slicewhen_i(RB_BLOCK_CALL_FUNC_ARGLIST(yielder, enumerator))
     memo = MEMO_FOR(struct slicewhen_arg, arg);
     if (!NIL_P(memo->prev_elts))
         rb_funcallv(memo->yielder, id_lshift, 1, &memo->prev_elts);
+    /* &memo->prev_elts points into arg, and the call may trigger GC before
+     * it reads the argument. */
+    RB_GC_GUARD(arg);
     return Qnil;
 }
 
@@ -5012,6 +5024,7 @@ enum_compact(VALUE obj)
  * <i>Leading, trailing, or all elements</i>:
  *
  * - #to_a (aliased as #entries): Returns all elements.
+ * - #to_set: Returns a Set containing all elements.
  * - #first: Returns the first element or leading elements.
  * - #take: Returns a specified number of leading elements.
  * - #drop: Returns a specified number of trailing elements.

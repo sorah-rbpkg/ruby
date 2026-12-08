@@ -13,7 +13,7 @@ void Init_builtin_hash(void)
 {
   // table definition
   static const struct rb_builtin_function hash_table[] = {
-    RB_BUILTIN_FUNCTION(0, rb_hash_init, rb_hash_init, 4),
+    RB_BUILTIN_FUNCTION(0, rb_hash_init, rb_hash_init, 2),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -22,7 +22,7 @@ COMPILER_WARNING_PUSH
 #if GCC_VERSION_SINCE(5, 1, 0) || defined __clang__
 COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
 #endif
-  if (0) rb_builtin_function_check_arity4(rb_hash_init);
+  if (0) rb_builtin_function_check_arity2(rb_hash_init);
 COMPILER_WARNING_POP
 
   // load

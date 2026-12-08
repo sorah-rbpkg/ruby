@@ -547,10 +547,9 @@ thread_sched_wait_events(struct rb_thread_sched *sched, rb_thread_t *th, int fd,
     {
         // NOTE: there's a lock ordering inversion here with the ubf call, but it's benign.
         if (ubf_set(th, ubf_event_waiting, (void *)th, NULL)) {
-            // Already interrupted: report an event so the caller retries and then
-            // processes the interrupt, as it always has.
+            // Already interrupted: the fd was never looked at, so this is no event.
             thread_sched_unlock(sched, th);
-            return thread_sched_wait_event;
+            return thread_sched_wait_interrupted;
         }
 
         reg = timer_thread_register_waiting(th, fd, events, rel, event_serial);
@@ -609,9 +608,8 @@ thread_sched_wait_events(struct rb_thread_sched *sched, rb_thread_t *th, int fd,
     if (reg == timer_thread_unavailable) return thread_sched_wait_unavailable;
     // A ready fd never registered, so it never timed out either.
     if (reg == timer_thread_already_ready) return thread_sched_wait_event;
-    // No event fired and we are interrupted: that is an interrupt, not a
-    // timeout.  Hand the wait back so the caller runs it and re-polls the fd.
-    if (timedout && RUBY_VM_INTERRUPTED(th->ec)) return thread_sched_wait_unavailable;
+    // No event fired and we are interrupted: that is an interrupt, not a timeout.
+    if (timedout && RUBY_VM_INTERRUPTED(th->ec)) return thread_sched_wait_interrupted;
     return timedout ? thread_sched_wait_timeout : thread_sched_wait_event;
 }
 
@@ -663,6 +661,9 @@ static struct nt_stack_chunk_header {
 struct nt_machine_stack_footer {
     struct nt_stack_chunk_header *ch;
     size_t index;
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+    unsigned int valgrind_stack_id;
+#endif
 };
 
 static rb_nativethread_lock_t nt_machine_stack_lock = RB_NATIVETHREAD_LOCK_INIT;
@@ -776,6 +777,9 @@ nt_stack_chunk_get_stack(const rb_vm_t *vm, struct nt_stack_chunk_header *ch, si
     struct nt_machine_stack_footer *msf = nt_stack_chunk_get_msf(vm, mstack);
     msf->ch = ch;
     msf->index = idx;
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+    msf->valgrind_stack_id = VALGRIND_STACK_REGISTER(mstack, (const char *)msf - 1);
+#endif
 
 #if 0
     RUBY_DEBUG_LOG("msf:%p vstack:%p-%p guard_page:%p-%p mstack:%p-%p", msf,
@@ -908,6 +912,9 @@ nt_free_stack(void *mstack)
         void *stack = nt_stack_chunk_get_stack_start(ch, idx);
 
         RUBY_DEBUG_LOG("stack:%p mstack:%p ch:%p index:%d", stack, mstack, ch, idx);
+#ifdef HAVE_VALGRIND_MEMCHECK_H
+        VALGRIND_STACK_DEREGISTER(msf->valgrind_stack_id);
+#endif
 
         if (!ch->on_free_list) {
             ch->on_free_list = true;
