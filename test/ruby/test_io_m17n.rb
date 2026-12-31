@@ -371,6 +371,33 @@ EOT
          end)
   end
 
+  def test_s_pipe_encoding_keywords
+    IO.pipe(external_encoding: "euc-jp") do |r, w|
+      assert_equal(Encoding::EUC_JP, r.external_encoding)
+      assert_nil(r.internal_encoding)
+    end
+    IO.pipe(encoding: "euc-jp:utf-8") do |r, w|
+      assert_equal(Encoding::EUC_JP, r.external_encoding)
+      assert_equal(Encoding::UTF_8, r.internal_encoding)
+    end
+    IO.pipe(external_encoding: "euc-jp", internal_encoding: "utf-8", undef: :replace) do |r, w|
+      assert_equal(Encoding::EUC_JP, r.external_encoding)
+      assert_equal(Encoding::UTF_8, r.internal_encoding)
+      w << "\xA4\xA2".b
+      w.close
+      assert_equal("\u3042", r.read)
+    end
+    EnvUtil.with_default_internal(Encoding::UTF_8) do
+      IO.pipe(external_encoding: "euc-jp", internal_encoding: nil) do |r, w|
+        assert_equal(Encoding::EUC_JP, r.external_encoding)
+        assert_nil(r.internal_encoding)
+      end
+    end
+    assert_raise_with_message(ArgumentError, /encoding specified twice/) do
+      IO.pipe("euc-jp", external_encoding: "utf-8") {}
+    end
+  end
+
   def test_dup
     pipe("utf-8:euc-jp",
          proc do |w|
@@ -2549,6 +2576,27 @@ EOT
         assert_equal(["#{'x' * 2_048}\n\n".encode(e), "world".encode(e)],
                      actual, "[Bug #20819] partial character after full buffer")
       end
+    end
+  end
+
+  def test_binmode_paragraph_widechar_with_another_reader
+    e = Encoding::UTF_16LE
+    encoded = "h#{'x' * 10_000}\n\nworld".encode(e)
+    IO.pipe do |r, w|
+      r.binmode
+      r.set_encoding(e)
+      w.binmode
+      waiter = Thread.new {r.wait(IO::PRIORITY, nil)}
+      Thread.pass until waiter.stop?
+      writer = Thread.new do
+        w.write(encoded.byteslice(0, 1))
+        Thread.pass while r.wait_readable(0)
+        w.write(encoded.byteslice(1..))
+      end
+      assert_raise(IOError) {r.gets("")}
+    ensure
+      waiter&.kill&.join
+      writer&.join
     end
   end
 

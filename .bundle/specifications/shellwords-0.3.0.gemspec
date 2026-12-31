@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: shellwords 0.3.0 ruby lib
-# default: ./lib/shellwords.gemspec 1796694149.000000000
+# default: ./lib/shellwords.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "shellwords".freeze

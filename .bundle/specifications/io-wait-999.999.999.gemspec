@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: io-wait 999.999.999 ruby lib
-# default: ./ext/io/wait/io-wait.gemspec 1796694149.000000000
+# default: ./ext/io/wait/io-wait.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "io-wait".freeze

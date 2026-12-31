@@ -108,6 +108,7 @@ array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) c
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): $(top_srcdir)/internal/serial.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): $(top_srcdir)/internal/vm.h
+array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): {$(VPATH)}atomic.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): {$(VPATH)}backward.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
@@ -243,7 +244,6 @@ array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) c
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): $(top_srcdir)/internal/symbol.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): $(top_srcdir)/internal/warnings.h
-array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}atomic.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}const_path.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}id_table.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}method.h
@@ -262,7 +262,7 @@ array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) c
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}vm_opts.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}wasm/setjmp.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) cont.$(OBJEXT): $(top_srcdir)/internal/bits.h
-array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) compile.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT): {$(VPATH)}util.h
+array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT): {$(VPATH)}util.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): $(top_srcdir)/internal/compar.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) gc.$(OBJEXT): $(top_srcdir)/internal/bignum.h
 array.$(OBJEXT) ast.$(OBJEXT) bignum.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) gc.$(OBJEXT): $(top_srcdir)/internal/fixnum.h
@@ -271,14 +271,15 @@ array.$(OBJEXT) ast.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) compile.$(OBJEXT) 
 array.$(OBJEXT) ast.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) gc.$(OBJEXT) iseq.$(OBJEXT): $(top_srcdir)/internal/rational.h
 array.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): $(top_srcdir)/internal/string.h
 array.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) builtin.$(OBJEXT) class.$(OBJEXT) compar.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT): {$(VPATH)}encindex.h
-array.$(OBJEXT) bignum.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT): $(top_srcdir)/internal/object.h
+array.$(OBJEXT) bignum.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT): $(top_srcdir)/internal/object.h
 array.$(OBJEXT) bignum.$(OBJEXT) dir.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}thread.h
 array.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT): {$(VPATH)}debug_counter.h
 array.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) complex.$(OBJEXT) concurrent_set.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT): {$(VPATH)}ractor.h
 array.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) compile.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT): $(top_srcdir)/internal/hash.h
 array.$(OBJEXT) box.$(OBJEXT) class.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT): {$(VPATH)}zjit.h
-array.$(OBJEXT) cont.$(OBJEXT) enum.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) proc.$(OBJEXT) set.$(OBJEXT) string.$(OBJEXT): $(top_srcdir)/internal/proc.h
+array.$(OBJEXT) cont.$(OBJEXT) enum.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) set.$(OBJEXT): $(top_srcdir)/internal/proc.h
 array.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) set.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/set.h
+array.$(OBJEXT) enum.$(OBJEXT) marshal.$(OBJEXT) numeric.$(OBJEXT) util.$(OBJEXT): $(top_srcdir)/internal/util.h
 array.$(OBJEXT) enum.$(OBJEXT) range.$(OBJEXT): $(top_srcdir)/internal/enum.h
 array.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) load.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT) string.$(OBJEXT): {$(VPATH)}probes.dmyh
 array.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) load.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT) string.$(OBJEXT): {$(VPATH)}probes.h
@@ -420,6 +421,7 @@ compile.$(OBJEXT): {$(VPATH)}optinsn.inc
 compile.$(OBJEXT): {$(VPATH)}optunifs.inc
 compile.$(OBJEXT): {$(VPATH)}prism_compile.c
 complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) debug_counter.$(OBJEXT) dir.$(OBJEXT) dln.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) debug_counter.$(OBJEXT) dir.$(OBJEXT) dln.$(OBJEXT): {$(VPATH)}atomic.h
 complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) debug_counter.$(OBJEXT) dir.$(OBJEXT) dln.$(OBJEXT): {$(VPATH)}backward.h
 complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) debug_counter.$(OBJEXT) dir.$(OBJEXT) dln.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 complex.$(OBJEXT) concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) debug_counter.$(OBJEXT) dir.$(OBJEXT) dln.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -555,7 +557,6 @@ concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): $(top_srcdir)/internal/array.h
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): $(top_srcdir)/internal/imemo.h
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): $(top_srcdir)/internal/symbol.h
-concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): {$(VPATH)}atomic.h
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): {$(VPATH)}id_table.h
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): {$(VPATH)}ruby_assert.h
 concurrent_set.$(OBJEXT) const_path.$(OBJEXT) cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT): {$(VPATH)}symbol.h
@@ -584,8 +585,8 @@ concurrent_set.$(OBJEXT): {$(VPATH)}concurrent_set.c
 const_path.$(OBJEXT): {$(VPATH)}const_path.c
 cont.$(OBJEXT) coroutine/test/test_initialize_destroy.$(OBJEXT) coroutine/test/test_pthread_resume.$(OBJEXT) coroutine/test/test_transfer_repeat.$(OBJEXT) coroutine/test/test_transfer_return.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}$(COROUTINE_H)
 cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) enc/ascii.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT): {$(VPATH)}encindex.h
+cont.$(OBJEXT) debug.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT): $(top_srcdir)/internal/string.h
 cont.$(OBJEXT) debug.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}shape.h
-cont.$(OBJEXT) dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT): $(top_srcdir)/internal/string.h
 cont.$(OBJEXT) eval.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) process.$(OBJEXT) scheduler.$(OBJEXT) thread.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}fiber/scheduler.h
 cont.$(OBJEXT) eval.$(OBJEXT) jit.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/jit.h
 cont.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) ractor.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/cont.h
@@ -619,6 +620,7 @@ debug.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEX
 debug.$(OBJEXT) signal.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/signal.h
 debug.$(OBJEXT): {$(VPATH)}debug.c
 debug_counter.$(OBJEXT): {$(VPATH)}debug_counter.c
+dir.$(OBJEXT) encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT): $(top_srcdir)/internal/object.h
 dir.$(OBJEXT) encoding.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}ractor.h
 dir.$(OBJEXT) file.$(OBJEXT) load.$(OBJEXT) process.$(OBJEXT): $(top_srcdir)/internal/dir.h
 dir.$(OBJEXT) file.$(OBJEXT) load.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}win32/dir.h
@@ -671,6 +673,7 @@ dln.$(OBJEXT) dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/
 dln.$(OBJEXT) dln_find.$(OBJEXT) file.$(OBJEXT) io.$(OBJEXT) load.$(OBJEXT) process.$(OBJEXT) ruby.$(OBJEXT): {$(VPATH)}dln.h
 dln.$(OBJEXT): {$(VPATH)}dln.c
 dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/newline.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/newline.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT): {$(VPATH)}atomic.h
 dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/newline.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT): {$(VPATH)}backward.h
 dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/newline.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 dln_find.$(OBJEXT) dmydln.$(OBJEXT) enc/ascii.$(OBJEXT) enc/trans/newline.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_8.$(OBJEXT) encoding.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -864,6 +867,7 @@ encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OB
 encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT): {$(VPATH)}internal/xmalloc.h
 encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT): {$(VPATH)}win32.h
 encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}internal.h
+encoding.$(OBJEXT) enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) io.$(OBJEXT): {$(VPATH)}util.h
 encoding.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}vm_debug.h
 encoding.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT): {$(VPATH)}vm_sync.h
 encoding.$(OBJEXT) eval.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) object.$(OBJEXT) ruby.$(OBJEXT) transcode.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/inits.h
@@ -871,6 +875,7 @@ encoding.$(OBJEXT): $(top_srcdir)/internal/enc.h
 encoding.$(OBJEXT): {$(VPATH)}encoding.c
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): $(top_srcdir)/internal/compilers.h
+enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}atomic.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}backward.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
@@ -979,7 +984,6 @@ enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}internal/variable.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}st.h
 enum.$(OBJEXT) enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT): {$(VPATH)}subst.h
-enum.$(OBJEXT) error.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) load.$(OBJEXT): {$(VPATH)}util.h
 enum.$(OBJEXT): {$(VPATH)}enum.c
 enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
 enumerator.$(OBJEXT) error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT): $(top_srcdir)/internal/serial.h
@@ -1004,12 +1008,10 @@ error.$(OBJEXT) eval.$(OBJEXT) explicit_bzero.$(OBJEXT) file.$(OBJEXT) gc.$(OBJE
 error.$(OBJEXT) eval.$(OBJEXT) explicit_bzero.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}internal/compiler_is/sunpro.h
 error.$(OBJEXT) eval.$(OBJEXT) explicit_bzero.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}internal/compiler_since.h
 error.$(OBJEXT) eval.$(OBJEXT) explicit_bzero.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT): {$(VPATH)}internal/config.h
+error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT): $(top_srcdir)/internal/array.h
-error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT): {$(VPATH)}atomic.h
 error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT): $(top_srcdir)/internal/imemo.h
 error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT): {$(VPATH)}id_table.h
-error.$(OBJEXT) eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) marshal.$(OBJEXT): $(top_srcdir)/internal/object.h
-error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/box.h
 error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/symbol.h
 error.$(OBJEXT) eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/variable.h
@@ -1026,8 +1028,8 @@ eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(O
 eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT): $(CCAN_DIR)/container_of/container_of.h
 eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT): $(CCAN_DIR)/list/list.h
 eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT): $(CCAN_DIR)/str/str.h
+eval.$(OBJEXT) file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 eval.$(OBJEXT) gc.$(OBJEXT) goruby.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/sanitizers.h
-eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): $(top_srcdir)/internal/time.h
 eval.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): {$(VPATH)}const_path.h
@@ -1050,10 +1052,10 @@ eval.$(OBJEXT): {$(VPATH)}eval.c
 eval.$(OBJEXT): {$(VPATH)}eval_error.c
 eval.$(OBJEXT): {$(VPATH)}eval_jump.c
 explicit_bzero.$(OBJEXT): {$(VPATH)}explicit_bzero.c
+file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/gc.h
+file.$(OBJEXT) gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT): $(top_srcdir)/internal/string.h
 file.$(OBJEXT) io.$(OBJEXT): {$(VPATH)}win32/file.h
 file.$(OBJEXT): {$(VPATH)}file.c
-gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): $(top_srcdir)/internal/gc.h
-gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): $(top_srcdir)/internal/string.h
 gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT): {$(VPATH)}onigmo.h
 gc.$(OBJEXT) hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT): $(top_srcdir)/internal/class.h
 gc.$(OBJEXT) hash.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT): $(top_srcdir)/internal/hash.h
@@ -1125,12 +1127,14 @@ hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) j
 hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT): {$(VPATH)}internal/encoding/symbol.h
 hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT): {$(VPATH)}internal/encoding/transcode.h
 hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT): {$(VPATH)}oniguruma.h
+hash.$(OBJEXT) imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT): $(top_srcdir)/internal/object.h
 hash.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) marshal.$(OBJEXT) miniinit.$(OBJEXT) numeric.$(OBJEXT): {$(VPATH)}builtin.h
 hash.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) node_dump.$(OBJEXT): $(top_srcdir)/internal/bignum.h
-hash.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) ruby.$(OBJEXT): {$(VPATH)}zjit.h
+hash.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}zjit.h
 hash.$(OBJEXT): {$(VPATH)}hash.c
 hash.$(OBJEXT): {$(VPATH)}hash.rbinc
 imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT): {$(VPATH)}atomic.h
 imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT): {$(VPATH)}backward.h
 imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -1241,7 +1245,7 @@ imemo.$(OBJEXT) inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) 
 imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT) marshal.$(OBJEXT): {$(VPATH)}internal.h
 imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT): $(top_srcdir)/internal/compilers.h
 imemo.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
-imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}debug_counter.h
+imemo.$(OBJEXT) io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}debug_counter.h
 imemo.$(OBJEXT): {$(VPATH)}imemo.c
 inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT): $(hdrdir)/ruby.h
 inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT): $(hdrdir)/ruby/version.h
@@ -1257,36 +1261,37 @@ inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) lo
 inits.$(OBJEXT) io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT): {$(VPATH)}internal/config.h
 inits.$(OBJEXT): {$(VPATH)}inits.c
 inits.$(OBJEXT): {$(VPATH)}prelude.rbinc
-io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): $(top_srcdir)/internal/bits.h
+io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT): $(top_srcdir)/internal/bits.h
 io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): $(top_srcdir)/internal/fixnum.h
 io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(top_srcdir)/internal/numeric.h
 io.$(OBJEXT) io_buffer.$(OBJEXT) iseq.$(OBJEXT) marshal.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) ruby.$(OBJEXT): {$(VPATH)}io.h
 io.$(OBJEXT) io_buffer.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}io/buffer.h
 io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}vm_debug.h
 io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT): {$(VPATH)}shape.h
-io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}ractor.h
+io.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}ractor.h
 io.$(OBJEXT) string.$(OBJEXT) transcode.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/transcode.h
 io.$(OBJEXT): {$(VPATH)}io.c
 io.$(OBJEXT): {$(VPATH)}io.rbinc
-io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) numeric.$(OBJEXT): {$(VPATH)}encindex.h
+io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) localeinit.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}encindex.h
+io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
 io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): $(top_srcdir)/internal/serial.h
 io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
 io_buffer.$(OBJEXT) iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): $(top_srcdir)/internal/vm.h
+io_buffer.$(OBJEXT) iseq.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}util.h
 io_buffer.$(OBJEXT) iseq.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/io.h
 io_buffer.$(OBJEXT) memory_view.$(OBJEXT): {$(VPATH)}memory_view.h
 io_buffer.$(OBJEXT): $(top_srcdir)/internal/io_buffer.h
 io_buffer.$(OBJEXT): {$(VPATH)}io_buffer.c
-iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT): $(top_srcdir)/internal/warnings.h
-iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT): {$(VPATH)}atomic.h
 iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): $(top_srcdir)/internal/array.h
 iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): {$(VPATH)}id.h
-iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT): {$(VPATH)}vm_sync.h
+iseq.$(OBJEXT) jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}vm_sync.h
 iseq.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): $(top_srcdir)/internal/error.h
 iseq.$(OBJEXT) load.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): $(top_srcdir)/internal/thread.h
 iseq.$(OBJEXT): {$(VPATH)}iseq.c
 jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): $(top_srcdir)/internal/imemo.h
 jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): {$(VPATH)}id_table.h
+jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(CCAN_DIR)/build_assert/build_assert.h
 jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(CCAN_DIR)/check_type/check_type.h
 jit.$(OBJEXT) load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(CCAN_DIR)/container_of/container_of.h
@@ -1298,8 +1303,9 @@ load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(
 load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
 load.$(OBJEXT) loadpath.$(OBJEXT) localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT): {$(VPATH)}missing.h
 load.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(top_srcdir)/internal/sanitizers.h
+load.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT): $(top_srcdir)/internal/string.h
+load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(top_srcdir)/internal/gc.h
 load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): $(top_srcdir)/internal/symbol.h
-load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}ruby_assert.h
 load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}symbol.h
 load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT): $(top_srcdir)/internal/box.h
@@ -1309,7 +1315,7 @@ load.$(OBJEXT) marshal.$(OBJEXT) memory_view.$(OBJEXT) node.$(OBJEXT) node_dump.
 load.$(OBJEXT) miniinit.$(OBJEXT) proc.$(OBJEXT) ruby.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): $(top_srcdir)/internal/coverage.h
 load.$(OBJEXT) miniinit.$(OBJEXT) proc.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}iseq.h
 load.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) parse.$(OBJEXT) ractor.$(OBJEXT) rational.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): $(top_srcdir)/internal/rational.h
-load.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) setproctitle.$(OBJEXT) signal.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}crt_externs.h
+load.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) setproctitle.$(OBJEXT) signal.$(OBJEXT): {$(VPATH)}crt_externs.h
 load.$(OBJEXT): {$(VPATH)}load.c
 loadpath.$(OBJEXT) localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT): {$(VPATH)}assert.h
 loadpath.$(OBJEXT) localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT): {$(VPATH)}backward/2/assume.h
@@ -1356,6 +1362,7 @@ loadpath.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}version.h
 loadpath.$(OBJEXT): {$(VPATH)}loadpath.c
 loadpath.$(OBJEXT): {$(VPATH)}verconf.h
 localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}atomic.h
 localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}backward.h
 localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 localeinit.$(OBJEXT) main.$(OBJEXT) marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -1489,8 +1496,6 @@ marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$
 marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}internal/encoding/symbol.h
 marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}internal/encoding/transcode.h
 marshal.$(OBJEXT) math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT): {$(VPATH)}oniguruma.h
-marshal.$(OBJEXT) math.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT): $(top_srcdir)/internal/string.h
-marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT): $(top_srcdir)/internal/gc.h
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}node.h
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}parser_st.h
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT): {$(VPATH)}parser_value.h
@@ -1503,18 +1508,15 @@ marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) n
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}vm_core.h
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}vm_opts.h
 marshal.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}wasm/setjmp.h
-marshal.$(OBJEXT) memory_view.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}util.h
-marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT): $(top_srcdir)/internal/time.h
-marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}hrtime.h
-marshal.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}ractor_core.h
-marshal.$(OBJEXT) numeric.$(OBJEXT) util.$(OBJEXT): $(top_srcdir)/internal/util.h
+marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT): $(top_srcdir)/internal/time.h
+marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}hrtime.h
+marshal.$(OBJEXT) memory_view.$(OBJEXT) node_dump.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}ractor_core.h
 marshal.$(OBJEXT) ractor.$(OBJEXT): $(top_srcdir)/internal/marshal.h
 marshal.$(OBJEXT): {$(VPATH)}marshal.c
 marshal.$(OBJEXT): {$(VPATH)}marshal.rbinc
 math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT): $(top_srcdir)/internal/compilers.h
 math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
 math.$(OBJEXT) memory_view.$(OBJEXT) miniinit.$(OBJEXT) node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT): {$(VPATH)}internal.h
-math.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/object.h
 math.$(OBJEXT): {$(VPATH)}math.c
 memory_view.$(OBJEXT): {$(VPATH)}memory_view.c
 miniinit.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) signal.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/eval.h
@@ -1526,6 +1528,7 @@ node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJ
 node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT): {$(VPATH)}internal/dllexport.h
 node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
 node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT): {$(VPATH)}missing.h
+node.$(OBJEXT) node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 node.$(OBJEXT): {$(VPATH)}node.c
 node.$(OBJEXT): {$(VPATH)}node_name.inc
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT): {$(VPATH)}assert.h
@@ -1568,15 +1571,15 @@ node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OB
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT): {$(VPATH)}internal/warning_push.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT): {$(VPATH)}internal/xmalloc.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT): {$(VPATH)}win32.h
-node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): $(top_srcdir)/internal/warnings.h
-node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}atomic.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): $(top_srcdir)/internal/serial.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): $(top_srcdir)/internal/vm.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT): {$(VPATH)}shape.h
+node_dump.$(OBJEXT) numeric.$(OBJEXT) object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/object.h
 node_dump.$(OBJEXT) numeric.$(OBJEXT) parse.$(OBJEXT) ractor.$(OBJEXT) rational.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/complex.h
 node_dump.$(OBJEXT): {$(VPATH)}node_dump.c
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}atomic.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}backward.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -1684,6 +1687,8 @@ numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OB
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}internal/variable.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}st.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT): {$(VPATH)}subst.h
+numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT): $(top_srcdir)/internal/bits.h
+numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT): {$(VPATH)}encindex.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT): $(top_srcdir)/internal/array.h
 numeric.$(OBJEXT) object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): $(top_srcdir)/internal/bignum.h
 numeric.$(OBJEXT) object.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) re.$(OBJEXT): $(top_srcdir)/internal/hash.h
@@ -1702,8 +1707,7 @@ object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(O
 object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT): {$(VPATH)}internal/compiler_since.h
 object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT): {$(VPATH)}internal/config.h
 object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT): {$(VPATH)}onigmo.h
-object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT): $(top_srcdir)/internal/bits.h
-object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}encindex.h
+object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/compar.h
 object.$(OBJEXT) pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/fixnum.h
 object.$(OBJEXT) pack.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/imemo.h
@@ -1711,13 +1715,12 @@ object.$(OBJEXT) pack.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT
 object.$(OBJEXT) pack.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}builtin.h
 object.$(OBJEXT) parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}id.h
 object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT): {$(VPATH)}vm_debug.h
-object.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT): {$(VPATH)}debug_counter.h
 object.$(OBJEXT) proc.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) shape.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/class.h
 object.$(OBJEXT): {$(VPATH)}basic_object.rbinc
 object.$(OBJEXT): {$(VPATH)}kernel.rbinc
 object.$(OBJEXT): {$(VPATH)}nilclass.rbinc
 object.$(OBJEXT): {$(VPATH)}object.c
-pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}ruby_atomic.h
+pack.$(OBJEXT) parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): $(top_srcdir)/internal/gc.h
 pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}encoding.h
 pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}internal/encoding/coderange.h
 pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}internal/encoding/ctype.h
@@ -1730,13 +1733,14 @@ pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism
 pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}internal/encoding/transcode.h
 pack.$(OBJEXT) parse.$(OBJEXT) pathname.$(OBJEXT) prism/api_node.$(OBJEXT) prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT): {$(VPATH)}oniguruma.h
 pack.$(OBJEXT) parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/symbol.h
+pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}util.h
 pack.$(OBJEXT) parse.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) ruby.$(OBJEXT): $(top_srcdir)/internal/numeric.h
 pack.$(OBJEXT): {$(VPATH)}pack.c
 pack.$(OBJEXT): {$(VPATH)}pack.rbinc
 parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): $(top_srcdir)/internal/compilers.h
 parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
 parse.$(OBJEXT) parser_st.$(OBJEXT) pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT): {$(VPATH)}internal.h
-parse.$(OBJEXT) parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): $(top_srcdir)/internal/gc.h
+parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}ractor.h
 parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT): $(CCAN_DIR)/build_assert/build_assert.h
 parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT): $(CCAN_DIR)/check_type/check_type.h
 parse.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT): $(CCAN_DIR)/container_of/container_of.h
@@ -1755,10 +1759,11 @@ parser_st.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OB
 parser_st.$(OBJEXT): {$(VPATH)}parser_bits.h
 parser_st.$(OBJEXT): {$(VPATH)}parser_st.c
 parser_st.$(OBJEXT): {$(VPATH)}st.c
+pathname.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT): $(top_srcdir)/internal/string.h
 pathname.$(OBJEXT): {$(VPATH)}pathname.c
 pathname.$(OBJEXT): {$(VPATH)}pathname_builtin.rbinc
 prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/char.$(OBJEXT) prism/comments.$(OBJEXT) prism/constant_pool.$(OBJEXT) prism/diagnostic.$(OBJEXT) prism/errors_format.$(OBJEXT): $(top_srcdir)/prism/compiler/force_inline.h
-prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/comments.$(OBJEXT) prism/constant_pool.$(OBJEXT) prism/diagnostic.$(OBJEXT) prism/encoding.$(OBJEXT) prism/errors_format.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
+prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/comments.$(OBJEXT) prism/constant_pool.$(OBJEXT) prism/diagnostic.$(OBJEXT) prism/errors_format.$(OBJEXT) prism/integer.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
 prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/comments.$(OBJEXT) prism/constant_pool.$(OBJEXT) prism/diagnostic.$(OBJEXT) prism/errors_format.$(OBJEXT) prism/integer.$(OBJEXT): $(top_srcdir)/prism/compiler/noreturn.h
 prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/comments.$(OBJEXT) prism/constant_pool.$(OBJEXT) prism/diagnostic.$(OBJEXT) prism/errors_format.$(OBJEXT) prism/integer.$(OBJEXT): $(top_srcdir)/prism/internal/overflow.h
 prism/api_node.$(OBJEXT) prism/arena.$(OBJEXT) prism/buffer.$(OBJEXT) prism/errors_format.$(OBJEXT) prism/extension.$(OBJEXT) prism/integer.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT): {$(VPATH)}internal/dllexport.h
@@ -1878,7 +1883,6 @@ prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) 
 prism/extension.$(OBJEXT) prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT): {$(VPATH)}win32.h
 prism/extension.$(OBJEXT): $(top_srcdir)/prism/extension.c
 prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/list.$(OBJEXT) prism/memchr.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT): $(top_srcdir)/prism/compiler/inline.h
-prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/list.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
 prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/memchr.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT): $(top_srcdir)/prism/compiler/exported.h
 prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/memchr.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT): $(top_srcdir)/prism/compiler/nodiscard.h
 prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/memchr.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT): $(top_srcdir)/prism/compiler/nonnull.h
@@ -1887,6 +1891,7 @@ prism/integer.$(OBJEXT) prism/json.$(OBJEXT) prism/prettyprint.$(OBJEXT) prism/p
 prism/integer.$(OBJEXT) prism/memchr.$(OBJEXT) prism/prism.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/internal/bit.h
 prism/integer.$(OBJEXT): $(top_srcdir)/prism/integer.c
 prism/integer.$(OBJEXT): $(top_srcdir)/prism/internal/bignum.h
+prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/list.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT) prism/prism.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
 prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/list.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT) prism/prism.$(OBJEXT): $(top_srcdir)/prism/compiler/noreturn.h
 prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/list.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT) prism/prism.$(OBJEXT): $(top_srcdir)/prism/internal/overflow.h
 prism/json.$(OBJEXT) prism/line_offset_list.$(OBJEXT) prism/node.$(OBJEXT) prism/options.$(OBJEXT) prism/parser.$(OBJEXT) prism/prettyprint.$(OBJEXT) prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT): $(top_srcdir)/prism/arena.h
@@ -1918,7 +1923,6 @@ prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/sou
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/stringy.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/compiler/nonnull.h
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT) prism/tokens.$(OBJEXT): $(top_srcdir)/prism/compiler/nodiscard.h
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT) prism_init.$(OBJEXT): $(top_srcdir)/prism/buffer.h
-prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/internal/buffer.h
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT) prism/tokens.$(OBJEXT) prism_init.$(OBJEXT): $(top_srcdir)/prism/constant_pool.h
 prism/prism.$(OBJEXT) prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT) prism/tokens.$(OBJEXT) prism_init.$(OBJEXT): $(top_srcdir)/prism/integer.h
@@ -1935,6 +1939,7 @@ prism/prism.$(OBJEXT) prism/source.$(OBJEXT): $(top_srcdir)/prism/internal/sourc
 prism/prism.$(OBJEXT) prism/tokens.$(OBJEXT): $(top_srcdir)/prism/internal/tokens.h
 prism/prism.$(OBJEXT): $(top_srcdir)/prism/internal/serialize.h
 prism/prism.$(OBJEXT): $(top_srcdir)/prism/prism.c
+prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/compiler/branch.h
 prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/compiler/force_inline.h
 prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/compiler/noreturn.h
 prism/regexp.$(OBJEXT) prism/serialize.$(OBJEXT) prism/source.$(OBJEXT) prism/static_literals.$(OBJEXT) prism/string_query.$(OBJEXT) prism/strpbrk.$(OBJEXT): $(top_srcdir)/prism/internal/overflow.h
@@ -2009,6 +2014,7 @@ prism/tokens.$(OBJEXT): $(top_srcdir)/prism/tokens.c
 prism/xxh3.$(OBJEXT): $(top_srcdir)/prism/compiler/bswap.h
 prism/xxh3.$(OBJEXT): $(top_srcdir)/prism/xxh3.c
 prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}atomic.h
 prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}backward.h
 prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 prism_init.$(OBJEXT) proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -2122,21 +2128,18 @@ proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEX
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) set.$(OBJEXT): $(top_srcdir)/internal/variable.h
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) set.$(OBJEXT): {$(VPATH)}constant.h
-proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) re.$(OBJEXT) ruby_parser.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}ractor.h
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}node.h
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}rubyparser.h
 proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}symbol.h
+proc.$(OBJEXT) process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT): {$(VPATH)}debug_counter.h
 proc.$(OBJEXT): {$(VPATH)}proc.c
+process.$(OBJEXT) ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regparse.$(OBJEXT) ruby.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): $(top_srcdir)/internal/box.h
 process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}thread_native.h
-process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) set.$(OBJEXT): $(top_srcdir)/internal/string.h
-process.$(OBJEXT) ractor.$(OBJEXT) range.$(OBJEXT) shape.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}vm_sync.h
 process.$(OBJEXT): {$(VPATH)}process.c
-ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regparse.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): $(top_srcdir)/internal/serial.h
 ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): $(top_srcdir)/internal/vm.h
-ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}atomic.h
 ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}encoding.h
 ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}internal/encoding/coderange.h
 ractor.$(OBJEXT) random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT): {$(VPATH)}internal/encoding/ctype.h
@@ -2156,7 +2159,8 @@ ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) 
 ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}vm_opts.h
 ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}wasm/setjmp.h
 ractor.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): $(top_srcdir)/internal/error.h
-ractor.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) signal.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}eval_intern.h
+ractor.$(OBJEXT) range.$(OBJEXT) shape.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT): {$(VPATH)}vm_sync.h
+ractor.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) signal.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}eval_intern.h
 ractor.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) string.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}thread.h
 ractor.$(OBJEXT) ruby.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}yjit.h
 ractor.$(OBJEXT): {$(VPATH)}ractor.c
@@ -2165,6 +2169,7 @@ ractor.$(OBJEXT): {$(VPATH)}ractor_sync.c
 random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT): {$(VPATH)}internal/dllexport.h
 random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
 random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
+random.$(OBJEXT) range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): $(top_srcdir)/internal/bits.h
 random.$(OBJEXT): {$(VPATH)}mt19937.c
 random.$(OBJEXT): {$(VPATH)}random.c
 random.$(OBJEXT): {$(VPATH)}random.h
@@ -2182,16 +2187,16 @@ range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEX
 range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT): {$(VPATH)}internal/has/warning.h
 range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT): {$(VPATH)}internal/xmalloc.h
 range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): $(top_srcdir)/internal/array.h
-range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT): $(top_srcdir)/internal/bits.h
+range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}encindex.h
+range.$(OBJEXT) rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 range.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT): {$(VPATH)}shape.h
 range.$(OBJEXT): {$(VPATH)}range.c
 rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT): {$(VPATH)}internal/attr/format.h
 rational.$(OBJEXT) re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT): {$(VPATH)}missing.h
 rational.$(OBJEXT) re.$(OBJEXT) regparse.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): $(top_srcdir)/internal/compilers.h
 rational.$(OBJEXT) re.$(OBJEXT) regparse.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
+rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT): $(top_srcdir)/internal/gc.h
 rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT): {$(VPATH)}internal.h
-rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT): {$(VPATH)}ruby_atomic.h
-rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT): {$(VPATH)}encindex.h
 rational.$(OBJEXT) re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) time.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/bignum.h
 rational.$(OBJEXT): {$(VPATH)}rational.c
 re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby-runner.$(OBJEXT): $(hdrdir)/ruby.h
@@ -2237,12 +2242,15 @@ re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJ
 re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT): {$(VPATH)}win32.h
 re.$(OBJEXT) regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) st.$(OBJEXT): {$(VPATH)}regenc.h
 re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT): $(top_srcdir)/internal/symbol.h
-re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) st.$(OBJEXT): $(top_srcdir)/internal/gc.h
 re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT): $(top_srcdir)/internal/imemo.h
 re.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT): {$(VPATH)}id_table.h
-re.$(OBJEXT) ruby.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT): $(top_srcdir)/internal/object.h
+re.$(OBJEXT) ruby.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT): $(top_srcdir)/internal/object.h
+re.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/time.h
+re.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}hrtime.h
+re.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}ractor_core.h
 re.$(OBJEXT): {$(VPATH)}re.c
 regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}atomic.h
 regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}backward.h
 regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 regcomp.$(OBJEXT) regenc.$(OBJEXT) regerror.$(OBJEXT) regexec.$(OBJEXT) regparse.$(OBJEXT) regsyntax.$(OBJEXT) ruby.$(OBJEXT) ruby_parser.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -2393,6 +2401,7 @@ ruby.$(OBJEXT) ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(O
 ruby.$(OBJEXT) ruby_parser.$(OBJEXT) setproctitle.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) time.$(OBJEXT) util.$(OBJEXT): {$(VPATH)}util.h
 ruby.$(OBJEXT) ruby_parser.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) time.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) yjit.$(OBJEXT): $(top_srcdir)/internal/compar.h
 ruby.$(OBJEXT) ruby_parser.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) time.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) yjit.$(OBJEXT): $(top_srcdir)/internal/fixnum.h
+ruby.$(OBJEXT) scheduler.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}zjit.h
 ruby.$(OBJEXT) version.$(OBJEXT): $(top_srcdir)/internal/cmdlineopt.h
 ruby.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/prism/buffer.h
 ruby.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/prism/constant_pool.h
@@ -2431,6 +2440,8 @@ ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) s
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT): {$(VPATH)}internal/warning_push.h
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT): {$(VPATH)}win32.h
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
+ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT): $(top_srcdir)/internal/warnings.h
+ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT): $(top_srcdir)/internal/string.h
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT): {$(VPATH)}ruby_assert.h
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): $(CCAN_DIR)/build_assert/build_assert.h
 ruby_parser.$(OBJEXT) scheduler.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): $(CCAN_DIR)/check_type/check_type.h
@@ -2445,6 +2456,7 @@ ruby_parser.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) time.$(OBJEXT) vm.$(OBJ
 ruby_parser.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) transcode.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/encoding.h
 ruby_parser.$(OBJEXT): {$(VPATH)}ruby_parser.c
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}atomic.h
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}backward.h
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -2552,15 +2564,12 @@ scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}internal/variable.h
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}st.h
 scheduler.$(OBJEXT) set.$(OBJEXT) setproctitle.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT): {$(VPATH)}subst.h
-scheduler.$(OBJEXT) set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 scheduler.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT): {$(VPATH)}node.h
 scheduler.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT): {$(VPATH)}rubyparser.h
 scheduler.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT): {$(VPATH)}symbol.h
-scheduler.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}zjit.h
 scheduler.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/scheduler.h
 scheduler.$(OBJEXT): {$(VPATH)}scheduler.c
 set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT): {$(VPATH)}onigmo.h
-set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT): {$(VPATH)}atomic.h
 set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT): $(top_srcdir)/internal/serial.h
 set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT): $(top_srcdir)/internal/vm.h
 set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT): {$(VPATH)}encoding.h
@@ -2577,13 +2586,10 @@ set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJE
 set.$(OBJEXT) shape.$(OBJEXT) signal.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 set.$(OBJEXT): {$(VPATH)}set.c
 setproctitle.$(OBJEXT): {$(VPATH)}setproctitle.c
-shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/string.h
 shape.$(OBJEXT) signal.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
 shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/box.h
 shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}thread_native.h
-shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/time.h
-shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}hrtime.h
-shape.$(OBJEXT) signal.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}ractor_core.h
+shape.$(OBJEXT) signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}ractor.h
 shape.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): $(top_srcdir)/internal/variable.h
 shape.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}constant.h
 shape.$(OBJEXT): {$(VPATH)}shape.c
@@ -2591,7 +2597,10 @@ signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJE
 signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) strlcat.$(OBJEXT) strlcpy.$(OBJEXT) struct.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
 signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): $(top_srcdir)/internal/compilers.h
 signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}backward/2/gcc_version_since.h
+signal.$(OBJEXT) sprintf.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/bits.h
+signal.$(OBJEXT) sprintf.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}encindex.h
 signal.$(OBJEXT) sprintf.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/error.h
+signal.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT): $(top_srcdir)/internal/array.h
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}const_path.h
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}method.h
@@ -2600,7 +2609,6 @@ signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJ
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}vm_core.h
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}vm_opts.h
 signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}wasm/setjmp.h
-signal.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}ractor.h
 signal.$(OBJEXT) thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): $(top_srcdir)/internal/thread.h
 signal.$(OBJEXT): {$(VPATH)}signal.c
 sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}internal.h
@@ -2615,7 +2623,6 @@ sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJE
 sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}internal/has/feature.h
 sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}internal/has/warning.h
 sprintf.$(OBJEXT) st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}internal/xmalloc.h
-sprintf.$(OBJEXT) st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/bits.h
 sprintf.$(OBJEXT) string.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}internal/core/rmatch.h
 sprintf.$(OBJEXT) string.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}re.h
 sprintf.$(OBJEXT) string.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}regex.h
@@ -2635,7 +2642,7 @@ st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) strlcat.$(OBJEXT) strlcpy.$(OBJ
 st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) strlcat.$(OBJEXT) strlcpy.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}internal/compiler_since.h
 st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) strlcat.$(OBJEXT) strlcpy.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}internal/config.h
 st.$(OBJEXT) strftime.$(OBJEXT) string.$(OBJEXT) strlcat.$(OBJEXT) strlcpy.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT): {$(VPATH)}missing.h
-st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT): {$(VPATH)}ruby_atomic.h
+st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/gc.h
 st.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/sanitizers.h
 st.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/st.h
 st.$(OBJEXT): {$(VPATH)}st.c
@@ -2668,11 +2675,11 @@ strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(O
 strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT): {$(VPATH)}internal/stdbool.h
 strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT): {$(VPATH)}internal/warning_push.h
 strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT): {$(VPATH)}win32.h
-strftime.$(OBJEXT) string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}encindex.h
 strftime.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT): {$(VPATH)}timev.h
 strftime.$(OBJEXT): {$(VPATH)}strftime.c
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
+string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}atomic.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}backward.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -2780,35 +2787,34 @@ string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEX
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}internal/variable.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}st.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT): {$(VPATH)}subst.h
-string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): $(top_srcdir)/internal/gc.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): $(top_srcdir)/internal/symbol.h
 string.$(OBJEXT) struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}vm_debug.h
+string.$(OBJEXT) struct.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) weakmap.$(OBJEXT): $(top_srcdir)/internal/proc.h
 string.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/re.h
 string.$(OBJEXT): $(top_srcdir)/internal/simd.h
-string.$(OBJEXT): {$(VPATH)}crypt.h
 string.$(OBJEXT): {$(VPATH)}string.c
 string.$(OBJEXT): {$(VPATH)}string.rbinc
 strlcat.$(OBJEXT): {$(VPATH)}strlcat.c
 strlcpy.$(OBJEXT): {$(VPATH)}strlcpy.c
 struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): $(top_srcdir)/internal/imemo.h
+struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT): {$(VPATH)}id_table.h
 struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}id.h
-struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_sync.$(OBJEXT): {$(VPATH)}debug_counter.h
+struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/string.h
+struct.$(OBJEXT) symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT): $(top_srcdir)/internal/object.h
 struct.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}shape.h
-struct.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) weakmap.$(OBJEXT): $(top_srcdir)/internal/proc.h
 struct.$(OBJEXT): {$(VPATH)}struct.c
-symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}internal/dllexport.h
 symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
 symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}onigmo.h
 symbol.$(OBJEXT) thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}ruby_assert.h
+symbol.$(OBJEXT) thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}debug_counter.h
 symbol.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_sync.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}probes.dmyh
 symbol.$(OBJEXT) thread.$(OBJEXT) vm.$(OBJEXT) vm_sync.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}probes.h
 symbol.$(OBJEXT): {$(VPATH)}id.c
 symbol.$(OBJEXT): {$(VPATH)}id_table.c
 symbol.$(OBJEXT): {$(VPATH)}symbol.c
 symbol.$(OBJEXT): {$(VPATH)}symbol.rbinc
-thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): {$(VPATH)}atomic.h
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): $(top_srcdir)/internal/serial.h
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): $(top_srcdir)/internal/vm.h
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}encoding.h
@@ -2822,7 +2828,7 @@ thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}internal/encoding/symbol.h
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}internal/encoding/transcode.h
 thread.$(OBJEXT) time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}oniguruma.h
-thread.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/object.h
+thread.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}crt_externs.h
 thread.$(OBJEXT): {$(VPATH)}thread.c
 thread.$(OBJEXT): {$(VPATH)}thread_$(THREAD_MODEL).c
 thread.$(OBJEXT): {$(VPATH)}thread_sched.c
@@ -2845,7 +2851,6 @@ time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(O
 time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}internal/compiler_since.h
 time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}internal/config.h
 time.$(OBJEXT) transcode.$(OBJEXT) util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT): {$(VPATH)}missing.h
-time.$(OBJEXT) transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/string.h
 time.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/hash.h
 time.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/rational.h
 time.$(OBJEXT): {$(VPATH)}time.c
@@ -2871,8 +2876,9 @@ transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtra
 transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}parser_st.h
 transcode.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}parser_value.h
-transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}vm_sync.h
+transcode.$(OBJEXT) variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}encindex.h
 transcode.$(OBJEXT): {$(VPATH)}transcode.c
+util.$(OBJEXT) variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 util.$(OBJEXT): {$(VPATH)}dtoa.c
 util.$(OBJEXT): {$(VPATH)}util.c
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): $(top_srcdir)/internal/array.h
@@ -2904,18 +2910,19 @@ variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): {$(VPATH)}internal/stdalign.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): {$(VPATH)}internal/stdbool.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): {$(VPATH)}internal/warning_push.h
-variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT): {$(VPATH)}win32.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}node.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}rubyparser.h
 variable.$(OBJEXT) version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}symbol.h
-variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT): {$(VPATH)}crt_externs.h
+variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}vm_sync.h
+variable.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}util.h
 variable.$(OBJEXT) vm.$(OBJEXT): $(top_srcdir)/internal/struct.h
-variable.$(OBJEXT): {$(VPATH)}util.h
 variable.$(OBJEXT): {$(VPATH)}variable.c
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): $(hdrdir)/ruby/ruby.h
+version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): $(top_srcdir)/internal/gc.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): $(top_srcdir)/internal/sanitizers.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
+version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}atomic.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}backward.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT): {$(VPATH)}backward/2/limits.h
@@ -3027,7 +3034,8 @@ version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}thread_native.h
 version.$(OBJEXT) vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/parse.h
 version.$(OBJEXT): {$(VPATH)}version.c
-vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/gc.h
+vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/warnings.h
+vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/bits.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/imemo.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/symbol.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}const_path.h
@@ -3039,7 +3047,6 @@ vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}vm_opts.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}wasm/setjmp.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/class.h
-vm.$(OBJEXT) vm_backtrace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}encindex.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/error.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/ruby_parser.h
 vm.$(OBJEXT) vm_backtrace.$(OBJEXT): $(top_srcdir)/prism/ast.h
@@ -3056,21 +3063,22 @@ vm.$(OBJEXT): {$(VPATH)}vm_exec.h
 vm.$(OBJEXT): {$(VPATH)}vm_insnhelper.c
 vm.$(OBJEXT): {$(VPATH)}vm_method.c
 vm.$(OBJEXT): {$(VPATH)}vmtc.inc
-vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/warnings.h
 vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/dllexport.h
 vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/has/attribute.h
-vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/bits.h
+vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ractor.h
+vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/time.h
 vm_backtrace.$(OBJEXT) vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}id.h
+vm_backtrace.$(OBJEXT) vm_trace.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}eval_intern.h
 vm_backtrace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/bignum.h
 vm_backtrace.$(OBJEXT): $(top_srcdir)/internal/complex.h
 vm_backtrace.$(OBJEXT): $(top_srcdir)/prism/arena.h
 vm_backtrace.$(OBJEXT): {$(VPATH)}vm_backtrace.c
-vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}atomic.h
-vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ractor.h
-vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/time.h
+vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}hrtime.h
 vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}onigmo.h
+vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ractor_core.h
 vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ruby_assert.h
 vm_dump.$(OBJEXT) vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}vm_debug.h
+vm_dump.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}zjit.h
 vm_dump.$(OBJEXT): {$(VPATH)}procstat_vm.c
 vm_dump.$(OBJEXT): {$(VPATH)}vm_dump.c
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(hdrdir)/ruby.h
@@ -3092,7 +3100,6 @@ vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJ
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/serial.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/vm.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}encoding.h
-vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}hrtime.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/encoding/coderange.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/encoding/ctype.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/encoding/encoding.h
@@ -3103,7 +3110,6 @@ vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}in
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/encoding/symbol.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/encoding/transcode.h
 vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}oniguruma.h
-vm_sync.$(OBJEXT) vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ractor_core.h
 vm_sync.$(OBJEXT): {$(VPATH)}vm_sync.c
 vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal.h
 vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/attr/alloc_size.h
@@ -3118,14 +3124,13 @@ vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}in
 vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/has/warning.h
 vm_trace.$(OBJEXT) weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/xmalloc.h
 vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/coverage.h
+vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/string.h
 vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/variable.h
 vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}builtin.h
 vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}constant.h
-vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}debug_counter.h
-vm_trace.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}zjit.h
-vm_trace.$(OBJEXT): {$(VPATH)}eval_intern.h
 vm_trace.$(OBJEXT): {$(VPATH)}trace_point.rbinc
 vm_trace.$(OBJEXT): {$(VPATH)}vm_trace.c
+weakmap.$(OBJEXT) yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 weakmap.$(OBJEXT): {$(VPATH)}weakmap.c
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(CCAN_DIR)/build_assert/build_assert.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(CCAN_DIR)/check_type/check_type.h
@@ -3134,6 +3139,7 @@ yjit.$(OBJEXT) zjit.$(OBJEXT): $(CCAN_DIR)/list/list.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(CCAN_DIR)/str/str.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/array.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/basic_operators.h
+yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/object.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): $(top_srcdir)/internal/set_table.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}assert.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}backward/2/assume.h
@@ -3142,6 +3148,7 @@ yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}backward/2/bool.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}backward/2/long_long.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}backward/2/stdalign.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}backward/2/stdarg.h
+yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}debug_counter.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}defines.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/assume.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/attr/cold.h
@@ -3166,7 +3173,6 @@ yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}internal/warning_push.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}iseq.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}parser_st.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}parser_value.h
-yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}ruby_atomic.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}shape.h
 yjit.$(OBJEXT) zjit.$(OBJEXT): {$(VPATH)}win32.h
 yjit.$(OBJEXT): {$(VPATH)}yjit.c
@@ -3175,8 +3181,10 @@ zjit.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 zjit.$(OBJEXT): $(top_srcdir)/internal/compar.h
 zjit.$(OBJEXT): $(top_srcdir)/internal/compile.h
 zjit.$(OBJEXT): $(top_srcdir)/internal/fixnum.h
+zjit.$(OBJEXT): $(top_srcdir)/internal/gc.h
 zjit.$(OBJEXT): $(top_srcdir)/internal/sanitizers.h
 zjit.$(OBJEXT): $(top_srcdir)/internal/static_assert.h
+zjit.$(OBJEXT): {$(VPATH)}atomic.h
 zjit.$(OBJEXT): {$(VPATH)}backward.h
 zjit.$(OBJEXT): {$(VPATH)}backward/2/inttypes.h
 zjit.$(OBJEXT): {$(VPATH)}backward/2/limits.h

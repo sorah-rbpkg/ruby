@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: delegate 0.7.0 ruby lib
-# default: ./lib/delegate.gemspec 1796694149.000000000
+# default: ./lib/delegate.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "delegate".freeze

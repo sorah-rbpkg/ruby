@@ -8,13 +8,13 @@ Subject: rdoc: build reproducible documentation
 Signed-off-by: Antonio Terceiro <terceiro@debian.org>
 Signed-off-by: Christian Hofstaedtler <zeha@debian.org>
 ---
- .bundle/gems/rdoc-8.1.0/lib/rdoc/generator/json_index.rb | 4 ++--
+ .bundle/gems/rdoc-8.2.0/lib/rdoc/generator/json_index.rb | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-diff --git a/.bundle/gems/rdoc-8.1.0/lib/rdoc/generator/json_index.rb b/.bundle/gems/rdoc-8.1.0/lib/rdoc/generator/json_index.rb
+diff --git a/.bundle/gems/rdoc-8.2.0/lib/rdoc/generator/json_index.rb b/.bundle/gems/rdoc-8.2.0/lib/rdoc/generator/json_index.rb
 index cd4ea68..9470adc 100644
---- a/.bundle/gems/rdoc-8.1.0/lib/rdoc/generator/json_index.rb
-+++ b/.bundle/gems/rdoc-8.1.0/lib/rdoc/generator/json_index.rb
+--- a/.bundle/gems/rdoc-8.2.0/lib/rdoc/generator/json_index.rb
++++ b/.bundle/gems/rdoc-8.2.0/lib/rdoc/generator/json_index.rb
 @@ -178,7 +178,7 @@ module RDoc
          debug_msg "Writing gzipped search index to %s" % outfile
  

@@ -1758,8 +1758,8 @@ pub struct IseqPayload {
     // List of ISEQ entry codes
     pub entries: Vec<EntryRef>,
 
-    // Blocks that are invalidated but are not yet deallocated.
-    // The code GC will free them later.
+    /// Blocks that are invalidated but are not yet deallocated.
+    /// The code GC will free them later. See [Self::delayed_deallocation].
     pub dead_blocks: Vec<BlockRef>,
 }
 
@@ -1897,7 +1897,8 @@ pub fn for_each_off_stack_iseq_payload<F: FnMut(&mut IseqPayload)>(mut callback:
     }
 }
 
-/// Free the per-iseq payload
+/// Free the per-iseq payload. ISEQs are shareable, so sweeping one only happens during
+/// global GC or when there's 1 Ractor so it doesn't have to be protected by a lock.
 #[no_mangle]
 pub extern "C" fn rb_yjit_iseq_free(iseq: IseqPtr) {
     // Free invariants for the ISEQ
@@ -1967,19 +1968,13 @@ pub extern "C" fn rb_yjit_iseq_mark(payload: *mut c_void) {
         for block in versions {
             // SAFETY: all blocks inside version_map are initialized.
             let block = unsafe { block.as_ref() };
-            mark_block(block, cb, false);
+            mark_block(block, cb);
         }
-    }
-    // Mark dead blocks, since there could be stubs pointing at them
-    for blockref in &payload.dead_blocks {
-        // SAFETY: dead blocks come from version_map, which only have initialized blocks
-        let block = unsafe { blockref.as_ref() };
-        mark_block(block, cb, true);
     }
 
     return;
 
-    fn mark_block(block: &Block, cb: &CodeBlock, dead: bool) {
+    fn mark_block(block: &Block, cb: &CodeBlock) {
         unsafe { rb_gc_mark_movable(block.iseq.get().into()) };
 
         // Mark method entry dependencies
@@ -2011,19 +2006,16 @@ pub extern "C" fn rb_yjit_iseq_mark(payload: *mut c_void) {
         });
 
         // Mark references to objects in generated code.
-        // Skip for dead blocks since they shouldn't run.
-        if !dead {
-            for offset in block.gc_obj_offsets.iter() {
-                let value_address: *const u8 = cb.get_ptr(offset.as_usize()).raw_ptr(cb);
-                // Creating an unaligned pointer is well defined unlike in C.
-                let value_address = value_address as *const VALUE;
+        for offset in block.gc_obj_offsets.iter() {
+            let value_address: *const u8 = cb.get_ptr(offset.as_usize()).raw_ptr(cb);
+            // Creating an unaligned pointer is well defined unlike in C.
+            let value_address = value_address as *const VALUE;
 
-                // SAFETY: these point to YJIT's code buffer
-                unsafe {
-                    let object = value_address.read_unaligned();
-                    rb_gc_mark_movable(object);
-                };
-            }
+            // SAFETY: these point to YJIT's code buffer
+            unsafe {
+                let object = value_address.read_unaligned();
+                rb_gc_mark_movable(object);
+            };
         }
     }
 }
@@ -2059,19 +2051,13 @@ pub extern "C" fn rb_yjit_iseq_update_references(iseq: IseqPtr) {
         for version in versions {
             // SAFETY: all blocks inside version_map are initialized
             let block = unsafe { version.as_ref() };
-            block_update_references(block, cb, false);
+            block_update_references(block, cb);
         }
-    }
-    // Update dead blocks, since there could be stubs pointing at them
-    for blockref in &payload.dead_blocks {
-        // SAFETY: dead blocks come from version_map, which only have initialized blocks
-        let block = unsafe { blockref.as_ref() };
-        block_update_references(block, cb, true);
     }
 
     return;
 
-    fn block_update_references(block: &Block, cb: &mut CodeBlock, dead: bool) {
+    fn block_update_references(block: &Block, cb: &mut CodeBlock) {
         block.iseq.set(unsafe { rb_gc_location(block.iseq.get().into()) }.as_iseq());
 
         // Update method entry dependencies
@@ -2109,29 +2095,24 @@ pub extern "C" fn rb_yjit_iseq_update_references(iseq: IseqPtr) {
         });
 
         // Update references to objects in generated code.
-        // Skip for dead blocks since they shouldn't run and
-        // so there is no potential of writing over invalidation jumps
-        if !dead {
-            for offset in block.gc_obj_offsets.iter() {
-                let offset_to_value = offset.as_usize();
-                let value_code_ptr = cb.get_ptr(offset_to_value);
-                let value_ptr: *const u8 = value_code_ptr.raw_ptr(cb);
-                // Creating an unaligned pointer is well defined unlike in C.
-                let value_ptr = value_ptr as *mut VALUE;
+        for offset in block.gc_obj_offsets.iter() {
+            let offset_to_value = offset.as_usize();
+            let value_code_ptr = cb.get_ptr(offset_to_value);
+            let value_ptr: *const u8 = value_code_ptr.raw_ptr(cb);
+            // Creating an unaligned pointer is well defined unlike in C.
+            let value_ptr = value_ptr as *mut VALUE;
 
-                // SAFETY: these point to YJIT's code buffer
-                let object = unsafe { value_ptr.read_unaligned() };
-                let new_addr = unsafe { rb_gc_location(object) };
+            // SAFETY: these point to YJIT's code buffer
+            let object = unsafe { value_ptr.read_unaligned() };
+            let new_addr = unsafe { rb_gc_location(object) };
 
-                // Only write when the VALUE moves, to be copy-on-write friendly.
-                if new_addr != object {
-                    // SAFETY: Since we already set code memory writable before the compacting phase,
-                    // we can use raw memory accesses directly.
-                    unsafe { value_ptr.write_unaligned(new_addr); }
-                }
+            // Only write when the VALUE moves, to be copy-on-write friendly.
+            if new_addr != object {
+                // SAFETY: Since we already set code memory writable before the compacting phase,
+                // we can use raw memory accesses directly.
+                unsafe { value_ptr.write_unaligned(new_addr); }
             }
         }
-
     }
 }
 
@@ -3472,12 +3453,6 @@ fn regenerate_branch(cb: &mut CodeBlock, branch: &Branch) {
         branch.get_target_address(1).map(|addr| Target::CodePtr(addr)),
     );
 
-    // If the entire block is the branch and the block could be invalidated,
-    // we need to pad to ensure there is room for invalidation patching.
-    if branch.start_addr == block.start_addr && branch_terminates_block && block.entry_exit.is_some() {
-        asm.pad_inval_patch();
-    }
-
     // Rewrite the branch
     let old_write_pos = cb.get_write_pos();
     let old_dropped_bytes = cb.has_dropped_bytes();
@@ -3592,8 +3567,6 @@ fn branch_stub_hit_body(branch_ptr: *const c_void, target_idx: u32, ec: EcPtr) -
         let original_interp_sp = get_cfp_sp(cfp);
 
         let running_iseq = get_cfp_iseq(cfp);
-        assert_eq!(running_iseq, target_blockid.iseq as _, "each stub expects a particular iseq");
-
         let reconned_pc = rb_iseq_pc_at_idx(running_iseq, target_blockid.idx.into());
         let reconned_sp = original_interp_sp.offset(target_ctx.sp_offset.into());
         // Unlike in the interpreter, our `leave` doesn't write to the caller's
@@ -3629,6 +3602,7 @@ fn branch_stub_hit_body(branch_ptr: *const c_void, target_idx: u32, ec: EcPtr) -
             return CodegenGlobals::get_stub_exit_code().raw_ptr(cb);
         }
 
+        assert_eq!(running_iseq, target_blockid.iseq as _, "live stubs expects a particular iseq");
         (cfp, original_interp_sp)
     };
 
@@ -3639,8 +3613,16 @@ fn branch_stub_hit_body(branch_ptr: *const c_void, target_idx: u32, ec: EcPtr) -
     if block.is_none() {
         let branch_old_shape = branch.gen_fn.get_shape();
 
-        // If the new block can be generated right after the branch (at cb->write_pos)
-        if cb.get_write_ptr() == branch.end_addr.get() {
+        // If the write pointer sits right after the branch, attempt
+        // shrinking one side of the branch to be a fallthrough.
+        if cb.get_write_ptr() == branch.end_addr.get() && {
+                // SAFETY: No cell mutation here.
+                let housing_block = unsafe { branch.block.get().as_ref() };
+                let code_size_except_branch = housing_block.code_size().saturating_sub(branch.code_size());
+                // Don't shrink the branch if that may leave the block too small for invalidation.
+                housing_block.entry_exit.is_none() || code_size_except_branch >= cb.jmp_ptr_bytes()
+            }
+        {
             // This branch should be terminating its block
             assert!(branch.end_addr == unsafe { branch.block.get().as_ref() }.end_addr);
 
@@ -3738,6 +3720,9 @@ fn delete_empty_defer_block(branch: &Branch, new_block: &Block, target_ctx: Cont
     if target_ctx.is_deferred() &&
         target_blockid == housing_block.get_blockid() &&
         housing_block.outgoing.len() == 1 &&
+        // We are only changing metadata here, so to keep it accurate,
+        // the new block must happen to sit exactly where the empty block is.
+        housing_block.start_addr == new_block.start_addr &&
         {
             // The block is empty when iseq_range is one instruction long.
             let range = &housing_block.iseq_range;
@@ -3978,6 +3963,13 @@ pub fn gen_direct_jump(jit: &mut JITState, ctx: &Context, target0: BlockId, asm:
         BranchTarget::Block(blockref)
     } else {
         // The branch is effectively empty (a noop)
+
+        // Optimization: If we need to pad the block so it's large enough for invalidation, pad
+        // before the zero-width fallthrough branch, pushing the branch to the end of the block,
+        // allowing the branch to expand in case the continuation block is invalidated.
+        if jit.block_entry_exit.is_some() {
+            asm.pad_inval_patch();
+        }
         asm_comment!(asm, "gen_direct_jmp: fallthrough");
         asm.mark_branch_start(&branch);
         asm.mark_branch_end(&branch);

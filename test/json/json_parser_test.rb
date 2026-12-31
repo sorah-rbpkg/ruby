@@ -800,6 +800,38 @@ class JSONParserTest < Test::Unit::TestCase
     assert res.item_set?
   end
 
+  def test_freeze_custom_containers
+    result = parse('{"items":[{}]}', object_class: SubHash, array_class: SubArray, freeze: true)
+
+    assert_instance_of SubHash, result
+    assert_instance_of SubArray, result["items"]
+    assert_instance_of SubHash, result["items"].first
+    assert_predicate result, :frozen?
+    assert_predicate result["items"], :frozen?
+    assert_predicate result["items"].first, :frozen?
+  end
+
+  def test_freeze_custom_container_before_on_load
+    frozen_objects = []
+    object_class = Class.new(Hash) do
+      define_method(:freeze) do
+        frozen_objects << self
+        super()
+        nil
+      end
+    end
+    replacement = []
+    on_load = ->(value) do
+      assert_instance_of object_class, value
+      assert_same frozen_objects.first, value
+      assert_predicate value, :frozen?
+      replacement
+    end
+
+    assert_same replacement, parse('{}', object_class: object_class, freeze: true, on_load: on_load)
+    assert_not_predicate replacement, :frozen?
+  end
+
   class OpenStructLike
     def initialize
       @attrs = {}
@@ -1053,6 +1085,31 @@ class JSONParserTest < Test::Unit::TestCase
     assert_raise FrozenError do
       parser_config.send(:initialize, {})
     end
+  end
+
+  def test_config_reinitialize_resets_options
+    parser_config = JSON::Parser::Config.new(symbolize_names: true, freeze: true, on_load: ->(v) { v }, decimal_class: Float)
+    parser_config.send(:initialize, {})
+    result = parser_config.parse('{"a":"b","c":1.5}')
+    assert_equal({ "a" => "b", "c" => 1.5 }, result)
+    refute_predicate result, :frozen?
+    assert_raise(JSON::NestingError) { parser_config.parse("[" * 101 + "1" + "]" * 101) }
+  end
+
+  def test_config_allocate_has_default_max_nesting
+    parser_config = JSON::Parser::Config.allocate
+    assert_raise(JSON::NestingError) { parser_config.parse("[" * 101 + "1" + "]" * 101) }
+  end
+
+  def test_config_dup
+    on_load = ->(v) { Float === v ? v.to_s : v }
+    parser_config = JSON::Parser::Config.new(symbolize_names: true, freeze: true, max_nesting: 2, on_load: on_load)
+    copy = parser_config.dup
+    result = copy.parse('{"a":1.5}')
+    assert_equal({ a: "1.5" }, result)
+    assert_predicate result, :frozen?
+    assert_raise(JSON::NestingError) { copy.parse("[[[1]]]") }
+    assert_equal({ a: "1.5" }, parser_config.clone.parse('{"a":1.5}'))
   end
 
   def test_mutating_source_string_during_parsing

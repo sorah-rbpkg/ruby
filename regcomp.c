@@ -2265,6 +2265,20 @@ quantifiers_memory_node_info(Node* node)
 }
 #endif /* USE_MONOMANIAC_CHECK_CAPTURES_IN_ENDLESS_REPEAT */
 
+/* The minimum length of a subject that matches a case folded string made by
+ * expand_case_fold_make_rem_string().  A character of the subject can fold
+ * into up to ONIGENC_MAX_COMP_CASE_FOLD_CODE_LEN characters, e.g. U+0390
+ * into U+03B9 U+0308 U+0301. */
+static OnigDistance
+case_fold_rem_string_min_len(OnigEncoding enc, const UChar* s, const UChar* end)
+{
+  int n = onigenc_strlen(enc, s, end);
+  int m = (n + ONIGENC_MAX_COMP_CASE_FOLD_CODE_LEN - 1)
+          / ONIGENC_MAX_COMP_CASE_FOLD_CODE_LEN;
+
+  return (OnigDistance )ONIGENC_MBC_MINLEN(enc) * (OnigDistance )m;
+}
+
 static int
 get_min_match_length(Node* node, OnigDistance *min, ScanEnv* env)
 {
@@ -2291,6 +2305,9 @@ get_min_match_length(Node* node, OnigDistance *min, ScanEnv* env)
         if (r != 0) break;
         if (*min > tmin) *min = tmin;
       }
+      if (IS_BACKREF_FOLD_VARLEN(br) &&
+          *min > (OnigDistance )ONIGENC_MBC_MINLEN(env->enc))
+        *min = ONIGENC_MBC_MINLEN(env->enc);
     }
     break;
 
@@ -2330,7 +2347,10 @@ get_min_match_length(Node* node, OnigDistance *min, ScanEnv* env)
   case NT_STR:
     {
       StrNode* sn = NSTR(node);
-      *min = sn->end - sn->s;
+      if (NSTRING_IS_DONT_GET_OPT_INFO(node))
+        *min = case_fold_rem_string_min_len(env->enc, sn->s, sn->end);
+      else
+        *min = sn->end - sn->s;
     }
     break;
 
@@ -2423,7 +2443,13 @@ get_max_match_length(Node* node, OnigDistance *max, ScanEnv* env)
   case NT_STR:
     {
       StrNode* sn = NSTR(node);
-      *max = sn->end - sn->s;
+      if (NSTRING_IS_DONT_GET_OPT_INFO(node)) {
+        /* case folded: a character of the subject can be longer */
+        int n = onigenc_strlen(env->enc, sn->s, sn->end);
+        *max = (OnigDistance )ONIGENC_MBC_MAXLEN_DIST(env->enc) * (OnigDistance )n;
+      }
+      else
+        *max = sn->end - sn->s;
     }
     break;
 
@@ -2453,6 +2479,8 @@ get_max_match_length(Node* node, OnigDistance *max, ScanEnv* env)
         if (r != 0) break;
         if (*max < tmax) *max = tmax;
       }
+      if (IS_BACKREF_FOLD_VARLEN(br))
+        *max = distance_multiply(*max, ONIGENC_MBC_MAXLEN(env->enc));
     }
     break;
 
@@ -3394,6 +3422,7 @@ setup_subexp_call(Node* node, ScanEnv* env)
 #define IN_CALL         (1<<4)
 #define IN_RECCALL      (1<<5)
 #define IN_LOOK_BEHIND  (1<<6)
+#define IN_ATOMIC       (1<<7)
 
 /* divide different length alternatives in look-behind.
   (?<=A|B) ==> (?<=A)|(?<=B)
@@ -3451,7 +3480,7 @@ setup_look_behind(Node* node, regex_t* reg, ScanEnv* env)
 }
 
 static int
-next_setup(Node* node, Node* next_node, regex_t* reg)
+next_setup(Node* node, Node* next_node, regex_t* reg, int state)
 {
   int type;
 
@@ -3468,7 +3497,11 @@ next_setup(Node* node, Node* next_node, regex_t* reg)
       }
 #endif
       /* automatic possessification a*b ==> (?>a*)b */
-      if (qn->lower <= 1) {
+      if (qn->lower <= 1
+#ifdef USE_MATCH_CACHE
+          && (state & IN_ATOMIC) == 0
+#endif
+      ) {
         int ttype = NTYPE(qn->target);
         if (IS_NODE_TYPE_SIMPLE(ttype)) {
           Node *x, *y;
@@ -3564,7 +3597,7 @@ expand_case_fold_make_rem_string(Node** rnode, UChar *s, UChar *end,
 
 static int
 is_case_fold_variable_len(int item_num, OnigCaseFoldCodeItem items[],
-                          int slen)
+                          int slen, OnigEncoding enc)
 {
   int i;
 
@@ -3573,6 +3606,9 @@ is_case_fold_variable_len(int item_num, OnigCaseFoldCodeItem items[],
       return 1;
     }
     if (items[i].code_len != 1) {
+      return 1;
+    }
+    if (ONIGENC_CODE_TO_MBCLEN(enc, items[i].code[0]) != slen) {
       return 1;
     }
   }
@@ -3728,7 +3764,7 @@ expand_case_fold_string(Node* node, regex_t* reg, int state)
 
     len = enclen(reg->enc, p, end);
 
-    varlen = is_case_fold_variable_len(n, items, len);
+    varlen = is_case_fold_variable_len(n, items, len, reg->enc);
     if (n == 0 || varlen == 0 || is_in_look_behind) {
       if (IS_NULL(snode)) {
         if (IS_NULL(root) && IS_NOT_NULL(prev_node)) {
@@ -4011,7 +4047,7 @@ restart:
       do {
         r = setup_tree(NCAR(node), reg, state, env);
         if (IS_NOT_NULL(prev) && r == 0) {
-          r = next_setup(prev, NCAR(node), reg);
+          r = next_setup(prev, NCAR(node), reg, state);
         }
         prev = NCAR(node);
       } while (r == 0 && IS_NOT_NULL(node = NCDR(node)));
@@ -4200,7 +4236,7 @@ restart:
       case ENCLOSE_STOP_BACKTRACK:
         {
           Node* target = en->target;
-          r = setup_tree(target, reg, state, env);
+          r = setup_tree(target, reg, state | IN_ATOMIC, env);
           if (NTYPE(target) == NT_QTFR) {
             QtfrNode* tqn = NQTFR(target);
             if (IS_REPEAT_INFINITE(tqn->upper) && tqn->lower <= 1 &&
@@ -4240,10 +4276,10 @@ restart:
 
       switch (an->type) {
       case ANCHOR_PREC_READ:
-        r = setup_tree(an->target, reg, state, env);
+        r = setup_tree(an->target, reg, (state | IN_ATOMIC), env);
         break;
       case ANCHOR_PREC_READ_NOT:
-        r = setup_tree(an->target, reg, (state | IN_NOT), env);
+        r = setup_tree(an->target, reg, (state | IN_NOT | IN_ATOMIC), env);
         break;
 
 /* allowed node types in look-behind */
@@ -5061,10 +5097,11 @@ optimize_node_left(Node* node, NodeOptInfo* opt, OptEnv* env)
         set_mml(&opt->len, slen, slen);
       }
       else {
-        OnigDistance max;
+        OnigDistance min = slen, max;
 
         if (NSTRING_IS_DONT_GET_OPT_INFO(node)) {
           int n = onigenc_strlen(env->enc, sn->s, sn->end);
+          min = case_fold_rem_string_min_len(env->enc, sn->s, sn->end);
           max = (OnigDistance )ONIGENC_MBC_MAXLEN_DIST(env->enc) * (OnigDistance)n;
         }
         else {
@@ -5081,7 +5118,7 @@ optimize_node_left(Node* node, NodeOptInfo* opt, OptEnv* env)
           max = slen;
         }
 
-        set_mml(&opt->len, slen, max);
+        set_mml(&opt->len, min, max);
       }
 
       if ((OnigDistance )opt->exb.len == slen)
@@ -5224,6 +5261,11 @@ optimize_node_left(Node* node, NodeOptInfo* opt, OptEnv* env)
         if (r != 0) break;
         if (min > tmin) min = tmin;
         if (max < tmax) max = tmax;
+      }
+      if (IS_BACKREF_FOLD_VARLEN(br)) {
+        if (min > (OnigDistance )ONIGENC_MBC_MINLEN(env->enc))
+          min = ONIGENC_MBC_MINLEN(env->enc);
+        max = distance_multiply(max, ONIGENC_MBC_MAXLEN(env->enc));
       }
       if (r == 0) set_mml(&opt->len, min, max);
     }
@@ -5829,14 +5871,15 @@ extern int
 onig_compile(regex_t* reg, const UChar* pattern, const UChar* pattern_end,
              OnigErrorInfo* einfo)
 {
-  return onig_compile_ruby(reg, pattern, pattern_end, einfo, NULL, 0);
+  return onig_compile_ruby(reg, pattern, pattern_end, einfo, NULL, 0, NULL);
 }
 #endif
 
 #ifdef RUBY
 extern int
 onig_compile_ruby(regex_t* reg, const UChar* pattern, const UChar* pattern_end,
-              OnigErrorInfo* einfo, const char *sourcefile, int sourceline)
+              OnigErrorInfo* einfo, const char *sourcefile, int sourceline,
+              VALUE *warnings)
 #else
 extern int
 onig_compile(regex_t* reg, const UChar* pattern, const UChar* pattern_end,
@@ -5862,6 +5905,7 @@ onig_compile(regex_t* reg, const UChar* pattern, const UChar* pattern_end,
 #ifdef RUBY
   scan_env.sourcefile = sourcefile;
   scan_env.sourceline = sourceline;
+  scan_env.warnings = warnings;
 #endif
 
 #ifdef ONIG_DEBUG

@@ -88,6 +88,22 @@ command to remove old versions.
     end
   end
 
+  def handle_options(args) # :nodoc:
+    config_args = add_extra_args([])
+    check_deprecated_options(config_args + args)
+    @options = Gem::Util.deep_dup @defaults
+
+    # setup.rb reads the configuration again, so only --[no-]env-shebang
+    # given on the command line is passed on and setup's own settings win.
+    parser.parse!(config_args)
+    config_env_shebang = @options.delete(:env_shebang)
+    parser.parse!(args)
+    @cli_env_shebang = @options[:env_shebang]
+    @options[:env_shebang] = config_env_shebang if @cli_env_shebang.nil? && !config_env_shebang.nil?
+
+    @options[:args] = config_args + args
+  end
+
   def check_update_arguments # :nodoc:
     unless options[:args].empty?
       alert_error "Gem names are not allowed with the --system option"
@@ -101,7 +117,7 @@ command to remove old versions.
 
     if options[:system]
       update_rubygems
-      output_cooldown_skipped_summary
+      output_cooldown_skipped_summary unless options[:explain]
       return
     end
 
@@ -257,20 +273,23 @@ command to remove old versions.
 
     update_dir = File.join spec.base_dir, "gems", "rubygems-update-#{version}"
 
-    Dir.chdir update_dir do
+    installed = Dir.chdir update_dir do
       say "Installing RubyGems #{version}" unless options[:silent]
 
-      installed = preparing_gem_layout_for(version) do
+      preparing_gem_layout_for(version) do
         # Gem.ruby is quoted if it contains whitespace, so split it into argv
         # elements to keep the quotes out of the spawned command.
         require "shellwords"
         system(*Shellwords.split(Gem.ruby), "--disable-gems", "setup.rb", *args)
       end
-
-      unless options[:silent]
-        say "RubyGems system software updated" if installed
-      end
     end
+
+    unless installed
+      alert_error "RubyGems #{version} could not be installed"
+      terminate_interaction 1
+    end
+
+    say "RubyGems system software updated" unless options[:silent]
   end
 
   def preparing_gem_layout_for(version)
@@ -326,7 +345,10 @@ command to remove old versions.
 
     say "Updating #{name}" unless options[:system]
     begin
-      @installer.install name, Gem::Requirement.new(version)
+      requirement = Gem::Requirement.new(version)
+      return @installer.resolve_dependencies(name, requirement).sorted_requests if options[:explain]
+
+      @installer.install name, requirement
     rescue Gem::InstallError, Gem::DependencyError => e
       alert_error "Error installing #{name}:\n\t#{e.message}"
     end
@@ -369,7 +391,13 @@ command to remove old versions.
     installed_gems = update_gem("rubygems-update", requirement) if installed_gems.empty? || installed_gems.first.version != version
     return if installed_gems.empty?
 
-    install_rubygems installed_gems.first
+    if options[:explain]
+      updater = installed_gems.find {|spec| spec.name == "rubygems-update" }
+      say "Gems to update:"
+      say "  #{updater.full_name}"
+    else
+      install_rubygems installed_gems.first
+    end
   end
 
   def update_rubygems_arguments # :nodoc:
@@ -378,6 +406,7 @@ command to remove old versions.
     args << "--prefix" << Gem.prefix if Gem.prefix
     args << "--no-document" unless options[:document].include?("rdoc") || options[:document].include?("ri")
     args << "--no-format-executable" if options[:no_format_executable]
+    args << (@cli_env_shebang ? "--env-shebang" : "--no-env-shebang") unless @cli_env_shebang.nil?
     args << "--previous-version" << Gem::VERSION
     args
   end

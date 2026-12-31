@@ -6,7 +6,6 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::cell::RefCell;
 use std::mem;
-use crate::state::update_zjit_compiling;
 use crate::virtualmem::*;
 
 // Lots of manual vertical alignment in there that rustfmt doesn't handle well.
@@ -238,16 +237,10 @@ impl CodeBlock {
         self.dropped_bytes
     }
 
-    /// Set dropped_bytes to false if the current zjit_alloc_bytes() + code_region_size
-    /// + page_size is below --zjit-mem-size.
-    pub fn update_dropped_bytes(&mut self) {
-        if self.mem_block.borrow().can_allocate() {
-            self.dropped_bytes = false;
-
-            // Memory is available again, so let the interpreter resume
-            // triggering compilation.
-            update_zjit_compiling();
-        }
+    /// Refuse every new write from now on, as if the region had run out. Patching existing
+    /// code through [Self::with_write_ptr] still works.
+    pub fn mark_full(&mut self) {
+        self.dropped_bytes = true;
     }
 
     /// Allocate a new label with a given name
@@ -340,9 +333,8 @@ impl CodeBlock {
         self.mem_block.borrow_mut().mark_all_executable();
     }
 
-    /// Call a func with the disasm of generated code for testing
-    #[allow(unused_variables)]
-    #[cfg(all(test, feature = "disasm"))]
+    /// Return the disasm of generated code for testing
+    #[cfg(any(test, feature = "disasm"))]
     pub fn disasm(&self) -> String {
         let start_addr = self.get_ptr(0).raw_addr(self);
         let end_addr = self.get_write_ptr().raw_addr(self);
@@ -356,20 +348,19 @@ impl CodeBlock {
     }
 }
 
-/// Run assert_snapshot! only if cfg!(feature = "disasm").
+/// Run assert_snapshot! on disassembly.
 /// $actual can be not only `cb.disasm()` but also `disasms!(cb1, cb2, ...)`.
 #[cfg(test)]
 #[macro_export]
 macro_rules! assert_disasm_snapshot {
     ($actual: expr, @$($tt: tt)*) => {{
-        #[cfg(feature = "disasm")]
         assert_snapshot!($actual, @$($tt)*)
     }};
 }
 
 /// Combine multiple cb.disasm() results to match all of them at once, which allows
 /// us to avoid running the set of zjit-test -> zjit-test-update multiple times.
-#[cfg(all(test, feature = "disasm"))]
+#[cfg(test)]
 #[macro_export]
 macro_rules! disasms {
     ($( $cb:expr ),+ $(,)?) => {{
@@ -378,7 +369,7 @@ macro_rules! disasms {
 }
 
 /// Basically `disasms!` but allows a non-"" delimiter, such as "\n"
-#[cfg(all(test, feature = "disasm"))]
+#[cfg(test)]
 #[macro_export]
 macro_rules! disasms_with {
     ($join:expr, $( $cb:expr ),+ $(,)?) => {{
@@ -418,7 +409,7 @@ impl CodeBlock {
 
     pub fn new_dummy_sized(mem_size: usize) -> Self {
         use crate::virtualmem::*;
-        let virt_mem = VirtualMem::alloc(mem_size, None);
+        let virt_mem = VirtualMem::alloc(mem_size);
         Self::new(Rc::new(RefCell::new(virt_mem)), false)
     }
 }
@@ -504,8 +495,7 @@ mod tests
         // Two pages of address space, but a memory limit that only lets
         // the first page be mapped.
         let page_size = unsafe { crate::cruby::rb_jit_get_page_size() } as usize;
-        let limit = crate::stats::zjit_alloc_bytes() + page_size + page_size / 2;
-        let virt_mem = VirtualMem::alloc(2 * page_size, Some(limit));
+        let virt_mem = VirtualMem::alloc(2 * page_size);
         let mut cb = CodeBlock::new(Rc::new(RefCell::new(virt_mem)), false);
 
         // Fill the mappable page up to 2 bytes below its end, so that

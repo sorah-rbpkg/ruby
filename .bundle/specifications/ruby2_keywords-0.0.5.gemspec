@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: ruby2_keywords 0.0.5 ruby lib
-# default: ./lib/ruby2_keywords.gemspec 1796694149.000000000
+# default: ./lib/ruby2_keywords.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "ruby2_keywords".freeze

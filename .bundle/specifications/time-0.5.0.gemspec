@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: time 0.5.0 ruby lib
-# default: ./lib/time.gemspec 1796694149.000000000
+# default: ./lib/time.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "time".freeze

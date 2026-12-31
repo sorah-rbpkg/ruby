@@ -9,7 +9,7 @@ packaging
  1 file changed, 4 insertions(+)
 
 diff --git a/test/ruby/test_bignum.rb b/test/ruby/test_bignum.rb
-index 4750907..9b887f8 100644
+index 465592b..da301ef 100644
 --- a/test/ruby/test_bignum.rb
 +++ b/test/ruby/test_bignum.rb
 @@ -705,6 +705,10 @@ class TestBignum < Test::Unit::TestCase

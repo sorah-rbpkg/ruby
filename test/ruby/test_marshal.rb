@@ -272,6 +272,38 @@ class TestMarshal < Test::Unit::TestCase
     end
   end
 
+  def test_gc_encodings
+    assert_separately([], "#{<<-"begin;"}\n#{<<-"end;"}")
+    begin;
+      class S < String
+        def _dump(_limit)
+          "x"
+        end
+
+        def self._load(str)
+          new(str)
+        end
+      end
+
+      class GCTrigger
+        def _dump(_limit)
+          GC.start
+          GC.start
+          "x"
+        end
+
+        def self._load(_str)
+          new
+        end
+      end
+
+      dumped = Marshal.dump([S.new("a".encode("Shift_JIS")), GCTrigger.new, "b".encode("Shift_JIS")])
+      loaded = Marshal.load(dumped)
+      assert_equal(Encoding::Shift_JIS, loaded[2].encoding)
+      assert_equal("b".encode("Shift_JIS"), loaded[2])
+    end;
+  end
+
   def test_symbol2
     [:ruby, :"\u{7d05}\u{7389}"].each do |sym|
       assert_equal(sym, Marshal.load(Marshal.dump(sym)), '[ruby-core:24788]')
@@ -556,6 +588,21 @@ class TestMarshal < Test::Unit::TestCase
     assert_raise(ArgumentError){Marshal.load("\x04\bU:\rRational[\bi\x00i\x00i\x00")}
   end
 
+  module ModuleForCompatSingleton; end
+
+  def test_marshal_compat_with_singleton_class
+    [Set[1], 1..2].each do |obj|
+      expected = Marshal.dump(obj)
+      obj.singleton_class
+      assert_equal(expected, Marshal.dump(obj), obj.class.name)
+    end
+
+    set = Set[1].extend(ModuleForCompatSingleton)
+    loaded = Marshal.load(Marshal.dump(set))
+    assert_equal(Set[1], loaded)
+    assert_kind_of(ModuleForCompatSingleton, loaded)
+  end
+
   def test_marshal_flonum_reference
     bug7348 = '[ruby-core:49323]'
     e = []
@@ -826,6 +873,33 @@ class TestMarshal < Test::Unit::TestCase
     assert_same loaded, loaded.first
   end
 
+  def test_stack_overflow
+    assert_separately([], "#{<<-"begin;"}\n#{<<-'end;'}")
+    begin;
+      a = []
+      100_000.times { a = [a] }
+      th = Thread.new do
+        Thread.current.report_on_exception = false
+        Marshal.dump(a)
+      end
+      assert_raise(SystemStackError) { th.join }
+
+      data = "\x04\x08".b + "[\x06".b * 100_000 + "[\x00".b
+      th = Thread.new do
+        Thread.current.report_on_exception = false
+        Marshal.load(data)
+      end
+      assert_raise(SystemStackError) { th.join }
+
+      data = "\x04\x08".b + "I:\x06a\x06".b * 100_000 + ":\x06E".b + "T".b * 100_000
+      th = Thread.new do
+        Thread.current.report_on_exception = false
+        Marshal.load(data)
+      end
+      assert_raise(SystemStackError) { th.join }
+    end;
+  end
+
   def test_marshal_load_extended_class_crash
     assert_separately([], "#{<<-"begin;"}\n#{<<-"end;"}")
     begin;
@@ -1076,6 +1150,53 @@ class TestMarshal < Test::Unit::TestCase
 
   def test_hash_default_compared_by_identity
     _test_hash_compared_by_identity(Hash.new(true))
+  end
+
+  def test_dump_object_destruction_array
+    obj = Array.new(5000) {|i| "v#{i}" * 20}
+    writer = DestructingWriter.new(obj)
+    assert_raise(RuntimeError) {Marshal.dump(obj, writer)}
+  end
+
+  def test_dump_object_destruction_hash
+    obj = {}
+    5000.times { |i| obj[i] = "v#{i}" * 20 }
+    writer = DestructingWriter.new(obj)
+    assert_raise(RuntimeError) {Marshal.dump(obj, writer)}
+  end
+
+  def test_dump_instance_variable_removed_during_dump
+    obj = []
+    obj.instance_variable_set(:@a, 1)
+    obj.instance_variable_set(:@b, 2)
+    obj << IvarModifyingDump.new(obj, ->(o) {o.remove_instance_variable(:@b)})
+    assert_raise(RuntimeError) {Marshal.dump(obj)}
+  end
+
+  def test_dump_instance_variable_added_during_dump
+    obj = []
+    obj.instance_variable_set(:@a, 1)
+    obj << IvarModifyingDump.new(obj, ->(o) {o.instance_variable_set(:@b, 2)})
+    assert_raise(RuntimeError) {Marshal.dump(obj)}
+  end
+
+  IvarModifyingDump = Struct.new(:object, :modify) do
+    def marshal_dump
+      modify.call(object)
+      nil
+    end
+  end
+
+  DestructingWriter = Struct.new(:object, :buffer) do
+    def write(s)
+      (self.buffer ||= +'') << s
+      destruction
+      s.bytesize
+    end
+
+    def destruction
+      self.object.clear if object.size > 1 # after header/type/size
+    end
   end
 
   class TestMarshalFreeze < Test::Unit::TestCase

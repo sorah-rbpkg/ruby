@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: english 0.8.1 ruby lib
-# default: ./lib/English.gemspec 1796694149.000000000
+# default: ./lib/English.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "english".freeze

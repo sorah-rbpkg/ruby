@@ -2127,7 +2127,6 @@ AS_CASE(["$target_os"],
 
 AC_REPLACE_FUNCS(acosh)
 AC_REPLACE_FUNCS(cbrt)
-AC_REPLACE_FUNCS(crypt)
 AC_REPLACE_FUNCS(erf)
 AC_REPLACE_FUNCS(explicit_bzero)
 AC_REPLACE_FUNCS(ffs)
@@ -2173,6 +2172,7 @@ AC_CHECK_FUNCS(chsize)
 AC_CHECK_FUNCS(clock_gettime)
 AC_CHECK_FUNCS(copy_file_range)
 AC_CHECK_FUNCS(cosh)
+AC_CHECK_FUNCS(crypt)
 AC_CHECK_FUNCS(crypt_r)
 AC_CHECK_FUNCS(daemon)
 AC_CHECK_FUNCS(dirfd)
@@ -3501,10 +3501,8 @@ done
 BTESTRUBY='$(MINIRUBY)'
 AS_IF([test x"$cross_compiling" = xyes], [
   test x"$MINIRUBY" = x && MINIRUBY="${RUBY-$BASERUBY} -I${ac_abs_builddir-.} "-r'$(arch)-fake'
-  XRUBY_LIBDIR=`${RUBY-$BASERUBY} -rrbconfig -e ['puts RbConfig::CONFIG["libdir"]']`
   XRUBY_RUBYLIBDIR=`${RUBY-$BASERUBY} -rrbconfig -e ['puts RbConfig::CONFIG["rubylibdir"]']`
   XRUBY_RUBYHDRDIR=`${RUBY-$BASERUBY} -rrbconfig -e ['puts RbConfig::CONFIG["rubyhdrdir"]']`
-  AC_SUBST(XRUBY_LIBDIR)
   AC_SUBST(XRUBY_RUBYLIBDIR)
   AC_SUBST(XRUBY_RUBYHDRDIR)
   PREP='$(arch)-fake.rb'
@@ -4756,14 +4754,11 @@ AC_CONFIG_FILES(Makefile:template/Makefile.in, [
         done
 	sed '/^MISSING/s/\$U\././g;/^VCS *=/s#@VCS@#'"$VCS"'#;/^VCSUP *=/s#@VCSUP@#'"$VCSUP"'#' Makefile
 	echo; test x"$EXEEXT" = x || echo 'miniruby: miniruby$(EXEEXT)'
-	AS_IF([test "x$X_DEPENDENCIES_DIR" = x.deps -a "x$HAVE_BASERUBY" = xyes], [
+	AS_IF([test "x$X_DEPENDENCIES_DIR" = x.deps], [
 	    AC_MSG_NOTICE([generating build dependencies])
 	    ${MAKE-make} -f "$srcdir/depend" BASERUBY="$BASERUBY" \
 		srcdir="$srcdir" update-dependencies >&AS_MESSAGE_FD ||
 		AC_MSG_ERROR([failed to generate build dependencies])
-	    dependency_dir="$ac_pwd/.deps"
-	], [
-	    dependency_dir=.
 	])
 	AS_IF([test "$gnumake" != yes], [
 	    # extract NMake-style include list
@@ -4771,9 +4766,9 @@ AC_CONFIG_FILES(Makefile:template/Makefile.in, [
 	    echo common_mk_includes "@S|@*" # generate the macro assignment
 	    shift
 	    common_mk_includes="`echo \"@S|@*\" | sed \
-	        -e "s|\\\$(DEPENDENCIES_DIR)|$dependency_dir|g" \
-	        -e 's|\$(srcdir)|.|g'`"
-	    (PWD= cd ${srcdir} && sed -f tool/prereq.status common.mk ${common_mk_includes})
+	        -e 's|\$(DEPENDENCIES_DIR)|'"$X_DEPENDENCIES_DIR|g" \
+	        -e 's|\$(srcdir)|'"$srcdir|g"`"
+	    sed -f ${srcdir}/tool/prereq.status ${srcdir}/common.mk ${common_mk_includes}
             AS_IF([test "$YJIT_SUPPORT" = yes], [
                 cat ${srcdir}/yjit/not_gmake.mk
                 echo ['$(MKFILES): ${srcdir}/yjit/not_gmake.mk']

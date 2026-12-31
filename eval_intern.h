@@ -1,6 +1,7 @@
 #ifndef RUBY_EVAL_INTERN_H
 #define RUBY_EVAL_INTERN_H
 
+#include "internal/object.h"
 #include "ruby/ruby.h"
 #include "vm_core.h"
 #include "zjit.h"
@@ -275,7 +276,7 @@ CREF_OMOD_SHARED(const rb_cref_t *cref)
 static inline void
 CREF_OMOD_SHARED_SET(rb_cref_t *cref)
 {
-    cref->flags |= CREF_FL_OMOD_SHARED;
+    rb_obj_flags_update_atomic((VALUE)cref, CREF_FL_OMOD_SHARED, 0);
 }
 
 static inline int
@@ -352,5 +353,15 @@ VALUE rb_vm_cbase(void);
 VALUE rb_ec_backtrace_object(const rb_execution_context_t *ec);
 VALUE rb_ec_backtrace_str_ary(const rb_execution_context_t *ec, long lev, long n);
 VALUE rb_ec_backtrace_location_ary(const rb_execution_context_t *ec, long lev, long n, bool skip_internal);
+
+#if defined(_WIN32)
+LONG WINAPI rb_w32_stack_overflow_handler(struct _EXCEPTION_POINTERS *);
+# define REWIND_ROOT() for ( \
+        PVOID _handler = AddVectoredExceptionHandler(1, rb_w32_stack_overflow_handler), *_root = &_handler; \
+        _root; \
+        RemoveVectoredExceptionHandler(_handler), _root = 0)
+#else
+# define REWIND_ROOT() for (bool _handle = true; _handle; _handle = false)
+#endif
 
 #endif /* RUBY_EVAL_INTERN_H */

@@ -367,6 +367,7 @@ ripper_initialize(int argc, VALUE *argv, VALUE self)
     }
     else {
         StringValue(src);
+        src = rb_str_new_frozen(src);
         gets = ripper_lex_get_str;
         r->type = lex_type_str;
         r->data.ptr_str.str = src;

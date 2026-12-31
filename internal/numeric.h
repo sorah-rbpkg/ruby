@@ -14,6 +14,7 @@
 #include "internal/fixnum.h"    /* for FIXNUM_POSITIVE_P */
 #include "internal/vm.h"        /* for rb_method_basic_definition_p */
 #include "ruby/ruby.h"          /* for USE_FLONUM */
+#include "ruby/util.h"          /* for RUBY_FLOAT_FORMAT_MAXLEN */
 
 #define ROUND_TO(mode, even, up, down) \
     ((mode) == RUBY_NUM_ROUND_HALF_EVEN ? even : \
@@ -54,6 +55,8 @@ struct RFloat {
 };
 
 #define RFLOAT(obj)  ((struct RFloat *)(obj))
+
+#define RUBY_FLOAT_STR_MAX_LEN RUBY_FLOAT_FORMAT_MAXLEN
 
 /* numeric.c */
 int rb_num_to_uint(VALUE val, unsigned int *ret);
