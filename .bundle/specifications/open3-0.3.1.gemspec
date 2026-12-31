@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: open3 0.3.1 ruby lib
-# default: ./lib/open3/open3.gemspec 1796694149.000000000
+# default: ./lib/open3/open3.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "open3".freeze

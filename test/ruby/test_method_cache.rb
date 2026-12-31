@@ -72,5 +72,45 @@ class TestMethodCache < Test::Unit::TestCase
 
     assert_equal :c0, c0.new.foo
   end
-end
 
+  def test_redefinition_after_warmup
+    assert_separately([], <<~'RUBY')
+      c0 = Class.new { def foo = :old; def bar = :old }
+      c1 = Class.new(c0)
+      Class.new(c1)
+      Process.warmup
+
+      call_foo = ->(o) { o.foo }
+      assert_equal :old, call_foo.(c1.new)
+      EnvUtil.suppress_warning { c0.class_eval { def foo = :new } }
+      assert_equal :new, call_foo.(c1.new)
+
+      call_bar = ->(o) { o.bar }
+      assert_equal :old, call_bar.(c1.new)
+      c1.class_eval { def bar = :shadowed }
+      assert_equal :shadowed, call_bar.(c1.new)
+    RUBY
+  end
+
+  def test_arity_check_after_calls_from_c_with_another_argc
+    # A failure here can be a crash. -W0: the methods ignore their blocks.
+    assert_separately(%w[-W0], <<~'RUBY')
+      o = Object.new
+      def o.required(a) = a
+      def o.optional(a, b = 1) = [a, b]
+      def o.two(a, b) = [a, b]
+
+      [[:required, [], [0]], [:optional, [], [0]], [:two, [0], [0, 1]]].each do |mid, too_few, enough|
+        call = ->(args) { o.public_send(mid, *args) }
+        assert_raise(ArgumentError) { call.(too_few) }
+        call.(enough)
+        call_with_block = ->(args) { o.public_send(mid, *args) { } }
+        call_with_block.(enough)
+      end
+
+      assert_raise(ArgumentError) { o.required { } }
+      assert_raise(ArgumentError) { o.optional { } }
+      assert_raise(ArgumentError) { o.two(0) { } }
+    RUBY
+  end
+end

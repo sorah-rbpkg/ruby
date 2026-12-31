@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: net-protocol 0.4.0 ruby lib
-# default: ./lib/net/net-protocol.gemspec 1796694149.000000000
+# default: ./lib/net/net-protocol.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "net-protocol".freeze

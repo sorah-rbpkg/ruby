@@ -650,9 +650,9 @@ module Net   #:nodoc:
   # - {:extra_chain_cert=}[rdoc-ref:Net::HTTP#extra_chain_cert=]:
   #   Sets the extra X509 certificates to be added to the certificate chain.
   # - {:key}[rdoc-ref:Net::HTTP#key]:
-  #   Returns the OpenSSL::PKey::RSA or OpenSSL::PKey::DSA object.
+  #   Returns the client certificate's private key (OpenSSL::PKey::PKey).
   # - {:key=}[rdoc-ref:Net::HTTP#key=]:
-  #   Sets the OpenSSL::PKey::RSA or OpenSSL::PKey::DSA object.
+  #   Sets the client certificate's private key (OpenSSL::PKey::PKey).
   # - {:max_version}[rdoc-ref:Net::HTTP#max_version]:
   #   Returns the maximum SSL version.
   # - {:max_version=}[rdoc-ref:Net::HTTP#max_version=]:
@@ -727,7 +727,7 @@ module Net   #:nodoc:
   class HTTP < Protocol
 
     # :stopdoc:
-    VERSION = "0.10.0"
+    VERSION = "0.11.1"
     HTTPVersion = '1.1'
     begin
       require 'zlib'
@@ -1590,7 +1590,7 @@ module Net   #:nodoc:
     # See {OpenSSL::SSL::SSLContext#add_certificate}[rdoc-ref:OpenSSL::SSL::SSLContext#add_certificate].
     attr_accessor :extra_chain_cert
 
-    # Sets or returns the OpenSSL::PKey::RSA or OpenSSL::PKey::DSA object.
+    # Sets or returns the client certificate's private key (OpenSSL::PKey::PKey).
     attr_accessor :key
 
     # Sets or returns the SSL timeout seconds.
@@ -2594,10 +2594,17 @@ module Net   #:nodoc:
           debug 'Conn close because of keep_alive_timeout'
           @socket.close
           connect
-        elsif @socket.io.to_io.wait_readable(0) && @socket.eof?
-          debug "Conn close because of EOF"
-          @socket.close
-          connect
+        elsif @socket.io.to_io.wait_readable(0)
+          # Check for EOF without blocking.
+          # With TLS 1.3, servers may send NewSessionTicket after responses,
+          # making the socket appear readable when only handshake data is
+          # pending. Using eof? here would block waiting for app data.
+          # See: https://bugs.ruby-lang.org/issues/19017
+          if eof_without_blocking?
+            debug "Conn close because of EOF"
+            @socket.close
+            connect
+          end
         end
       end
 
@@ -2623,6 +2630,19 @@ module Net   #:nodoc:
       else
         debug 'Conn close'
         @socket.close
+      end
+    end
+
+    def eof_without_blocking?
+      result = @socket.io.read_nonblock(1, exception: false)
+      case result
+      when nil
+        true
+      when :wait_readable, :wait_writable
+        false
+      when String
+        @socket.io.ungetc(result)
+        false
       end
     end
 

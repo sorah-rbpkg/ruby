@@ -214,6 +214,7 @@ reg_named_capture_assign(struct parser_params* p, VALUE regexp, const rb_code_lo
     arg.loc = loc;
     arg.assignable = assignable;
     onig_foreach_name(RREGEXP_PTR(regexp), reg_named_capture_assign_iter, &arg);
+    RB_GC_GUARD(regexp);
 
     if (!arg.succ_block) return 0;
     return RNODE_BLOCK(arg.succ_block)->nd_next;
@@ -610,7 +611,7 @@ rb_parser_lex_get_str(struct parser_params *p, struct lex_pointer_string *ptr_st
     len = RSTRING_LEN(s);
     start = beg;
     if (ptr_str->ptr) {
-        if (len == ptr_str->ptr) return 0;
+        if (len <= ptr_str->ptr) return 0;
         beg += ptr_str->ptr;
         len -= ptr_str->ptr;
     }
@@ -935,21 +936,23 @@ static VALUE
 rational_value(const char *node_val, int base, int seen_point)
 {
     VALUE lit;
-    char* val = strdup(node_val);
     if (seen_point > 0) {
-        int len = (int)(strlen(val));
-        char *point = &val[seen_point];
+        size_t len = strlen(node_val);
+        while (len > 0 && node_val[len-1] == '0') --len;
+        VALUE anchor;
+        char *val = ALLOCV_N(char, anchor, len);
         size_t fraclen = len-seen_point-1;
-        memmove(point, point+1, fraclen+1);
+        memcpy(val, node_val, seen_point);
+        memcpy(&val[seen_point], &node_val[seen_point+1], fraclen);
+        val[len-1] = '\0';
 
         lit = rb_rational_new(integer_value(val, base), rb_int_positive_pow(10, fraclen));
+
+        ALLOCV_END(anchor);
     }
     else {
-        lit = rb_rational_raw1(integer_value(val, base));
+        lit = rb_rational_raw1(integer_value(node_val, base));
     }
-
-    free(val);
-
     return lit;
 }
 

@@ -1,0 +1,62 @@
+# <!-- rdoc-file=lib/find.rb -->
+# Module Find supports the top-down traversal of entries in the file system.
+#
+module Find
+  # <!-- rdoc-file=lib/find.rb -->
+  # The version string
+  #
+  VERSION: String
+  # <!--
+  #   rdoc-file=lib/find.rb
+  #   - find(*paths, ignore_error: true) { |path| ... }
+  # -->
+  # With a block given, performs a depth-first traversal of each given path in
+  # `paths`;
+  # calls the block with each found file or directory path:
+  #     paths = []
+  # Find.find('bin', 'jit') {|path| paths << path }
+  # paths
+  # # =>
+  # # ["bin",
+  # #  "bin/gem",
+  # #  "jit",
+  # #  "jit/Cargo.toml",
+  # #  "jit/src",
+  # #  "jit/src/lib.rs"]
+  #
+  # Raises an exception if a given path cannot be read.
+  # When keyword argument `ignore_error` is given as `true` (the default),
+  # certain exceptions during traversal are ignored (i.e., silently rescued):
+  # Errno::ENOENT, Errno::EACCES, Errno::ENOTDIR, Errno::ELOOP,
+  # Errno::ENAMETOOLONG, Errno::EINVAL;
+  # when given as `false`, no exceptions are rescued.
+  # Note that these exceptions may be ignored only in `Find` traversal code;
+  # an exception raised before traversal begins,
+  # or raised while in the block is not ignored.
+  # Each of the calls below raises an Errno::ENOENT exception that is not ignored:
+  #     Find.find('nosuch') { }
+  # Find.find('lib') {|entry| raise Errno::ENOENT }
+  #
+  # With no block given, returns a new Enumerator.
+  #
+  def self?.find: (*String | _ToPath paths, ?ignore_error: boolish) -> Enumerator[String, nil]
+                | (*String | _ToPath paths, ?ignore_error: boolish) { (String) -> void } -> nil
+
+  # <!--
+  #   rdoc-file=lib/find.rb
+  #   - Find.prune
+  # -->
+  # This method is meaningful only within a block given with Find.find.
+  # Inside such a block,
+  # "prunes" the traversed file tree by not descending into the current directory:
+  #     files = []
+  # Find.find('.') do |path|
+  #   Find.prune if File.basename(path) == 'test'
+  #   next unless File.file?(path) && File.extname(path) == '.rb'
+  #   files << path
+  # end
+  # files.size    # => 6690
+  # files.take(3) # => ["./KNOWNBUGS.rb", "./array.rb", "./ast.rb"]
+  #
+  def self?.prune: () -> void
+end

@@ -9,19 +9,12 @@
 #include "builtin.h"                /* for RB_BUILTIN_FUNCTION */
 struct rb_execution_context_struct; /* in vm_core.h */
 
-static VALUE builtin_inline_class_233(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 233 "ractor.rb"
-return RBOOL(ruby_single_main_ractor);
-#line 17 "ractor.rbinc"
-}
-
 static VALUE builtin_inline_class_247(struct rb_execution_context_struct *ec, const VALUE self)
 {
 #line 247 "ractor.rb"
 return 
       rb_ractor_self(rb_ec_ractor_ptr(ec));;
-#line 25 "ractor.rbinc"
+#line 18 "ractor.rbinc"
 }
 
 static VALUE builtin_inline_class_262(struct rb_execution_context_struct *ec, const VALUE self)
@@ -29,184 +22,142 @@ static VALUE builtin_inline_class_262(struct rb_execution_context_struct *ec, co
 #line 262 "ractor.rb"
 return 
       ULONG2NUM(GET_VM()->ractor.cnt);;
-#line 33 "ractor.rbinc"
+#line 26 "ractor.rbinc"
 }
 
 static VALUE builtin_inline_class_400(struct rb_execution_context_struct *ec, const VALUE self)
 {
-MAYBE_UNUSED(const VALUE) loc = ec->cfp->ep[-6];
 #line 400 "ractor.rb"
-return  RACTOR_PTR(self)->loc;
-#line 41 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_401(struct rb_execution_context_struct *ec, const VALUE self)
-{
-MAYBE_UNUSED(const VALUE) name = ec->cfp->ep[-5];
-#line 401 "ractor.rb"
-return  RACTOR_PTR(self)->name;
-#line 49 "ractor.rbinc"
+return  rb_sprintf("#<Ractor:#%llu", rb_ractor_id(RACTOR_PTR(self)));
+#line 33 "ractor.rbinc"
 }
 
 static VALUE builtin_inline_class_402(struct rb_execution_context_struct *ec, const VALUE self)
 {
+MAYBE_UNUSED(const VALUE) name = ec->cfp->ep[-5];
 #line 402 "ractor.rb"
-return  ULL2NUM(rb_ractor_id(RACTOR_PTR(self)));
+return  RACTOR_PTR(self)->name;
+#line 41 "ractor.rbinc"
+}
+
+static VALUE builtin_inline_class_404(struct rb_execution_context_struct *ec, const VALUE self)
+{
+MAYBE_UNUSED(const VALUE) loc = ec->cfp->ep[-4];
+#line 404 "ractor.rb"
+return  RACTOR_PTR(self)->loc;
+#line 49 "ractor.rbinc"
+}
+
+static VALUE builtin_inline_class_406(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 406 "ractor.rb"
+return  RBOOL(RACTOR_PTR(self)->status_ == ractor_terminated);
 #line 56 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_403(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_432(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 403 "ractor.rb"
-return 
-      rb_str_new2(RACTOR_PTR(self)->status_ == ractor_terminated ? "terminated" : "running");
-#line 64 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_431(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 431 "ractor.rb"
+#line 432 "ractor.rb"
 return RACTOR_PTR(self)->name;
-#line 71 "ractor.rbinc"
+#line 63 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_462(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_463(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) obj = ec->cfp->ep[-3];
-#line 462 "ractor.rb"
+#line 463 "ractor.rb"
 return 
       RBOOL(rb_ractor_shareable_p(obj));;
-#line 80 "ractor.rbinc"
+#line 72 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_504(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_511(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) obj = ec->cfp->ep[-5];
-#line 504 "ractor.rb"
+#line 511 "ractor.rb"
 return 
         rb_ractor_make_shareable_copy(obj);;
-#line 89 "ractor.rbinc"
+#line 81 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_508(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_515(struct rb_execution_context_struct *ec, const VALUE self)
 {
 MAYBE_UNUSED(const VALUE) obj = ec->cfp->ep[-5];
-#line 508 "ractor.rb"
+#line 515 "ractor.rb"
 return 
         rb_ractor_make_shareable(obj);;
+#line 90 "ractor.rbinc"
+}
+
+static VALUE builtin_inline_class_571(struct rb_execution_context_struct *ec, const VALUE self)
+{
+#line 571 "ractor.rb"
+return 
+      rb_ractor_self(GET_VM()->ractor.main_ractor);;
 #line 98 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_564(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_579(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 564 "ractor.rb"
+#line 579 "ractor.rb"
 return 
-      rb_ractor_self(GET_VM()->ractor.main_ractor);;
+      RBOOL(GET_VM()->ractor.main_ractor == rb_ec_ractor_ptr(ec));
 #line 106 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_572(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_625(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 572 "ractor.rb"
+#line 625 "ractor.rb"
 return 
-      RBOOL(GET_VM()->ractor.main_ractor == rb_ec_ractor_ptr(ec));
+      ractor_default_port_value(RACTOR_PTR(self));
 #line 114 "ractor.rbinc"
 }
 
-static VALUE builtin_inline_class_618(struct rb_execution_context_struct *ec, const VALUE self)
+static VALUE builtin_inline_class_901(struct rb_execution_context_struct *ec, const VALUE self)
 {
-#line 618 "ractor.rb"
+#line 901 "ractor.rb"
 return 
-      ractor_default_port_value(RACTOR_PTR(self));
-#line 122 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_809(struct rb_execution_context_struct *ec, const VALUE self)
-{
-MAYBE_UNUSED(const VALUE) timeout = ec->cfp->ep[-4];
-#line 809 "ractor.rb"
-return 
-        ractor_port_receive(ec, self, timeout);
-#line 131 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_852(struct rb_execution_context_struct *ec, const VALUE self)
-{
-MAYBE_UNUSED(const VALUE) move = ec->cfp->ep[-4];
-MAYBE_UNUSED(const VALUE) obj = ec->cfp->ep[-5];
-#line 852 "ractor.rb"
-return 
-        ractor_port_send(ec, self, obj, move);
-#line 141 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_879(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 879 "ractor.rb"
-return 
-        ractor_port_close(ec, self);
-#line 149 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_890(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 890 "ractor.rb"
-return 
-        ractor_port_closed_p(ec, self);;
-#line 157 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_900(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 900 "ractor.rb"
-return ULL2NUM(rb_ractor_id(RACTOR_PORT_PTR(self)->r));
-#line 164 "ractor.rbinc"
-}
-
-static VALUE builtin_inline_class_902(struct rb_execution_context_struct *ec, const VALUE self)
-{
-#line 902 "ractor.rb"
-return SIZET2NUM(ractor_port_id(RACTOR_PORT_PTR(self)));
-#line 171 "ractor.rbinc"
+        rb_sprintf("#<Ractor::Port to:#%llu id:%zd>",
+                   rb_ractor_id(RACTOR_PORT_PTR(self)->r),
+                   ractor_port_id(RACTOR_PORT_PTR(self)));
+#line 124 "ractor.rbinc"
 }
 
 void Init_builtin_ractor(void)
 {
   // table definition
   static const struct rb_builtin_function ractor_table[] = {
-    RB_BUILTIN_FUNCTION(0, _bi233, builtin_inline_class_233, 0),
-    RB_BUILTIN_FUNCTION(1, ractor_create, ractor_create, 4),
-    RB_BUILTIN_FUNCTION(2, _bi247, builtin_inline_class_247, 0),
-    RB_BUILTIN_FUNCTION(3, _bi262, builtin_inline_class_262, 0),
-    RB_BUILTIN_FUNCTION(4, ractor_select_internal, ractor_select_internal, 2),
-    RB_BUILTIN_FUNCTION(5, _bi400, builtin_inline_class_400, 0),
-    RB_BUILTIN_FUNCTION(6, _bi401, builtin_inline_class_401, 0),
-    RB_BUILTIN_FUNCTION(7, _bi402, builtin_inline_class_402, 0),
-    RB_BUILTIN_FUNCTION(8, _bi403, builtin_inline_class_403, 0),
-    RB_BUILTIN_FUNCTION(9, ractor_alive_p, ractor_alive_p, 0),
-    RB_BUILTIN_FUNCTION(10, _bi431, builtin_inline_class_431, 0),
-    RB_BUILTIN_FUNCTION(11, _bi462, builtin_inline_class_462, 0),
-    RB_BUILTIN_FUNCTION(12, _bi504, builtin_inline_class_504, 0),
-    RB_BUILTIN_FUNCTION(13, _bi508, builtin_inline_class_508, 0),
-    RB_BUILTIN_FUNCTION(14, ractor_local_value, ractor_local_value, 1),
-    RB_BUILTIN_FUNCTION(15, ractor_local_value_set, ractor_local_value_set, 2),
-    RB_BUILTIN_FUNCTION(16, ractor_local_value_store_if_absent, ractor_local_value_store_if_absent, 1),
-    RB_BUILTIN_FUNCTION(17, _bi564, builtin_inline_class_564, 0),
-    RB_BUILTIN_FUNCTION(18, _bi572, builtin_inline_class_572, 0),
-    RB_BUILTIN_FUNCTION(19, ractor_require, ractor_require, 1),
-    RB_BUILTIN_FUNCTION(20, _bi618, builtin_inline_class_618, 0),
-    RB_BUILTIN_FUNCTION(21, ractor_join, ractor_join, 0),
-    RB_BUILTIN_FUNCTION(22, ractor_value, ractor_value, 0),
-    RB_BUILTIN_FUNCTION(23, ractor_monitor, ractor_monitor, 1),
-    RB_BUILTIN_FUNCTION(24, ractor_unmonitor, ractor_unmonitor, 1),
-    RB_BUILTIN_FUNCTION(25, rb_builtin_shareable_proc, rb_builtin_shareable_proc, 1),
-    RB_BUILTIN_FUNCTION(26, rb_builtin_shareable_lambda, rb_builtin_shareable_lambda, 1),
-    RB_BUILTIN_FUNCTION(27, _bi809, builtin_inline_class_809, 0),
-    RB_BUILTIN_FUNCTION(28, _bi852, builtin_inline_class_852, 0),
-    RB_BUILTIN_FUNCTION(29, _bi879, builtin_inline_class_879, 0),
-    RB_BUILTIN_FUNCTION(30, _bi890, builtin_inline_class_890, 0),
-    RB_BUILTIN_FUNCTION(31, _bi900, builtin_inline_class_900, 0),
-    RB_BUILTIN_FUNCTION(32, _bi902, builtin_inline_class_902, 0),
+    RB_BUILTIN_FUNCTION(0, ractor_create, ractor_create, 4),
+    RB_BUILTIN_FUNCTION(1, _bi247, builtin_inline_class_247, 0),
+    RB_BUILTIN_FUNCTION(2, _bi262, builtin_inline_class_262, 0),
+    RB_BUILTIN_FUNCTION(3, ractor_select_internal, ractor_select_internal, 2),
+    RB_BUILTIN_FUNCTION(4, _bi400, builtin_inline_class_400, 0),
+    RB_BUILTIN_FUNCTION(5, _bi402, builtin_inline_class_402, 0),
+    RB_BUILTIN_FUNCTION(6, _bi404, builtin_inline_class_404, 0),
+    RB_BUILTIN_FUNCTION(7, _bi406, builtin_inline_class_406, 0),
+    RB_BUILTIN_FUNCTION(8, ractor_alive_p, ractor_alive_p, 0),
+    RB_BUILTIN_FUNCTION(9, _bi432, builtin_inline_class_432, 0),
+    RB_BUILTIN_FUNCTION(10, _bi463, builtin_inline_class_463, 0),
+    RB_BUILTIN_FUNCTION(11, _bi511, builtin_inline_class_511, 0),
+    RB_BUILTIN_FUNCTION(12, _bi515, builtin_inline_class_515, 0),
+    RB_BUILTIN_FUNCTION(13, ractor_local_value, ractor_local_value, 1),
+    RB_BUILTIN_FUNCTION(14, ractor_local_value_set, ractor_local_value_set, 2),
+    RB_BUILTIN_FUNCTION(15, ractor_local_value_store_if_absent, ractor_local_value_store_if_absent, 1),
+    RB_BUILTIN_FUNCTION(16, _bi571, builtin_inline_class_571, 0),
+    RB_BUILTIN_FUNCTION(17, _bi579, builtin_inline_class_579, 0),
+    RB_BUILTIN_FUNCTION(18, ractor_require, ractor_require, 1),
+    RB_BUILTIN_FUNCTION(19, _bi625, builtin_inline_class_625, 0),
+    RB_BUILTIN_FUNCTION(20, ractor_join, ractor_join, 0),
+    RB_BUILTIN_FUNCTION(21, ractor_value, ractor_value, 0),
+    RB_BUILTIN_FUNCTION(22, ractor_monitor, ractor_monitor, 1),
+    RB_BUILTIN_FUNCTION(23, ractor_unmonitor, ractor_unmonitor, 1),
+    RB_BUILTIN_FUNCTION(24, rb_builtin_shareable_proc, rb_builtin_shareable_proc, 2),
+    RB_BUILTIN_FUNCTION(25, rb_builtin_shareable_lambda, rb_builtin_shareable_lambda, 2),
+    RB_BUILTIN_FUNCTION(26, ractor_port_receive, ractor_port_receive, 1),
+    RB_BUILTIN_FUNCTION(27, ractor_port_send, ractor_port_send, 2),
+    RB_BUILTIN_FUNCTION(28, ractor_port_close, ractor_port_close, 0),
+    RB_BUILTIN_FUNCTION(29, ractor_port_closed_p, ractor_port_closed_p, 0),
+    RB_BUILTIN_FUNCTION(30, _bi901, builtin_inline_class_901, 0),
     RB_BUILTIN_FUNCTION(-1, NULL, NULL, 0),
   };
 
@@ -215,39 +166,37 @@ COMPILER_WARNING_PUSH
 #if GCC_VERSION_SINCE(5, 1, 0) || defined __clang__
 COMPILER_WARNING_ERROR(-Wincompatible-pointer-types)
 #endif
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_233);
   if (0) rb_builtin_function_check_arity4(ractor_create);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_247);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_262);
   if (0) rb_builtin_function_check_arity2(ractor_select_internal);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_400);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_401);
   if (0) rb_builtin_function_check_arity0(builtin_inline_class_402);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_403);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_404);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_406);
   if (0) rb_builtin_function_check_arity0(ractor_alive_p);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_431);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_462);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_504);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_508);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_432);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_463);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_511);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_515);
   if (0) rb_builtin_function_check_arity1(ractor_local_value);
   if (0) rb_builtin_function_check_arity2(ractor_local_value_set);
   if (0) rb_builtin_function_check_arity1(ractor_local_value_store_if_absent);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_564);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_572);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_571);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_579);
   if (0) rb_builtin_function_check_arity1(ractor_require);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_618);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_625);
   if (0) rb_builtin_function_check_arity0(ractor_join);
   if (0) rb_builtin_function_check_arity0(ractor_value);
   if (0) rb_builtin_function_check_arity1(ractor_monitor);
   if (0) rb_builtin_function_check_arity1(ractor_unmonitor);
-  if (0) rb_builtin_function_check_arity1(rb_builtin_shareable_proc);
-  if (0) rb_builtin_function_check_arity1(rb_builtin_shareable_lambda);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_809);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_852);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_879);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_890);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_900);
-  if (0) rb_builtin_function_check_arity0(builtin_inline_class_902);
+  if (0) rb_builtin_function_check_arity2(rb_builtin_shareable_proc);
+  if (0) rb_builtin_function_check_arity2(rb_builtin_shareable_lambda);
+  if (0) rb_builtin_function_check_arity1(ractor_port_receive);
+  if (0) rb_builtin_function_check_arity2(ractor_port_send);
+  if (0) rb_builtin_function_check_arity0(ractor_port_close);
+  if (0) rb_builtin_function_check_arity0(ractor_port_closed_p);
+  if (0) rb_builtin_function_check_arity0(builtin_inline_class_901);
 COMPILER_WARNING_POP
 
   // load

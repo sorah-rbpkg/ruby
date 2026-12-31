@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: securerandom 0.4.1 ruby lib
-# default: ./lib/securerandom.gemspec 1796694149.000000000
+# default: ./lib/securerandom.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "securerandom".freeze

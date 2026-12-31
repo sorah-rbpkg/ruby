@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: yaml 0.4.0 ruby lib
-# default: ./lib/yaml/yaml.gemspec 1796694149.000000000
+# default: ./lib/yaml/yaml.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "yaml".freeze

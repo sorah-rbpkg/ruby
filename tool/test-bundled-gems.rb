@@ -102,28 +102,6 @@ File.foreach("#{gem_dir}/bundled_gems") do |line|
 
   case gem
   when "rbs"
-    # json gem v3 removed JSON additions.
-    skip_test_files = %w[
-      test/stdlib/json/JSONBigDecimal_test.rb
-      test/stdlib/json/JSONComplex_test.rb
-      test/stdlib/json/JSONDateTime_test.rb
-      test/stdlib/json/JSONDate_test.rb
-      test/stdlib/json/JSONException_test.rb
-      test/stdlib/json/JSONOpenStruct_test.rb
-      test/stdlib/json/JSONRange_test.rb
-      test/stdlib/json/JSONRational_test.rb
-      test/stdlib/json/JSONRegexp_test.rb
-      test/stdlib/json/JSONSet_test.rb
-      test/stdlib/json/JSONStruct_test.rb
-      test/stdlib/json/JSONSymbol_test.rb
-      test/stdlib/json/JSONTime_test.rb
-    ]
-
-    skip_test_files.each do |file|
-      path = "#{gem_dir}/src/#{gem}/#{file}"
-      File.unlink(path) if File.exist?(path)
-    end
-
     rbs_skip_tests = [
       File.join(__dir__, "/rbs_skip_tests")
     ]
@@ -145,16 +123,10 @@ File.foreach("#{gem_dir}/bundled_gems") do |line|
   when "prism"
     # see BundledGem.build, which cannot use this task without rake-compiler
     test_command.insert(-2, "templates")
-    # The 2.1.0 release lacks the guard for differing node IDs between the
-    # bundled parser and the parser built into Ruby.
-    _, version, _, revision = line.split("#", 2).first.split
-    if version == "2.1.0" && !revision
-      test_command << 'TESTOPTS=--ignore-testcase=Prism::FindTest'
-    end
 
   when "debug"
     # needs pty
-    next unless /mswin|mingw/ =~ RUBY_PLATFORM
+    next if /mswin|mingw/ =~ RUBY_PLATFORM
 
     # Since debug gem requires debug.so in child processes without
     # activating the gem, we preset necessary paths in RUBYLIB

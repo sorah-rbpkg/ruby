@@ -232,7 +232,20 @@ module Ruby::Prism
       flags.anybits?(NodeFlags::NEWLINE)
     end
 
-    # Returns true if the node has the static literal flag set.
+    # Returns whether the parser identified a static literal. The node type
+    # determines what the parser knows at parse time.
+    #
+    # * For an integer such as `1`, the value itself is known.
+    # * For an array or hash, the entries can be precomputed. Each evaluation
+    #   still creates a fresh container. For example, `[1]` has the flag and
+    #   `[[1]]` does not, because the inner array must also be fresh.
+    # * A range has the flag when both endpoints are integers, nil, or omitted.
+    #   A range used as an array element or hash entry keeps the container's
+    #   flag clear.
+    # * For an interpolated string, symbol, or regexp, the flag describes the
+    #   contents. For example, `:"a#{"b"}"` has the flag because its text is
+    #   known. Ruby interns the symbol at evaluation time, so the enclosing
+    #   array in `[:"a#{"b"}"]` has the flag clear.
     #
     #: () -> bool
     def static_literal?
@@ -1429,6 +1442,9 @@ module Ruby::Prism
   end
 
   # Represents an array literal. This can be a regular array using brackets or a special array using % like %w or %i.
+  #
+  # When `static_literal?` is set, each evaluation can shallow-copy an array
+  # of precomputed elements.
   #
   # ```rb
   # [1, 2, 3]
@@ -11663,9 +11679,13 @@ module Ruby::Prism
   # ```rb
   # "foo #{bar}"
   #      ^^^^^^
+  #
   # ```
   #
   # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyAje2Jhcn0iCg)
+  # The `literal_content?` flag is set on `#{begin "a" end}`, which folds
+  # into the enclosing literal. A leading semicolon in `#{; "a"}` keeps
+  # the interpolation as a runtime expression.
   class EmbeddedStatementsNode < Node
     # @rbs @opening_loc: Location
     # @rbs @statements: StatementsNode?
@@ -11778,6 +11798,14 @@ module Ruby::Prism
 
     # :section:
 
+    # :category: Flags
+    # the interpolation contributes literal string content to the enclosing literal
+    #
+    #: () -> bool
+    def literal_content?
+      flags.anybits?(EmbeddedStatementsNodeFlags::LITERAL_CONTENT)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -11859,6 +11887,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(EmbeddedStatementsNode) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (statements === other.statements) &&
         (closing_loc.nil? == other.closing_loc.nil?)
@@ -15062,6 +15091,10 @@ module Ruby::Prism
   end
 
   # Represents a hash literal.
+  #
+  # When `static_literal?` is set, each evaluation can shallow-copy a hash
+  # of precomputed keys and values. Ruby freezes literal string keys, so
+  # `{"a" "b" => 1}` has the flag even when string literals are mutable.
   #
   # ```rb
   # { a => b }
@@ -19476,6 +19509,14 @@ module Ruby::Prism
       flags.anybits?(RegularExpressionFlags::FORCED_US_ASCII_ENCODING)
     end
 
+    # :category: Flags
+    # the regexp contains an embedded expression or variable
+    #
+    #: () -> bool
+    def contains_interpolation?
+      flags.anybits?(RegularExpressionFlags::CONTAINS_INTERPOLATION)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -19557,7 +19598,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedMatchLastLineNode) &&
-        ((flags & 8191) == (other.flags & 8191)) &&
+        ((flags & 16383) == (other.flags & 16383)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -19771,6 +19812,14 @@ module Ruby::Prism
       flags.anybits?(RegularExpressionFlags::FORCED_US_ASCII_ENCODING)
     end
 
+    # :category: Flags
+    # the regexp contains an embedded expression or variable
+    #
+    #: () -> bool
+    def contains_interpolation?
+      flags.anybits?(RegularExpressionFlags::CONTAINS_INTERPOLATION)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -19852,7 +19901,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedRegularExpressionNode) &&
-        ((flags & 8191) == (other.flags & 8191)) &&
+        ((flags & 16383) == (other.flags & 16383)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -19865,9 +19914,13 @@ module Ruby::Prism
   # ```rb
   # "foo #{bar} baz"
   # ^^^^^^^^^^^^^^^^
+  #
   # ```
   #
   # [Explore code sample](https://ruby.github.io/prism/playground.html#ImZvbyAje2Jhcn0gYmF6Igo)
+  # Adjacent literals such as `"a" "b"` have `literal_content?` set. In
+  # `"a#{"b"}"`, only the interpolation has the flag. Dedenting a squiggly
+  # heredoc can fold such an interpolation into the surrounding literal.
   class InterpolatedStringNode < Node
     # @rbs @opening_loc: Location?
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode | InterpolatedStringNode]
@@ -19994,6 +20047,14 @@ module Ruby::Prism
       flags.anybits?(InterpolatedStringNodeFlags::MUTABLE)
     end
 
+    # :category: Flags
+    # Ruby treats the entire string as a single string literal
+    #
+    #: () -> bool
+    def literal_content?
+      flags.anybits?(InterpolatedStringNodeFlags::LITERAL_CONTENT)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location | nil
@@ -20085,7 +20146,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedStringNode) &&
-        ((flags & 15) == (other.flags & 15)) &&
+        ((flags & 31) == (other.flags & 31)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -20211,6 +20272,14 @@ module Ruby::Prism
 
     # :section:
 
+    # :category: Flags
+    # the symbol contains an embedded expression or variable
+    #
+    #: () -> bool
+    def contains_interpolation?
+      flags.anybits?(InterpolatedSymbolNodeFlags::CONTAINS_INTERPOLATION)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location | nil
@@ -20302,6 +20371,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedSymbolNode) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -20314,9 +20384,12 @@ module Ruby::Prism
   # ```rb
   # `foo #{bar} baz`
   # ^^^^^^^^^^^^^^^^
+  #
   # ```
   #
   # [Explore code sample](https://ruby.github.io/prism/playground.html#YGZvbyAje2Jhcn0gYmF6YAo)
+  # The `literal_content?` flag describes the command text passed to
+  # backtick. The backtick call itself is evaluated at runtime.
   class InterpolatedXStringNode < Node
     # @rbs @opening_loc: Location
     # @rbs @parts: Array[StringNode | EmbeddedStatementsNode | EmbeddedVariableNode]
@@ -20427,6 +20500,14 @@ module Ruby::Prism
 
     # :section:
 
+    # :category: Flags
+    # Ruby treats the command text passed to backtick as a single string literal
+    #
+    #: () -> bool
+    def literal_content?
+      flags.anybits?(InterpolatedXStringNodeFlags::LITERAL_CONTENT)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -20508,6 +20589,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(InterpolatedXStringNode) &&
+        ((flags & 7) == (other.flags & 7)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (parts.length == other.parts.length) &&
         parts.zip(other.parts).all? { |left, right| left === right } &&
@@ -20858,11 +20940,19 @@ module Ruby::Prism
     # :section:
 
     # :category: Flags
-    # a keyword hash which only has `AssocNode` elements all with symbol keys, which means the elements can be treated as keyword arguments
+    # all entries are associations with literal symbol keys, including symbol text split by a heredoc
     #
     #: () -> bool
     def symbol_keys?
       flags.anybits?(KeywordHashNodeFlags::SYMBOL_KEYS)
+    end
+
+    # :category: Flags
+    # all entries are keyword splats
+    #
+    #: () -> bool
+    def contains_only_splats?
+      flags.anybits?(KeywordHashNodeFlags::CONTAINS_ONLY_SPLATS)
     end
 
     # :call-seq:
@@ -20882,7 +20972,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(KeywordHashNode) &&
-        ((flags & 7) == (other.flags & 7)) &&
+        ((flags & 15) == (other.flags & 15)) &&
         (elements.length == other.elements.length) &&
         elements.zip(other.elements).all? { |left, right| left === right }
     end
@@ -22838,6 +22928,14 @@ module Ruby::Prism
       flags.anybits?(RegularExpressionFlags::FORCED_US_ASCII_ENCODING)
     end
 
+    # :category: Flags
+    # the regexp contains an embedded expression or variable
+    #
+    #: () -> bool
+    def contains_interpolation?
+      flags.anybits?(RegularExpressionFlags::CONTAINS_INTERPOLATION)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -22951,7 +23049,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(MatchLastLineNode) &&
-        ((flags & 8191) == (other.flags & 8191)) &&
+        ((flags & 16383) == (other.flags & 16383)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -28319,6 +28417,14 @@ module Ruby::Prism
       flags.anybits?(RegularExpressionFlags::FORCED_US_ASCII_ENCODING)
     end
 
+    # :category: Flags
+    # the regexp contains an embedded expression or variable
+    #
+    #: () -> bool
+    def contains_interpolation?
+      flags.anybits?(RegularExpressionFlags::CONTAINS_INTERPOLATION)
+    end
+
     # :category: Locations
     # :call-seq:
     #   opening_loc -> Location
@@ -28432,7 +28538,7 @@ module Ruby::Prism
     #: (untyped other) -> boolish
     def ===(other) # :nodoc:
       other.is_a?(RegularExpressionNode) &&
-        ((flags & 8191) == (other.flags & 8191)) &&
+        ((flags & 16383) == (other.flags & 16383)) &&
         (opening_loc.nil? == other.opening_loc.nil?) &&
         (content_loc.nil? == other.content_loc.nil?) &&
         (closing_loc.nil? == other.closing_loc.nil?) &&
@@ -33806,6 +33912,12 @@ module Ruby::Prism
     IGNORE_VISIBILITY = 1 << 5
   end
 
+  # Flags for embedded statements nodes.
+  module EmbeddedStatementsNodeFlags
+    # the interpolation contributes literal string content to the enclosing literal
+    LITERAL_CONTENT = 1 << 2
+  end
+
   # Flags for nodes that have unescaped content.
   module EncodingFlags
     # internal bytes forced the encoding to UTF-8
@@ -33830,19 +33942,37 @@ module Ruby::Prism
     HEXADECIMAL = 1 << 5
   end
 
-  # Flags for interpolated string nodes that indicated mutability if they are also marked as literals.
+  # Flags for interpolated string nodes.
   module InterpolatedStringNodeFlags
     # frozen by virtue of a `frozen_string_literal: true` comment or `--enable-frozen-string-literal`; only for adjacent string literals like `'a' 'b'`
     FROZEN = 1 << 2
 
     # mutable by virtue of a `frozen_string_literal: false` comment or `--disable-frozen-string-literal`; only for adjacent string literals like `'a' 'b'`
     MUTABLE = 1 << 3
+
+    # Ruby treats the entire string as a single string literal
+    LITERAL_CONTENT = 1 << 4
+  end
+
+  # Flags for interpolated symbol nodes.
+  module InterpolatedSymbolNodeFlags
+    # the symbol contains an embedded expression or variable
+    CONTAINS_INTERPOLATION = 1 << 2
+  end
+
+  # Flags for interpolated xstring nodes.
+  module InterpolatedXStringNodeFlags
+    # Ruby treats the command text passed to backtick as a single string literal
+    LITERAL_CONTENT = 1 << 2
   end
 
   # Flags for keyword hash nodes.
   module KeywordHashNodeFlags
-    # a keyword hash which only has `AssocNode` elements all with symbol keys, which means the elements can be treated as keyword arguments
+    # all entries are associations with literal symbol keys, including symbol text split by a heredoc
     SYMBOL_KEYS = 1 << 2
+
+    # all entries are keyword splats
+    CONTAINS_ONLY_SPLATS = 1 << 3
   end
 
   # Flags for while and until loop nodes.
@@ -33903,6 +34033,9 @@ module Ruby::Prism
 
     # internal bytes forced the encoding to US-ASCII
     FORCED_US_ASCII_ENCODING = 1 << 12
+
+    # the regexp contains an embedded expression or variable
+    CONTAINS_INTERPOLATION = 1 << 13
   end
 
   # Flags for shareable constant nodes.
@@ -33959,8 +34092,7 @@ module Ruby::Prism
     # through tracepoint when compiled.
     NEWLINE = 1
 
-    # A flag to indicate that the value that the node represents is a value that
-    # can be determined at parse-time.
+    # Marks a static literal according to its node type. See Node#static_literal?.
     STATIC_LITERAL = 2
   end
 end

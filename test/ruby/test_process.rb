@@ -1357,6 +1357,20 @@ class TestProcess < Test::Unit::TestCase
     end
   end
 
+  def test_spawn_argument_with_newline
+    return unless windows?
+    [
+      ["line\nbreak"],
+      ["\nleading", "CC"],
+      ["trailing\n", "CC"],
+      ["\rleading", "\vleading", "\fleading"],
+      ["a\rb", "a\vb", "a\fb"],
+    ].each do |args|
+      out = IO.popen([EnvUtil.rubybin, "-e", "STDOUT.binmode; print Marshal.dump(ARGV)", *args], "rb", &:read)
+      assert_equal(args, Marshal.load(out))
+    end
+  end
+
   def test_argv_backslash_before_space
     return unless windows?
     [
@@ -1623,6 +1637,19 @@ class TestProcess < Test::Unit::TestCase
       s = run_in_child("exit 1")
       assert_predicate(s, :frozen?)
       assert(Ractor.shareable?(s), "a frozen Process::Status should be shareable")
+    end
+  end
+
+  def test_status_dup
+    with_tmpchdir do
+      s = run_in_child("exit 3")
+      [s.dup, s.clone].each do |c|
+        assert_equal(s.inspect, c.inspect)
+        assert_equal(s.pid, c.pid)
+        assert_equal(3, c.exitstatus)
+        assert_equal(false, c.success?)
+        assert_equal(s, c)
+      end
     end
   end
 
@@ -2932,6 +2959,14 @@ EOS
       assert_include(ObjectSpace.dump(obj), '"coderange":"unknown"')
       Process.warmup
       assert_include(ObjectSpace.dump(obj), '"coderange":"7bit"')
+    end;
+  end
+
+  def test_warmup_after_failed_string_new_with_capacity
+    assert_separately([], "#{<<~"begin;"}\n#{<<~'end;'}")
+    begin;
+      assert_raise(TypeError) { String.new(1, capacity: 4096) }
+      Process.warmup
     end;
   end
 

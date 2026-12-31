@@ -103,6 +103,36 @@ vm_call0_cc(rb_execution_context_t *ec, VALUE recv, ID id, int argc, const VALUE
     return vm_call0_body(ec, &calling, use_argv);
 }
 
+// rb_vm_call0() & vm_call0_cc() for rb_call_super(). The only difference is
+// VM_CALL_SUPER on the call info, so that further down we can tell the call is
+// a `super`.
+static VALUE
+vm_super_call0(rb_execution_context_t *ec, VALUE recv, ID id, int argc, const VALUE *argv, const rb_callable_method_entry_t *cme, int kw_splat)
+{
+    const struct rb_callcache cc = VM_CC_ON_STACK(Qundef, vm_call_general, {{ 0 }}, cme);
+    int flags = VM_CALL_SUPER | (kw_splat ? VM_CALL_KW_SPLAT : 0);
+    VALUE *use_argv = (VALUE *)argv;
+    VALUE av[2];
+
+    if (UNLIKELY(cme->def->type == VM_METHOD_TYPE_ISEQ && argc > VM_ARGC_STACK_MAX)) {
+        use_argv = vm_argv_ruby_array(av, argv, &flags, &argc, kw_splat);
+    }
+
+    struct rb_calling_info calling = {
+        .cd = &(struct rb_call_data) {
+            .ci = &VM_CI_ON_STACK(id, flags, argc, NULL),
+            .cc = NULL,
+        },
+        .cc = &cc,
+        .block_handler = vm_passed_block_handler(ec),
+        .recv = recv,
+        .argc = argc,
+        .kw_splat = kw_splat,
+    };
+
+    return vm_call0_body(ec, &calling, use_argv);
+}
+
 static VALUE
 vm_call0_cme(rb_execution_context_t *ec, struct rb_calling_info *calling, const VALUE *argv, const rb_callable_method_entry_t *cme)
 {
@@ -121,6 +151,10 @@ vm_call0_super(rb_execution_context_t *ec, struct rb_calling_info *calling, cons
 
         if (cme) {
             RUBY_VM_CHECK_INTS(ec);
+            // New `super` destination needs a `self` check.
+            if (vm_ci_flag(calling->cd->ci) & VM_CALL_SUPER) {
+                vm_super_check_self(calling->recv, cme);
+            }
             return vm_call0_cme(ec, calling, argv, cme);
         }
     }
@@ -217,21 +251,28 @@ vm_call0_body(rb_execution_context_t *ec, struct rb_calling_info *calling, const
                 *reg_cfp->sp++ = argv[i];
             }
 
-            const rb_iseq_t *iseq = def_iseq_ptr(vm_cc_cme(cc)->def);
-            const struct rb_iseq_constant_body *body = ISEQ_BODY(iseq);
+            const struct rb_iseq_constant_body *body = def_iseq_body(vm_cc_cme(cc)->def);
+            const struct rb_iseq_param_flags flags = iseq_param_flags(body);
             // A simple ISEQ given exactly its lead parameters needs no argument setup.
             // vm_callee_setup_arg() warns about an unused block, so leave that case to it.
-            if (rb_simple_iseq_p(iseq) && calling->argc == body->param.lead_num &&
+            if (simple_param_flags_p(flags) && calling->argc == iseq_param_lead_num(body) &&
                 !(vm_ci_flag(ci) & (VM_CALL_ARGS_SPLAT | VM_CALL_KW_SPLAT | VM_CALL_KWARG)) &&
                 !calling->kw_splat &&
-                (calling->block_handler == VM_BLOCK_HANDLER_NONE || body->param.flags.use_block)) {
-                vm_call_iseq_setup_2(ec, reg_cfp, calling, 0, body->param.size, body->local_table_size);
-            }
-            else if (body->param.flags.forwardable) {
-                vm_call_iseq_fwd_setup(ec, reg_cfp, calling);
+                (calling->block_handler == VM_BLOCK_HANDLER_NONE || flags.use_block)) {
+                vm_call_iseq_setup_2(ec, reg_cfp, calling, 0, iseq_param_size(body), body->local_table_size);
             }
             else {
-                vm_call_iseq_setup(ec, reg_cfp, calling);
+                // The cc can be from the global cc cache, which isn't keyed on argc: call
+                // sites with another argc may use the same cc. The argument setup stores a
+                // fastpath without an arity check in the cc, so give it a temporary one.
+                calling->cc = &VM_CC_ON_STACK(Qundef, vm_call_general, {{ 0 }}, vm_cc_cme(cc));
+
+                if (flags.forwardable) {
+                    vm_call_iseq_fwd_setup(ec, reg_cfp, calling);
+                }
+                else {
+                    vm_call_iseq_setup(ec, reg_cfp, calling);
+                }
             }
             VM_ENV_FLAGS_SET(ec->cfp->ep, VM_FRAME_FLAG_FINISH);
             return vm_exec(ec); // CHECK_INTS in this function
@@ -266,6 +307,10 @@ vm_call0_body(rb_execution_context_t *ec, struct rb_calling_info *calling, const
 
             if (cme->def->body.refined.orig_me) {
                 const rb_callable_method_entry_t *orig_cme = refined_method_callable_without_refinement(cme);
+                // The concrete `super` destination needs a `self` check.
+                if (vm_ci_flag(calling->cd->ci) & VM_CALL_SUPER) {
+                    vm_super_check_self(calling->recv, orig_cme);
+                }
                 return vm_call0_cme(ec, calling, argv, orig_cme);
             }
 
@@ -358,12 +403,16 @@ vm_call_super(rb_execution_context_t *ec, int argc, const VALUE *argv, int kw_sp
     klass = RCLASS_ORIGIN(me->defined_class);
     klass = RCLASS_SUPER(klass);
     id = me->def->original_id;
-    me = rb_callable_method_entry(klass, id);
+    me = klass ? rb_callable_method_entry(klass, id) : NULL;
 
     if (!me) {
         return method_missing(ec, recv, id, argc, argv, MISSING_SUPER, kw_splat);
     }
-    return rb_vm_call_kw(ec, recv, id, argc, argv, me, kw_splat);
+    // The counterpart of the check in vm_search_super_method(), for `super`
+    // from a method written in C. A method from a module could be running
+    // with any `self`, so check `self` against where we land.
+    vm_super_check_self(recv, me);
+    return vm_super_call0(ec, recv, id, argc, argv, me, kw_splat);
 }
 
 VALUE
@@ -1689,7 +1738,7 @@ rb_each(VALUE obj)
     return rb_call(obj, idEach, 0, 0, CALL_FCALL);
 }
 
-static VALUE eval_default_path = Qfalse;
+static VALUE eval_default_path;
 
 #define EVAL_LOCATION_MARK "eval at "
 #define EVAL_LOCATION_MARK_LEN (int)rb_strlen_lit(EVAL_LOCATION_MARK)
@@ -1704,10 +1753,6 @@ get_eval_default_path(void)
                                      location_path, location_lineno));
     }
 
-    if (!eval_default_path) {
-        eval_default_path = rb_fstring_lit("(eval)");
-        rb_vm_register_global_object(eval_default_path);
-    }
     return eval_default_path;
 }
 
@@ -1745,7 +1790,13 @@ pm_eval_make_iseq(VALUE src, VALUE fname, int line,
     }
 
     if (!UNDEF_P(fname)) {
-        if (!NIL_P(fname)) fname = rb_fstring(fname);
+        if (!NIL_P(fname)) {
+            fname = rb_fstring(fname);
+            if (!rb_enc_asciicompat(rb_enc_get(src))) {
+                rb_raise(rb_eArgError, "invalid source encoding");
+            }
+            StringValueCStr(fname);
+        }
     }
     else {
         fname = get_eval_default_path();
@@ -1757,11 +1808,12 @@ pm_eval_make_iseq(VALUE src, VALUE fname, int line,
     pm_options_line_set(result.options, line);
     result.node.coverage_enabled = coverage_enabled;
 
-    // Count scopes, one for each parent iseq, plus one for our local scope.
+    // Count the scopes visible from this binding, including its local frame.
     // Also total the byte lengths of every local name so that they can all be
     // copied into a single buffer.
     int scopes_count = 0;
     size_t names_size = 0;
+    const VALUE *ep = vm_block_ep(base_block);
 
     do {
         scopes_count++;
@@ -1771,7 +1823,9 @@ pm_eval_make_iseq(VALUE src, VALUE fname, int line,
             ID local = ISEQ_BODY(iseq)->local_table[local_index];
             if (rb_is_local_id(local)) names_size += RSTRING_LEN(rb_id2str(local));
         }
-    } while ((iseq = ISEQ_BODY(iseq)->parent_iseq));
+        if (VM_ENV_LOCAL_P(ep)) break;
+        ep = VM_ENV_PREV_EP(ep);
+    } while ((iseq = ISEQ_PARENT(iseq)));
     pm_options_scopes_init(result.options, scopes_count + 1);
 
     // Walk over the scope tree, adding known locals at the correct depths. The
@@ -1836,7 +1890,7 @@ pm_eval_make_iseq(VALUE src, VALUE fname, int line,
         }
 
         pm_options_scope_forwarding_set(options_scope, forwarding);
-        iseq = ISEQ_BODY(iseq)->parent_iseq;
+        iseq = ISEQ_PARENT(iseq);
 
         /* We need to GC guard the iseq because the code above malloc memory
          * which could trigger a GC. Since we only use ISEQ_BODY, the compiler
@@ -1915,7 +1969,7 @@ pm_eval_make_iseq(VALUE src, VALUE fname, int line,
 
         node->previous = parent_scope;
         node = parent_scope;
-        iseq = ISEQ_BODY(iseq)->parent_iseq;
+        iseq = ISEQ_PARENT(iseq);
     }
 
     if (names_buffer) SIZED_FREE_N(names_buffer, names_size);
@@ -2975,6 +3029,9 @@ rb_current_ifunc(void)
 void
 Init_vm_eval(void)
 {
+    eval_default_path = rb_fstring_lit("(eval)");
+    rb_vm_register_global_object(eval_default_path);
+
     rb_define_global_function("eval", rb_f_eval, -1);
     rb_define_global_function("local_variables", rb_f_local_variables, 0);
     rb_define_global_function("iterator?", rb_f_iterator_p, 0);

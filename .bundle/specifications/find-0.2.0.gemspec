@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: find 0.2.0 ruby lib
-# default: ./lib/find.gemspec 1796694149.000000000
+# default: ./lib/find.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "find".freeze

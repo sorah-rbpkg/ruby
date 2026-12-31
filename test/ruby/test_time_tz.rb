@@ -260,6 +260,16 @@ class TestTimeTZ < Test::Unit::TestCase
     }
   end if has_right_tz
 
+  def test_right_utc_fixoff_old_time
+    with_tz("right/UTC") {
+      assert_separately([], <<~'end;')
+        times = Array.new(100) { |i| Time.new(2026, 12, 8, 10, 0, i % 60, "+09:00") }
+        4.times { GC.start }
+        assert_equal([10] * times.size, times.map { |t| t.to_s; t.hour })
+      end;
+    }
+  end if has_right_tz
+
   def test_right_america_los_angeles
     with_tz(tz="right/America/Los_Angeles") {
       assert_time_constructor(tz, "2008-12-31 15:59:59 -0800", :local, [2008,12,31,15,59,59])
@@ -801,6 +811,29 @@ class TestTimeTZ::DummyTZ < Test::Unit::TestCase
     assert_equal(t1, t2)
   end
 
+  def test_tm_reinitialize
+    tm_class = nil
+    zone = Object.new
+    zone.define_singleton_method(:local_to_utc) {|t| tm_class = t.class; t}
+    zone.define_singleton_method(:utc_to_local) {|t| t}
+    Time.new(2000, 1, 1, 0, 0, 0, zone)
+    assert_not_nil(tm_class)
+
+    tm = tm_class.new(2000)
+    assert_raise(TypeError) { tm.send(:initialize, 1999) }
+    assert_equal(2000, tm.year)
+
+    tm = tm_class.new(2000).freeze
+    assert_raise(FrozenError) { tm.send(:initialize, 1999) }
+    assert_equal(2000, tm.year)
+
+    tm = tm_class.allocate
+    year = Object.new
+    year.define_singleton_method(:to_int) { tm.send(:initialize, 2000); 1999 }
+    assert_raise(TypeError) { tm.send(:initialize, year) }
+    assert_equal(2000, tm.year)
+  end
+
   def test_new_with_zone_name_to_str
     time_class = Class.new(TIME_CLASS) {def self.find_timezone(name); super(name.to_str); end}
     {"Africa/Ndjamena" => 3600, "Asia/Tokyo" => 9*3600}.each do |tzname, utc_offset|
@@ -810,6 +843,19 @@ class TestTimeTZ::DummyTZ < Test::Unit::TestCase
       assert_equal(time_class.utc(2018, 1, 1, 12) - utc_offset, t, tzname)
       assert_equal(utc_offset, t.utc_offset, tzname)
     end
+  end
+
+  def test_tm_new_utc
+    tm_class = nil
+    zone = Object.new
+    zone.define_singleton_method(:local_to_utc) {|t| tm_class = t.class; t}
+    zone.define_singleton_method(:utc_to_local) {|t| t}
+    Time.new(2000, 1, 1, 0, 0, 0, zone)
+    assert_not_nil(tm_class)
+    tm = tm_class.new(2000, 1, 1, 12)
+    assert_predicate(tm, :utc?)
+    assert_equal(0, tm.utc_offset)
+    assert_equal("2000-01-01 12:00:00 UTC", tm.inspect)
   end
 
   def test_strftime_zone_abbreviation

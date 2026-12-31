@@ -373,8 +373,8 @@ impl<'a> JITState<'a> {
     }
 
     /// Assume that objects of a given class will have no singleton class.
-    /// Return true if there has been no such singleton class since boot
-    /// and we can safely invalidate it.
+    /// Return false if a singleton class of `klass` already invalidated code assuming this,
+    /// to avoid an invalidation loop.
     pub fn assume_no_singleton_class(&mut self, asm: &mut Assembler, klass: VALUE) -> bool {
         if jit_ensure_block_entry_exit(self, asm).is_none() {
             return false; // out of space, give up
@@ -565,7 +565,7 @@ fn gen_counter_incr_without_pc(asm: &mut Assembler, counter: Counter) {
 
     if get_option!(gen_stats) {
         asm_comment!(asm, "increment counter {}", counter.get_name());
-        let ptr = get_counter_ptr(&counter.get_name());
+        let ptr = get_counter_ptr(counter.get_name());
         let ptr_reg = asm.load(Opnd::const_ptr(ptr as *const u8));
         let counter_opnd = Opnd::mem(64, ptr_reg, 0);
 
@@ -1416,9 +1416,11 @@ pub fn gen_single_block(
             gen_exit(jit.pc, &mut asm);
 
             // If this is the first instruction in the block, then
-            // the entry address is the address for block_entry_exit
+            // the entry address is the address for block_entry_exit.
             if insn_idx == jit.starting_insn_idx {
-                jit.block_entry_exit = Some(jit.output_ptr);
+                // The exit may already exist in case the codegen function
+                // takes an assumption then return None, e.g. with VM_CALL_TAILCALL.
+                let _ = jit.block_entry_exit.get_or_insert(jit.output_ptr);
             }
 
             break;
@@ -2845,7 +2847,7 @@ fn gen_checkkeyword(
 ) -> Option<CodegenStatus> {
     // When a keyword is unspecified past index 32, a hash will be used
     // instead. This can only happen in iseqs taking more than 32 keywords.
-    if unsafe { (*get_iseq_body_param_keyword(jit.iseq)).num >= VM_KW_SPECIFIED_BITS_MAX.try_into().unwrap() } {
+    if unsafe { get_iseq_body_param_kw_num(jit.iseq) >= VM_KW_SPECIFIED_BITS_MAX.try_into().unwrap() } {
         return None;
     }
 
@@ -3433,9 +3435,10 @@ fn gen_definedivar(
     if comptime_receiver.special_const_p() || comptime_receiver.shape_complex() || asm.ctx.get_chain_depth() >= GET_IVAR_MAX_DEPTH {
         // Fall back to calling rb_ivar_defined
 
-        // Save the PC and SP because the callee may allocate
+        // For a class owned by another Ractor, rb_ivar_defined waits for the owner, which
+        // can run interrupts and raise.
         // Note that this modifies REG_SP, which is why we do it first
-        jit_prepare_call_with_gc(jit, asm);
+        jit_prepare_non_leaf_call(jit, asm);
 
         // Call rb_ivar_defined(recv, ivar_name)
         let def_result = asm.ccall(rb_ivar_defined as *const u8, vec![recv, ivar_name.into()]);
@@ -7037,16 +7040,24 @@ fn gen_send_cfunc(
         passed_argc -= 1;
     }
 
-    // If the argument count doesn't match
-    if cfunc_argc >= 0 && cfunc_argc != passed_argc && flags & VM_CALL_ARGS_SPLAT == 0 {
-        gen_counter_incr(jit, asm, Counter::send_cfunc_argc_mismatch);
-        return None;
-    }
-
-    // Don't JIT functions that need C stack arguments for now
-    if cfunc_argc >= 0 && passed_argc + 1 > (C_ARG_OPNDS.len() as i32) {
-        gen_counter_incr(jit, asm, Counter::send_cfunc_toomany_args);
-        return None;
+    // Bail if definitely not passing what the C method expects.
+    {
+        let callee_argc = if flags & VM_CALL_ARGS_SPLAT != 0 {
+            // "Do we pass too many args even when the splat array is empty?"
+            // If let through, splat size is then dynamically checked below.
+            cfunc_argc.max(passed_argc - 1)
+        } else {
+            passed_argc
+        };
+        if cfunc_argc >= 0 && cfunc_argc != callee_argc {
+            gen_counter_incr(jit, asm, Counter::send_cfunc_argc_mismatch);
+            return None;
+        }
+        // Don't JIT functions that need C stack arguments for now. + 1 for self.
+        if cfunc_argc >= 0 && callee_argc + 1 > (C_ARG_OPNDS.len() as i32) {
+            gen_counter_incr(jit, asm, Counter::send_cfunc_toomany_args);
+            return None;
+        }
     }
 
     let mut block_arg_type = if block_arg {
@@ -7089,11 +7100,6 @@ fn gen_send_cfunc(
     // push_splat_args() does stack manipulation so we can no longer side exit
     if flags & VM_CALL_ARGS_SPLAT != 0 && cfunc_argc >= 0 {
         let required_args : u32 = (cfunc_argc as u32).saturating_sub(argc as u32 - 1);
-        // + 1 because we pass self
-        if required_args + 1 >= C_ARG_OPNDS.len() as u32 {
-            gen_counter_incr(jit, asm, Counter::send_cfunc_toomany_args);
-            return None;
-        }
 
         // We are going to assume that the splat fills
         // all the remaining arguments. So the number of args
@@ -8469,11 +8475,8 @@ fn gen_iseq_kw_call_checks(
     has_kwrest: bool,
     caller_kw_num: i32
 ) -> Option<()> {
-    // This struct represents the metadata about the callee-specified
-    // keyword parameters.
-    let keyword = unsafe { get_iseq_body_param_keyword(iseq) };
-    let keyword_num: usize = unsafe { (*keyword).num }.try_into().unwrap();
-    let keyword_required_num: usize = unsafe { (*keyword).required_num }.try_into().unwrap();
+    let keyword_num: usize = unsafe { get_iseq_body_param_kw_num(iseq) }.try_into().unwrap();
+    let keyword_required_num: usize = unsafe { get_iseq_body_param_kw_required_num(iseq) }.try_into().unwrap();
 
     let mut required_kwargs_filled = 0;
 
@@ -8493,7 +8496,7 @@ fn gen_iseq_kw_call_checks(
         let callee_kwargs = if keyword_num == 0 {
             &[]
         } else {
-            unsafe { slice::from_raw_parts((*keyword).table, keyword_num) }
+            unsafe { slice::from_raw_parts(get_iseq_body_param_keyword_table(iseq), keyword_num) }
         };
 
         // Here we're going to build up a list of the IDs that correspond to
@@ -8560,18 +8563,15 @@ fn gen_iseq_kw_call(
     let caller_keyword_len: usize = caller_keyword_len_i32.try_into().unwrap();
     let anon_kwrest = unsafe { rb_get_iseq_flags_anon_kwrest(iseq) && !get_iseq_flags_has_kw(iseq) };
 
-    // This struct represents the metadata about the callee-specified
-    // keyword parameters.
-    let keyword = unsafe { get_iseq_body_param_keyword(iseq) };
-
     asm_comment!(asm, "keyword args");
 
     // This is the list of keyword arguments that the callee specified
     // in its initial declaration.
-    let callee_kwargs = unsafe { (*keyword).table };
-    let callee_kw_count_i32: i32 = unsafe { (*keyword).num };
+    let callee_kwargs = unsafe { get_iseq_body_param_keyword_table(iseq) };
+    let callee_kw_count_i32: i32 = unsafe { get_iseq_body_param_kw_num(iseq) };
     let callee_kw_count: usize = callee_kw_count_i32.try_into().unwrap();
-    let keyword_required_num: usize = unsafe { (*keyword).required_num }.try_into().unwrap();
+    let keyword_required_num: usize = unsafe { get_iseq_body_param_kw_required_num(iseq) }.try_into().unwrap();
+    let default_values = unsafe { get_iseq_body_param_kw_default_values(iseq) };
 
     // Here we're going to build up a list of the IDs that correspond to
     // the caller-specified keyword arguments. If they're not in the
@@ -8736,7 +8736,7 @@ fn gen_iseq_kw_call(
     for kwarg_idx in keyword_required_num..callee_kw_count {
         if kwargs_order[kwarg_idx] != unsafe { callee_kwargs.add(kwarg_idx).read() } {
             let default_param_idx = kwarg_idx - keyword_required_num;
-            let mut default_value = unsafe { (*keyword).default_values.add(default_param_idx).read() };
+            let mut default_value = unsafe { default_values.add(default_param_idx).read() };
 
             if default_value == Qundef {
                 // Qundef means that this value is not constant and must be
@@ -10101,18 +10101,9 @@ fn gen_invokesuper_specialized(
         return None;
     }
 
-    // Ensure we haven't rebound this method onto an incompatible class.
-    // In the interpreter we try to avoid making this check by performing some
-    // cheaper calculations first, but since we specialize on the method entry
-    // and so only have to do this once at compile time this is fine to always
-    // check and side exit.
     let argc: i32 = unsafe { vm_ci_argc(ci) }.try_into().unwrap();
     // The receiver is below the arguments and the block argument, if any.
     let comptime_recv = jit.peek_at_stack(&asm.ctx, (argc + i32::from(block_arg)) as isize);
-    if unsafe { rb_obj_is_kind_of(comptime_recv, current_defined_class) } == VALUE(0) {
-        gen_counter_incr(jit, asm, Counter::invokesuper_defined_class_mismatch);
-        return None;
-    }
 
     // Don't compile `super` on objects with singleton class to avoid retaining the receiver.
     if VALUE(0) != unsafe { FL_TEST(comptime_recv.class_of(), VALUE(RUBY_FL_SINGLETON as usize)) } {
@@ -10135,6 +10126,43 @@ fn gen_invokesuper_specialized(
         return None;
     }
 
+    // The is-a check on `self` from vm_search_super_method().
+    // Knowing the method surrounding super and the landing
+    // method, whether a check is needed and the right hand
+    // side of the is-a are known at compile time.
+    let self_check_class = if current_defined_class.builtin_type() == RUBY_T_CLASS {
+        let in_method_body = VM_METHOD_TYPE_ISEQ == unsafe { get_cme_def_type(me) }
+            && jit.iseq == unsafe { get_def_iseq_ptr((*me).def) };
+        if in_method_body {
+            // `self` is the receiver of the method from a class.
+            None
+        } else {
+            // In a block. `self` could be anything.
+            Some(current_defined_class)
+        }
+    } else {
+        // `super` from a module. The requirement comes from where it lands.
+        let owner = unsafe { (*cme).owner };
+        if owner.builtin_type() == RUBY_T_CLASS {
+            Some(owner)
+        } else if unsafe { FL_TEST_RAW(owner, VALUE(RMODULE_IS_REFINEMENT.as_usize())) } != VALUE(0) {
+            // Because we reject `super` landing in refinement methods above,
+            // this part of the is-a check is not expected to be reached.
+            gen_counter_incr(jit, asm, Counter::invokesuper_refinement);
+            return None;
+        } else {
+            // Methods from a module run with any `self`.
+            None
+        }
+    };
+    if let Some(klass) = self_check_class {
+        // Let the interpreter raise.
+        if !unsafe { rb_obj_is_kind_of(comptime_recv, klass) }.test() {
+            gen_counter_incr(jit, asm, Counter::invokesuper_defined_class_mismatch);
+            return None;
+        }
+    }
+
     let cme_opnd = gen_get_running_cme_or_sentinal(jit, asm);
     asm.cmp(cme_opnd, VALUE::from(me).into());
     jit_chain_guard(
@@ -10144,6 +10172,16 @@ fn gen_invokesuper_specialized(
         SEND_MAX_DEPTH,
         Counter::guard_invokesuper_me_changed,
     );
+
+    if let Some(klass) = self_check_class {
+        // rb_obj_is_kind_of() can't raise, allocate, or call Ruby methods
+        // given a class on the right hand side.
+        asm_comment!(asm, "guard self is_a for super");
+        let self_opnd = Opnd::mem(64, CFP, RUBY_OFFSET_CFP_SELF);
+        let is_a = asm.ccall(rb_obj_is_kind_of as *const u8, vec![self_opnd, klass.into()]);
+        asm.cmp(is_a, Qfalse.into());
+        asm.je(Target::side_exit(Counter::guard_invokesuper_self_not_kind_of));
+    }
 
     // We need to assume that both our current method entry and the super
     // method entry we invoke remain stable
@@ -11082,6 +11120,10 @@ pub fn yjit_reg_method_codegen_fns() {
         reg_method_codegen(rb_cNilClass, "===", jit_rb_case_equal);
         reg_method_codegen(rb_cTrueClass, "===", jit_rb_case_equal);
         reg_method_codegen(rb_cFalseClass, "===", jit_rb_case_equal);
+
+        reg_method_codegen(rb_cNilClass, "==", jit_rb_obj_equal);
+        reg_method_codegen(rb_cTrueClass, "==", jit_rb_obj_equal);
+        reg_method_codegen(rb_cFalseClass, "==", jit_rb_obj_equal);
 
         reg_method_codegen(rb_cArray, "empty?", jit_rb_ary_empty_p);
         reg_method_codegen(rb_cArray, "length", jit_rb_ary_length);

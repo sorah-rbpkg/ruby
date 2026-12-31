@@ -1,0 +1,67 @@
+#!/usr/bin/env ruby
+
+require_relative '../lib/debug/config'
+ARGV << '--help' if ARGV.empty? && $stdin.tty?
+config, opt = *DEBUGGER__::Config::parse_argv(ARGV)
+
+# mode is not an actual configuration option
+# it's only used to carry the result of parse_argv here
+mode = config.delete(:mode)
+batch_option = config.delete(:batch_option)
+
+# Say so instead of ignoring options that -A does not use.
+# RUBY_DEBUG_BATCH in the environment is no option given to this rdbg: ignore it instead.
+if mode == :attach
+  unused = [('--break' if config[:breakpoints]&.any? { |cmd, _| cmd == 'break' }),
+            ('--catch' if config[:breakpoints]&.any? { |cmd, _| cmd == 'catch' }),
+            ('--batch' if batch_option)].compact
+  unless unused.empty?
+    abort "rdbg: -A (--attach) does not use #{unused.join(', ')}: give them to the debuggee instead."
+  end
+  config.delete(:batch)
+end
+
+case mode
+when :start
+  require 'rbconfig'
+
+  libpath = File.join(File.expand_path(File.dirname(__dir__)), 'lib/debug')
+  start_mode = config[:open] ? "open" : 'start'
+  cmd = config[:command] ? ARGV.shift : (ENV['RUBY'] || RbConfig.ruby)
+
+  begin
+    _, sopath = $:.resolve_feature_path('debug/debug.so')
+  rescue LoadError
+    # raises LoadError before 3.1 (2.7 and 3.0)
+  else
+    sopath = File.dirname(File.dirname(sopath)) if sopath
+  end
+  added = "-r #{libpath}/#{start_mode}"
+  added = "-I #{sopath} #{added}" if sopath
+  rubyopt = ENV['RUBYOPT']
+  env = ::DEBUGGER__::Config.config_to_env_hash(config)
+  if (bps = config[:breakpoints])
+    require 'shellwords'
+    env['RUBY_DEBUG_OPT'] = [ENV['RUBY_DEBUG_OPT'], Shellwords.join(bps.flat_map { |cmd, arg| ["--#{cmd}", arg] })].compact.join(' ')
+  end
+  env['RUBY_DEBUG_ADDED_RUBYOPT'] = added
+  env['RUBYOPT'] = "#{rubyopt} #{added}"
+
+  exec(env, cmd, *ARGV)
+
+when :attach
+  require_relative "../lib/debug/client"
+  ::DEBUGGER__::CONFIG.set_config(**config)
+
+  begin
+    if ARGV.empty? && config[:port]
+      DEBUGGER__::Client.new([config[:host], config[:port]].compact).connect
+    else
+      DEBUGGER__::Client.new(ARGV).connect
+    end
+  rescue DEBUGGER__::CommandLineOptionError
+    puts opt.help
+  end
+else
+  raise # assert
+end

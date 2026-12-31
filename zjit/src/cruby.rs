@@ -87,7 +87,7 @@ use std::convert::From;
 use std::ffi::{c_void, CString, CStr};
 use std::fmt::{Debug, Display, Formatter};
 use std::os::raw::{c_char, c_int, c_long, c_uint};
-use std::panic::{catch_unwind, UnwindSafe};
+use std::panic::{catch_unwind, AssertUnwindSafe, UnwindSafe};
 use std::ptr::NonNull;
 
 use crate::cast::IntoUsize;
@@ -104,6 +104,7 @@ pub type RedefinitionFlag = u32;
 #[allow(dead_code)]
 #[allow(non_snake_case)] // bindgen names bitfield raw accessors like `type__raw`
 #[allow(clippy::all)] // warning meant to help with reading; not useful for generated code
+#[allow(unknown_lints, unnecessary_transmutes)] // bindgen converts bool bitfields with transmute
 mod autogened {
     use super::*;
     // Textually include output from rust-bindgen as suggested by its user guide.
@@ -354,54 +355,11 @@ pub fn iseq_supports_jit_entry(iseq: IseqPtr) -> bool {
 
 /// Index of the local variable that has a rest parameter if any
 pub fn iseq_rest_param_idx(params: &IseqParameters) -> Option<i32> {
-    if params.flags.has_rest() != 0 {
+    if params.flags.has_rest() {
         Some(params.rest_start())
     } else {
         None
     }
-}
-
-/// Compute the index of a local variable from its slot index
-pub fn ep_offset_to_local_idx(iseq: IseqPtr, ep_offset: u32) -> usize {
-    // Layout illustration
-    // This is an array of VALUE
-    //                                           | VM_ENV_DATA_SIZE |
-    //                                           v                  v
-    // low addr <+-------+-------+-------+-------+------------------+
-    //           |local 0|local 1|  ...  |local n|       ....       |
-    //           +-------+-------+-------+-------+------------------+
-    //           ^       ^                       ^                  ^
-    //           +-------+---local_table_size----+         cfp->ep--+
-    //                   |                                          |
-    //                   +------------------ep_offset---------------+
-    //
-    // See usages of local_var_name() from iseq.c for similar calculation.
-
-    // Equivalent of iseq->body->local_table_size
-    let local_table_size: i32 = unsafe { get_iseq_body_local_table_size(iseq) }
-        .try_into()
-        .unwrap();
-    let op = (ep_offset - VM_ENV_DATA_SIZE) as i32;
-    let local_idx = local_table_size - op - 1;
-    assert!(local_idx >= 0 && local_idx < local_table_size);
-    local_idx.try_into().unwrap()
-}
-
-/// Inverse of ep_offset_to_local_idx(). See [`ep_offset_to_local_idx`] for details.
-pub fn local_idx_to_ep_offset(iseq: IseqPtr, local_idx: usize) -> i32 {
-    let local_size = unsafe { get_iseq_body_local_table_size(iseq) };
-    local_size_and_idx_to_ep_offset(local_size.to_usize(), local_idx)
-}
-
-/// Convert the number of locals and a local index to an offset from the EP
-pub fn local_size_and_idx_to_ep_offset(local_size: usize, local_idx: usize) -> i32 {
-    local_size as i32 - local_idx as i32 - 1 + VM_ENV_DATA_SIZE as i32
-}
-
-/// Convert the number of locals and a local index to an offset from the BP.
-/// We don't move the SP register after entry, so we often use SP as BP.
-pub fn local_size_and_idx_to_bp_offset(local_size: usize, local_idx: usize) -> i32 {
-    local_size_and_idx_to_ep_offset(local_size, local_idx) + 1
 }
 
 /// Iterate over all existing ISEQs
@@ -795,12 +753,11 @@ impl VALUE {
     }
 }
 
-pub type IseqParameters = rb_iseq_constant_body_rb_iseq_parameters;
+pub type IseqParameters = rb_iseq_parameters;
 
-/// How a block iseq refers to a variable in an enclosing scope, as recorded in
-/// `ISEQ_BODY(blockiseq)->outer_variables`. `compile.c` aggregates accesses from
-/// nested blocks up the chain, and the same table backs `Ractor.shareable_proc`'s
-/// isolation checks.
+/// How a block iseq refers to a variable in an enclosing scope, as found by
+/// `rb_iseq_outer_variables()`, which also looks into nested blocks and backs
+/// `Ractor.shareable_proc`'s isolation checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OuterLocalAccess {
     /// The variable is read but never assigned to.
@@ -809,54 +766,43 @@ pub enum OuterLocalAccess {
     ReadWrite,
 }
 
-/// Wrapper over an iseq's `outer_variables` table, which describes
+/// Table returned by `rb_iseq_outer_variables()`, which describes
 /// how a block iseq refers to a variable in an enclosing scope.
-#[derive(Clone, Copy)]
-pub struct OuterVariables(Option<NonNull<rb_id_table>>);
+pub struct OuterVariables(rb_id_table);
+
+impl Drop for OuterVariables {
+    fn drop(&mut self) {
+        unsafe { rb_id_table_free_items(&mut self.0) };
+    }
+}
 
 impl OuterVariables {
     /// Look up how the enclosing-scope local `id` is accessed by the iseq (or any
     /// iseq nested within it). Returns `None` when the variable isn't referenced.
-    pub fn local_access(self, id: ID) -> Option<OuterLocalAccess> {
-        let table = self.0?;
-        let mut write = Qfalse;
+    pub fn local_access(&self, id: ID) -> Option<OuterLocalAccess> {
+        let mut write = VALUE(0);
+        // rb_id_table_lookup() takes a mutable pointer but doesn't write through it.
+        let table = (&raw const self.0).cast_mut();
         // Non-zero return means there's a table entry, i.e. the variable is referenced.
-        if unsafe { rb_id_table_lookup(table.as_ptr(), id, &mut write) } == 0 {
+        if unsafe { rb_id_table_lookup(table, id, &mut write) } == 0 {
             return None;
         }
-        // Truthy means write
-        Some(if write.test() { OuterLocalAccess::ReadWrite } else { OuterLocalAccess::ReadOnly })
+        // Non-zero means write
+        Some(if write != VALUE(0) { OuterLocalAccess::ReadWrite } else { OuterLocalAccess::ReadOnly })
     }
 }
 
 /// Extension trait to enable method calls on [`IseqPtr`]
 pub trait IseqAccess {
-    unsafe fn params<'a>(self) -> &'a IseqParameters;
+    unsafe fn params(self) -> IseqParameters;
+    unsafe fn opt_table_slice(self) -> &'static [VALUE];
     unsafe fn outer_variables(self) -> OuterVariables;
 }
 
 impl IseqAccess for IseqPtr {
     /// Get a description of the ISEQ's signature. Analogous to `ISEQ_BODY(iseq)->param` in C.
-    unsafe fn params<'a>(self) -> &'a IseqParameters {
-        unsafe { &*((*self).body.byte_add(ISEQ_BODY_OFFSET_PARAM.to_usize()) as *const IseqParameters) }
-    }
-
-    /// The iseq's `outer_variables` table. See [`OuterVariables`].
-    unsafe fn outer_variables(self) -> OuterVariables {
-        let field = unsafe { (*self).body.byte_add(ISEQ_BODY_OFFSET_OUTER_VARIABLES.to_usize()) } as *const *mut rb_id_table;
-        OuterVariables(NonNull::new(unsafe { *field }))
-    }
-}
-
-impl IseqParameters {
-    /// `rb_iseq_param_rest_start(const struct rb_iseq_constant_body *body)`.
-    pub fn rest_start(&self) -> i32 {
-        self.lead_num + self.opt_num
-    }
-
-    /// `rb_iseq_param_post_start(const struct rb_iseq_constant_body *body)`.
-    pub fn post_start(&self) -> i32 {
-        self.rest_start() + self.flags.has_rest() as i32
+    unsafe fn params(self) -> IseqParameters {
+        unsafe { rb_zjit_iseq_params(self) }
     }
 
     /// The `opt_table` is a mapping where `opt_table[number_of_optional_parameters_filled]`
@@ -864,15 +810,33 @@ impl IseqParameters {
     /// This method gives over the table that additionally works when `opt_num==0`,
     /// when the table is stored as `NULL` and implicit.
     /// The table stores the indexes as raw VALUE integers; they are not tagged as fixnum.
-    pub fn opt_table_slice(&self) -> &[VALUE] {
-        let opt_num: usize = self.opt_num.try_into().expect("ISeq opt_num should always >=0");
+    /// The slice is only valid while the ISEQ is alive.
+    unsafe fn opt_table_slice(self) -> &'static [VALUE] {
+        let opt_num: usize = unsafe { rb_get_iseq_body_param_opt_num(self) }.try_into().expect("ISeq opt_num should always >=0");
         if opt_num > 0 {
             // The table has size=opt_num+1 because opt_table[opt_num] is valid (all optionals filled)
-            unsafe { std::slice::from_raw_parts(self.opt_table, opt_num + 1) }
+            unsafe { std::slice::from_raw_parts(rb_get_iseq_body_param_opt_table(self), opt_num + 1) }
         } else {
             // The ISeq entry point is index 0 when there are no optional parameters
             &[VALUE(0)]
         }
+    }
+
+    /// Scan the iseq and its children for outer variable accesses. See [`OuterVariables`].
+    unsafe fn outer_variables(self) -> OuterVariables {
+        OuterVariables(unsafe { rb_iseq_outer_variables(self) })
+    }
+}
+
+impl IseqParameters {
+    /// `iseq_param_rest_start(const struct rb_iseq_constant_body *body)`.
+    pub fn rest_start(&self) -> i32 {
+        self.lead_num + self.opt_num
+    }
+
+    /// `iseq_param_post_start(const struct rb_iseq_constant_body *body)`.
+    pub fn post_start(&self) -> i32 {
+        self.rest_start() + self.flags.has_rest() as i32
     }
 }
 
@@ -904,6 +868,12 @@ impl From<*const rb_callable_method_entry_t> for VALUE {
 impl From<*const rb_callinfo> for VALUE {
     fn from(ci: *const rb_callinfo) -> Self {
         VALUE(ci as usize)
+    }
+}
+
+impl From<NonNull<rb_cref_t>> for VALUE {
+    fn from(cref: NonNull<rb_cref_t>) -> Self {
+        VALUE(cref.as_ptr() as usize)
     }
 }
 
@@ -1127,6 +1097,21 @@ pub fn with_vm_lock<F, R>(loc: SourceLocation, func: F) -> R
 where
     F: FnOnce() -> R + UnwindSafe,
 {
+    with_vm_lock_impl(loc, true, func)
+}
+
+/// Like [with_vm_lock], but leaves the GC enabled. `func` must not allocate on the Ruby heap.
+pub fn with_vm_lock_no_gc_disable<F, R>(loc: SourceLocation, func: F) -> R
+where
+    F: FnOnce() -> R + UnwindSafe,
+{
+    with_vm_lock_impl(loc, false, func)
+}
+
+fn with_vm_lock_impl<F, R>(loc: SourceLocation, disable_gc: bool, func: F) -> R
+where
+    F: FnOnce() -> R + UnwindSafe,
+{
     let file = loc.file.as_ptr();
     let line = loc.line;
     let mut recursive_lock_level: c_uint = 0;
@@ -1139,7 +1124,10 @@ where
     //   2. If we yield to the GC while compiling, it re-enters our mark and update functions.
     //      This breaks `&mut` exclusivity since mark functions derive fresh `&mut` from statics
     //      while there is a stack frame below it that has an overlapping `&mut`. That's UB.
-    let gc_disabled_pre_call = unsafe { rb_gc_disable() }.test();
+    let gc_disabled_pre_call = !disable_gc || unsafe { rb_gc_disable() }.test();
+
+    #[cfg(debug_assertions)]
+    let gc_count = (!disable_gc).then(|| unsafe { rb_gc_count() });
 
     let ret = match catch_unwind(func) {
         Ok(result) => result,
@@ -1159,12 +1147,133 @@ where
         }
     };
 
+    #[cfg(debug_assertions)]
+    let gc_count_after = (!disable_gc).then(|| unsafe { rb_gc_count() });
+
     unsafe {
         if !gc_disabled_pre_call {
             rb_gc_enable();
         }
         rb_jit_vm_unlock(&mut recursive_lock_level, file, line);
     };
+
+    #[cfg(debug_assertions)]
+    if let (Some(before), Some(after)) = (gc_count, gc_count_after) {
+        assert_eq!(before, after, "GC must not run in with_vm_lock_no_gc_disable at {loc:?}");
+    }
+
+    ret
+}
+
+/// The VM lock held while running [with_vm_lock_lazy_barrier]'s closure.
+pub struct VmLock {
+    barrier: bool,
+    gc_disabled: bool,
+    gc_was_disabled: bool,
+    #[cfg(debug_assertions)]
+    gc_count: usize,
+}
+
+impl VmLock {
+    #[cfg(debug_assertions)]
+    fn assert_no_gc(&self, msg: &str) {
+        assert_eq!(self.gc_count, unsafe { rb_gc_count() }, "{msg}");
+    }
+
+    #[cfg(not(debug_assertions))]
+    fn assert_no_gc(&self, _msg: &str) {}
+
+    #[cfg(debug_assertions)]
+    fn reset_gc_count(&mut self) {
+        self.gc_count = unsafe { rb_gc_count() };
+    }
+
+    #[cfg(not(debug_assertions))]
+    fn reset_gc_count(&mut self) {}
+
+    /// Return true if [VmLock::barrier] has already been taken under this lock.
+    pub fn has_barrier(&self) -> bool {
+        self.barrier
+    }
+
+    /// Stop other Ractors so code can be patched or classes read safely. Releases the VM lock
+    /// while waiting for them, so recheck anything read under it before this call.
+    pub fn barrier(&mut self) {
+        if !self.barrier {
+            self.assert_no_gc("GC must not run under VM lock before barrier");
+            unsafe { rb_vm_barrier() };
+            self.barrier = true;
+            self.reset_gc_count();
+        }
+    }
+
+    /// Disable GC until the VM lock is released, as [with_vm_lock] does.
+    /// Disabling GC finishes lazy sweeping, so call only when compiling or allocating Ruby objects.
+    pub fn disable_gc(&mut self) {
+        if !self.gc_disabled {
+            self.gc_was_disabled = unsafe { rb_gc_disable() }.test();
+            self.gc_disabled = true;
+        }
+    }
+
+    /// Stop other Ractors and disable GC, as [with_vm_lock] does.
+    pub fn barrier_and_disable_gc(&mut self) {
+        self.barrier();
+        self.disable_gc();
+    }
+}
+
+/// Acquire the VM lock without stopping other Ractors and run `func`. Enough to read or
+/// update [crate::invariants::Invariants], whose writers all hold the VM lock; `func` must
+/// call [VmLock::barrier] before patching code, and [VmLock::disable_gc] (or
+/// [VmLock::barrier_and_disable_gc]) before compiling or allocating Ruby objects.
+pub fn with_vm_lock_lazy_barrier<F, R>(loc: SourceLocation, func: F) -> R
+where
+    F: FnOnce(&mut VmLock) -> R,
+{
+    let file = loc.file.as_ptr();
+    let line = loc.line;
+    let mut recursive_lock_level: c_uint = 0;
+
+    unsafe { rb_jit_vm_lock(&mut recursive_lock_level, file, line) };
+    let mut lock = VmLock {
+        barrier: false,
+        gc_disabled: false,
+        gc_was_disabled: false,
+        #[cfg(debug_assertions)]
+        gc_count: unsafe { rb_gc_count() },
+    };
+
+    let ret = match catch_unwind(AssertUnwindSafe(|| func(&mut lock))) {
+        Ok(result) => result,
+        Err(_) => {
+            // Theoretically we can recover from some of these panics,
+            // but it's too late if the unwind reaches here.
+
+            let _ = catch_unwind(|| {
+                // IO functions can panic too.
+                eprintln!(
+                    "ZJIT panicked while holding VM lock acquired at {}:{}. Aborting...",
+                    loc.file.to_string_lossy(),
+                    line,
+                );
+            });
+            std::process::abort();
+        }
+    };
+
+    #[cfg(debug_assertions)]
+    let gc_count_after = unsafe { rb_gc_count() };
+
+    unsafe {
+        if lock.gc_disabled && !lock.gc_was_disabled {
+            rb_gc_enable();
+        }
+        rb_jit_vm_unlock(&mut recursive_lock_level, file, line);
+    }
+
+    #[cfg(debug_assertions)]
+    assert_eq!(lock.gc_count, gc_count_after, "GC must not run in with_vm_lock_lazy_barrier at {loc:?}");
 
     ret
 }
@@ -1264,16 +1373,6 @@ mod manual_defs {
 
     pub const RUBY_OFFSET_RSTRING_AS_HEAP_PTR: i32 = 24; // struct RString, subfield "as.heap.ptr"
     pub const RUBY_OFFSET_RSTRING_AS_ARY: i32 = 24; // struct RString, subfield "as.embed.ary"
-
-    // Constants from rb_control_frame_t vm_core.h
-    pub const RUBY_OFFSET_CFP_PC: i32 = 0;
-    pub const RUBY_OFFSET_CFP_SP: i32 = 8;
-    pub const RUBY_OFFSET_CFP_ISEQ: i32 = 16;
-    pub const RUBY_OFFSET_CFP_SELF: i32 = 24;
-    pub const RUBY_OFFSET_CFP_EP: i32 = 32;
-    pub const RUBY_OFFSET_CFP_BLOCK_CODE: i32 = 40;
-    pub const RUBY_OFFSET_CFP_JIT_RETURN: i32 = 48;
-    pub const RUBY_SIZEOF_CONTROL_FRAME: usize = 56;
 
     // Constants from rb_thread_t in vm_core.h
     pub const RUBY_OFFSET_THREAD_SELF: i32 = 16;
@@ -1746,37 +1845,6 @@ pub fn class_has_leaf_allocator(class: VALUE) -> bool {
     unsafe { rb_zjit_class_has_default_allocator(class) }
 }
 
-/// Whether a method ISEQ defined on `owner` is guaranteed to run with a `self`
-/// that is a heap (non-immediate) object.
-///
-/// True only for plain `def` methods (`ISEQ_TYPE_METHOD`) defined on a normal,
-/// initialized, non-singleton class that uses the default allocator
-/// (`rb_class_allocate_instance`). The receiver of such a method is always
-/// `kind_of?` the owner, and no user class with the default allocator can be
-/// inserted into the ancestry of an immediate, so `self` cannot be an immediate.
-///
-/// The default-allocator check alone is not sufficient: `Object`, `BasicObject`,
-/// and `Numeric` use the default allocator yet are ancestors of immediates (e.g.
-/// `Integer`). Every such class is also an ancestor of `Integer`, so a single
-/// `rb_obj_is_kind_of(<a fixnum>, owner)` check rules all of them out.
-///
-/// Returns `false` conservatively for anything that doesn't clearly qualify
-/// (modules, singleton classes, custom allocators, non-`def` ISEQs, etc.).
-pub fn iseq_self_is_heap_object(iseq: IseqPtr, owner: VALUE) -> bool {
-    if unsafe { rb_get_iseq_body_type(iseq) } != ISEQ_TYPE_METHOD { return false; }
-    if !unsafe { RB_TYPE_P(owner, RUBY_T_CLASS) } { return false; }
-    // Check non-singleton before reading the allocator (reading it otherwise
-    // aborts).
-    // TODO(max): Determine if we can loosen this to allow methods defined on singleton classes.
-    if unsafe { rb_zjit_singleton_class_p(owner) } { return false; }
-    if !unsafe { rb_zjit_class_has_default_allocator(owner) } { return false; }
-    // Exclude Object/BasicObject/Numeric and friends: classes that use the default
-    // allocator but sit above an immediate class in the ancestry chain. They are
-    // all ancestors of Integer, so this single check covers every immediate type.
-    if unsafe { rb_obj_is_kind_of(VALUE::fixnum_from_usize(0), owner) }.test() { return false; }
-    true
-}
-
 /// Interned ID values for Ruby symbols and method names.
 /// See [type@crate::cruby::ID] and usages outside of ZJIT.
 pub(crate) mod ids {
@@ -1843,6 +1911,7 @@ pub(crate) mod ids {
         name: rb_mod_name
         name: RUBY_FL_FREEZE
         name: RUBY_ELTS_SHARED
+        name: STR_DEPENDANT_MASK
         name: U8
         name: u16
         name: U16

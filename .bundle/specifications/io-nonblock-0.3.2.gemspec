@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: io-nonblock 0.3.2 ruby lib
-# default: ./ext/io/nonblock/io-nonblock.gemspec 1796694149.000000000
+# default: ./ext/io/nonblock/io-nonblock.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "io-nonblock".freeze
