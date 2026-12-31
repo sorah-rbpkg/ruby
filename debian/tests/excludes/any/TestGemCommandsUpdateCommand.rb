@@ -15,3 +15,8 @@ exclude :test_execute_system_when_latest_does_not_support_your_ruby_but_previous
 exclude :test_execute_system_cooldown, "gem update --system was disabled by rubygems-integration"
 exclude :test_execute_system_silent_passed_to_setuprb, "gem update --system was disabled by rubygems-integration"
 exclude :test_execute_system_with_disabled_update, "gem update --system was disabled by rubygems-integration"
+exclude :test_explain_system_at_latest, "gem update --system was disabled by rubygems-integration"
+exclude :test_explain_system_with_compatible_older_updater, "gem update --system was disabled by rubygems-integration"
+exclude :test_explain_system_with_cooldown, "gem update --system was disabled by rubygems-integration"
+exclude :test_explain_system_with_installed_updater, "gem update --system was disabled by rubygems-integration"
+exclude :test_explain_system_with_unavailable_version, "gem update --system was disabled by rubygems-integration"
