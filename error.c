@@ -2119,7 +2119,7 @@ rb_check_backtrace(VALUE bt)
  *      # hiding the parts of the backtrace related to the internals
  *      # of the "json" library
  *
- *      # The error has both #backtace and #backtrace_locations set
+ *      # The error has both #backtrace and #backtrace_locations set
  *      # consistently:
  *      begin
  *        parse_payload('{"wrong: "json"')
@@ -2653,6 +2653,10 @@ name_err_mesg_init_copy(VALUE obj1, VALUE obj2)
     name_error_message_t *ptr1, *ptr2;
     TypedData_Get_Struct(obj1, name_error_message_t, &name_err_mesg_data_type, ptr1);
     TypedData_Get_Struct(obj2, name_error_message_t, &name_err_mesg_data_type, ptr2);
+
+    if (!NIL_P(ptr1->mesg)) {
+        rb_raise(rb_eTypeError, "already initialized %"PRIsVALUE, rb_obj_class(obj1));
+    }
 
     RB_OBJ_WRITE(obj1, &ptr1->mesg, ptr2->mesg);
     RB_OBJ_WRITE(obj1, &ptr1->recv, ptr2->recv);
@@ -3536,6 +3540,13 @@ syserr_eqq(VALUE self, VALUE exc)
  */
 
 /*
+ *  Document-class: AbstractMethodError
+ *
+ *  Raised when an abstract method is called without being implemented
+ *  by a subclass.
+ */
+
+/*
  *  Document-class: NameError
  *
  *  Raised when a given name is invalid or undefined.
@@ -3825,6 +3836,7 @@ Init_Exception(void)
     rb_attr(rb_eLoadError, path, TRUE, FALSE, FALSE);
 
     rb_eNotImpError = rb_define_class("NotImplementedError", rb_eScriptError);
+    rb_define_class("AbstractMethodError", rb_eScriptError);
 
     rb_eNameError     = rb_define_class("NameError", rb_eStandardError);
     rb_define_method(rb_eNameError, "initialize", name_err_initialize, -1);

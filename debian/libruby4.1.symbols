@@ -853,8 +853,6 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gc_verify_shareable@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_barrier@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_each_objspace@Base 4.1.0~preview1-0nkmi1
- rb_gc_vm_generic_fields_drain_dead@Base 4.1.0~preview1-0nkmi1
- rb_gc_vm_generic_fields_mark_foreach@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_lock@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_lock_no_barrier@Base 4.1.0~preview1-0nkmi1
  rb_gc_vm_ractor_count@Base 4.1.0~preview1-0nkmi1
@@ -894,7 +892,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_gvar_var_marker@Base 4.1.0~preview1-0nkmi1
  rb_gvar_var_setter@Base 4.1.0~preview1-0nkmi1
  rb_hash@Base 4.1.0~preview1-0nkmi1
- rb_hash_alloc_capa@Base 4.1.0~preview2-0nkmi1
+ rb_hash_alloc_with_capacity_estimate@Base 4.1.0-0nkmi1
  rb_hash_aref@Base 4.1.0~preview1-0nkmi1
  rb_hash_aset@Base 4.1.0~preview1-0nkmi1
  rb_hash_bulk_insert@Base 4.1.0~preview1-0nkmi1
@@ -1042,18 +1040,25 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseq_absolute_path@Base 4.1.0~preview1-0nkmi1
  rb_iseq_base_label@Base 4.1.0~preview1-0nkmi1
  rb_iseq_build_from_ary@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_check_weakly_referenced@Base 4.1.0-0nkmi1
  rb_iseq_code_location@Base 4.1.0~preview1-0nkmi1
  rb_iseq_compile_callback@Base 4.1.0~preview1-0nkmi1
  rb_iseq_compile_node@Base 4.1.0~preview1-0nkmi1
  rb_iseq_constant_body_alloc@Base 4.1.0~preview1-0nkmi1
  rb_iseq_coverage@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_declare_weak_iseq_holder@Base 4.1.0-0nkmi1
  rb_iseq_defined_string@Base 4.1.0~preview1-0nkmi1
  rb_iseq_disasm@Base 4.1.0~preview1-0nkmi1
  rb_iseq_disasm_insn@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_encoded_add_mark_bits@Base 4.1.0-0nkmi1
+ rb_iseq_encoded_alloc@Base 4.1.0-0nkmi1
+ rb_iseq_encoded_free@Base 4.1.0-0nkmi1
  rb_iseq_eval@Base 4.1.0~preview1-0nkmi1
  rb_iseq_eval_main@Base 4.1.0~preview1-0nkmi1
  rb_iseq_events@Base 4.1.0~preview2-0nkmi1
  rb_iseq_first_lineno@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_freed_local_label@Base 4.1.0-0nkmi1
+ rb_iseq_freed_root@Base 4.1.0-0nkmi1
  rb_iseq_from_eval_p@Base 4.1.0~preview1-0nkmi1
  rb_iseq_insn_info_at@Base 4.1.0~preview2-0nkmi1
  rb_iseq_insn_info_setup@Base 4.1.0~preview2-0nkmi1
@@ -1061,6 +1066,8 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseq_line_no@Base 4.1.0~preview1-0nkmi1
  rb_iseq_load@Base 4.1.0~preview1-0nkmi1
  rb_iseq_load_from_binary@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_local_table_alloc@Base 4.1.0-0nkmi1
+ rb_iseq_local_table_reserve_kw_default_values@Base 4.1.0-0nkmi1
  rb_iseq_local_variables@Base 4.1.0~preview1-0nkmi1
  rb_iseq_mark_and_move_insn_storage@Base 4.1.0~preview1-0nkmi1
  rb_iseq_method_name@Base 4.1.0~preview1-0nkmi1
@@ -1072,6 +1079,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_iseq_new_with_opt@Base 4.1.0~preview1-0nkmi1
  rb_iseq_node_id@Base 4.1.0~preview1-0nkmi1
  rb_iseq_original_iseq@Base 4.1.0~preview1-0nkmi1
+ rb_iseq_outer_variables@Base 4.1.0-0nkmi1
  rb_iseq_parameters@Base 4.1.0~preview1-0nkmi1
  rb_iseq_path@Base 4.1.0~preview1-0nkmi1
  rb_iseq_previous_lineno@Base 4.1.0~preview2-0nkmi1
@@ -1092,6 +1100,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_ivar_get@Base 4.1.0~preview1-0nkmi1
  rb_ivar_set@Base 4.1.0~preview1-0nkmi1
  rb_jit_call_threshold@Base 4.1.0~preview1-0nkmi1
+ rb_jit_iseq_entry_calls@Base 4.1.0-0nkmi1
  rb_jump_tag@Base 4.1.0~preview1-0nkmi1
  rb_keyword_given_p@Base 4.1.0~preview1-0nkmi1
  rb_last_status_get@Base 4.1.0~preview1-0nkmi1
@@ -1606,6 +1615,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_str_intern@Base 4.1.0~preview1-0nkmi1
  rb_str_length@Base 4.1.0~preview1-0nkmi1
  rb_str_locktmp@Base 4.1.0~preview1-0nkmi1
+ rb_str_make_heap@Base 4.1.0-0nkmi1
  rb_str_modify@Base 4.1.0~preview1-0nkmi1
  rb_str_modify_expand@Base 4.1.0~preview1-0nkmi1
  rb_str_new@Base 4.1.0~preview1-0nkmi1
@@ -1868,6 +1878,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_zjit_enable@Base 4.1.0~preview1-0nkmi1
  rb_zjit_entry@Base 4.1.0~preview1-0nkmi1
  rb_zjit_get_stats_file_path_p@Base 4.1.0~preview1-0nkmi1
+ rb_zjit_handle_weak_references@Base 4.1.0-0nkmi1
  rb_zjit_init@Base 4.1.0~preview1-0nkmi1
  rb_zjit_init_builtin_cmes@Base 4.1.0~preview1-0nkmi1
  rb_zjit_invalidate_newobj_hook@Base 4.1.0~preview1-0nkmi1
@@ -1875,6 +1886,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  rb_zjit_invalidate_no_singleton_class@Base 4.1.0~preview1-0nkmi1
  rb_zjit_invalidate_root_box@Base 4.1.0~preview1-0nkmi1
  rb_zjit_invalidate_single_ractor@Base 4.1.0~preview1-0nkmi1
+ rb_zjit_iseq_cref_rebound@Base 4.1.0-0nkmi1
  rb_zjit_iseq_free@Base 4.1.0~preview1-0nkmi1
  rb_zjit_iseq_gen_entry_point@Base 4.1.0~preview1-0nkmi1
  rb_zjit_iseq_mark@Base 4.1.0~preview1-0nkmi1
@@ -1931,6 +1943,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  ruby_exec_node@Base 4.1.0~preview1-0nkmi1
  ruby_executable_node@Base 4.1.0~preview1-0nkmi1
  ruby_finalize@Base 4.1.0~preview1-0nkmi1
+ ruby_format_float@Base 4.1.0-0nkmi1
  ruby_free_at_exit_p@Base 4.1.0~preview1-0nkmi1
  ruby_getcwd@Base 4.1.0~preview1-0nkmi1
  ruby_glob@Base 4.1.0~preview1-0nkmi1
@@ -1953,6 +1966,7 @@ libruby-4.1.so.4.1 libruby4.1 #MINVER#
  ruby_release_date@Base 4.1.0~preview1-0nkmi1
  ruby_run_node@Base 4.1.0~preview1-0nkmi1
  ruby_scan_digits@Base 4.1.0~preview1-0nkmi1
+ ruby_scan_float@Base 4.1.0-0nkmi1
  ruby_scan_hex@Base 4.1.0~preview1-0nkmi1
  ruby_scan_oct@Base 4.1.0~preview1-0nkmi1
  ruby_script@Base 4.1.0~preview1-0nkmi1

@@ -1,0 +1,645 @@
+# <!-- rdoc-file=struct.c -->
+# Class Struct provides a convenient way to create simple classes.
+# You can create such a class with method Struct::new.
+# The new class may be named or anonymous,
+# and may have members (added setter and getter methods) or be memberless.
+# ## Working with the Created Class
+# ### Instantiating the Created Class
+# Like most Ruby classes, the created class has method ::new,
+# which returns a new instance of the class;
+#     Point = Struct.new(:x, :y)
+# point = Point.new(2, 3) # => #<struct Point x=2, y=3>
+#
+# ### Inherited and Included Methods
+# The created class:
+# *   Inherits from class Struct.
+# *   Inherits from [class Object](rdoc-ref:Object@Whats+Here).
+# *   Includes [module Enumerable](rdoc-ref:Enumerable@Whats+Here),
+#      which provides dozens of additional methods.
+# ### Member-Generated Methods
+# The created class also has setters and getters specified by its members:
+#     Point = Struct.new(:x, :y)
+# point = Point.new(2, 3) # => #<struct Point x=2, y=3>
+# point.respond_to?(:x)   # => true
+# point.respond_to?(:y)   # => true
+# point.respond_to?(:x=)  # => true
+# point.respond_to?(:y=)  # => true
+#
+# ### Methods for Assigning
+# *   #[]=: Assigns a given value to a given member name.
+# ### Methods for Fetching
+# *   #[]: Returns the value associated with a given member name.
+# *   #to_a (aliased as #values, #deconstruct): Returns the member values in
+#     `self` as an array.
+# *   #deconstruct_keys: Returns a hash of the name/value pairs
+#      for given member names.
+# *   #dig: Returns the object in nested objects that is specified
+#      by a given member name and additional arguments.
+# *   #members: Returns an array of the member names.
+# *   #select (aliased as #filter): Returns an array of member values from
+#     `self`,
+#      as selected by the given block.
+# *   #values_at: Returns an array containing values for given member names.
+# ### Methods for Comparing
+# *   #==: Returns whether a given object is equal to `self`, using
+#     <code>==</code>
+#      to compare member values.
+# *   #eql?: Returns whether a given object is equal to `self`,
+#      using <code>eql?</code> to compare member values.
+# ### Methods for Iterating
+# *   #each: Calls a given block with each member name.
+# *   #each_pair: Calls a given block with each member name/value pair.
+# ### Methods for Converting
+# *   #inspect (aliased as #to_s): Returns a string representation of `self`.
+# *   #to_h: Returns a hash of the member name/value pairs in `self`.
+# ### Methods for Querying
+# *   #hash: Returns the integer hash code.
+# *   #size (aliased as #length): Returns the number of members.
+#
+class Struct[E]
+  include Enumerable[E]
+
+  # The types that can be used when "indexing" into a `Struct` via `[]`, `[]=`, `dig`, and
+  # `deconstruct_keys`.
+  #
+  type index = String | Symbol | int
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - Struct::new(class_name, *members, keyword_init: nil) -> named_class
+  #   - Struct::new(class_name, *members, keyword_init: nil) {|new_class| ... } -> named_class
+  #   - Struct::new(*members, keyword_init: nil) -> anonymous_class
+  #   - Struct::new(*members, keyword_init: nil) {|new_class| ... } -> anonymous_class
+  #   - new_class::new(*members) -> instance_of_new_class
+  # -->
+  # Each of the first two forms above calls Struct::new
+  # and returns a new named class that is nested in class Struct.
+  # Each of the next two forms calls Struct::new
+  # and returns a new anonymous class in the current namespace
+  # (not nested in class Struct).
+  # The last form is quite different;
+  # it calls method <code>\::new</code> on a class that was returned by
+  # Struct::new,
+  # and returns a new instance of that class.
+  # See [Instantiating the Created
+  # Class](rdoc-ref:Struct@Instantiating+the+Created+Class)
+  # **Named Class**
+  # To create a named class, call Struct.new with string argument `class_name`;
+  # the method returns a new class that is nested in class Struct;
+  # this usage adds nothing to the current namespace:
+  #     Struct.new('Point', :x, :y) # => Struct::Point
+  # Struct::Point.new(2, 3)     # => #<struct Struct::Point x=2, y=3>
+  #
+  # **Class with Members**
+  # To create a class with members, call Struct.new
+  # with one or more symbol or string arguments `members`;
+  # the method returns a new class that has added setter and getter methods
+  # corresponding to the given `members`:
+  #     # Anonymous class.
+  # Point = Struct.new(:x, :y)      # => Point
+  # origin = Point.new(0, 0)        # => #<struct Point x=0, y=0>
+  # origin.x                        # => 0
+  # origin.y                        # => 0
+  # point = Point.new(2, 3)         # => #<struct Point x=2, y=3>
+  # point.x = 4
+  # point.y = 5
+  # point                           # => #<struct Point x=4, y=5>
+  # # Named class.
+  # Struct.new('Point', :x, :y)     # => Struct::Point
+  # point = Struct::Point.new(2, 3) # => #<struct Struct::Point x=2, y=3>
+  #
+  # With keyword `keyword_init` given as `nil` (the default),
+  # theconstructor method in the created class
+  # may take either positional or keyword arguments:
+  #     Point = Struct.new(:x, :y)
+  # Point.new(2, 3)    # => #<struct Point x=2, y=3>
+  # Point.new(y: 3, x: 2)    # => #<struct Point x=2, y=3>
+  #
+  # With keyword `keyword_init` given as `true`,
+  # the constructor may take only keyword arguments:
+  #     Point = Struct.new(:x, :y, keyword_init: true)
+  # Point.new(y: 3, x: 2) # => #<struct Point x=2, y=3>
+  # Point.new(2, 3)       # Raises ArgumentError.
+  #
+  # With keyword `keyword_init` given as `false`,
+  # the constructor may take only positional arguments:
+  #     Point = Struct.new(:x, :y, keyword_init: false)
+  # Point.new(2, 3)       # => #<struct Point x=2, y=3>
+  # Point.new(y: 3, x: 2) # => #<struct Point x={y: 3, x: 2}, y=nil>  # Oops!
+  #
+  # **Anonymous Class**
+  # It may be convenient to create an anonymous class
+  # and assign it to a constant in the current namespace.
+  # The created class is in the current namespace (not nested in class Struct):
+  # this usage adds nothing to the Struct namespace.
+  #     Point = Struct.new(:x, :y) # => Point
+  # point = Point.new(2, 3)    # => #<struct Point x=2, y=3>
+  # Object::Point              # => Point           # In the current namespace.
+  # Struct::Point              # Raises NameError.  # Not nested in Struct.
+  #
+  # **Memberless Class**
+  # A memberless class is created with no members.
+  # It provides a lightweight way to create objects that have a class identity
+  # and can be distinguished from other objects,
+  # but carry no automatically defined data.
+  # Its uses include:
+  # *   Sentinel objects: Represent special values
+  #      distinct from `nil`, `false`, or ordinary objects.
+  # *   Unique markers: Provide recognizable objects
+  #      for signaling special conditions or states.
+  # *   Type identification: Provide distinct classes
+  #      for grouping or identifying related objects.
+  # For example:
+  #     Sentinel = Struct.new
+  # MISSING = Sentinel.new
+  #
+  # Unlike a plain <code>Object.new</code>, the instance has a dedicated class,
+  # which can be useful when checking its type or defining behavior
+  # specific to the sentinel.
+  # **Creating with a Block**
+  # Method Struct.new may be called with a block.
+  # The block is called with the created class, and returns that class.
+  # The block runs in the context of the created class,
+  # which means that within the block, `self` refers to the created class.
+  #     # Named class.
+  # Struct.new('Point', :x, :y) {|new_class| p new_class; p self } # => Struct::Point
+  #
+  # Output:
+  #     Struct::Point
+  # Struct::Point
+  #
+  #     # Anonymous class.
+  # Point = Struct.new(:x, :y) {|new_class| p new_class; p self } # => Point
+  #
+  # Output:
+  #     #<Class:0x0000027e6b8049e0>
+  # #<Class:0x0000027e6b8049e0>
+  #
+  # The block may define methods for the new class:
+  #     Point = Struct.new(:x, :y) do
+  #
+  #   def origin?
+  #     self == self.class.origin
+  #   end
+  #
+  #   def self.origin
+  #     new(0, 0)
+  #   end
+  #
+  #   def distance
+  #     Math.hypot(x, y)
+  #   end
+  #
+  #   def radians
+  #     Math.atan2(y, x)
+  #   end
+  #
+  #   def degrees
+  #     radians * 180.0 / Math::PI
+  #   end
+  #
+  # end # => Point
+  #
+  # Point.origin             # => #<struct Point x=0, y=0>
+  # point = Point.new(0, 0)  # => #<struct Point x=0, y=0>
+  # point.origin?            # => true
+  # point.distance           # => 0.0
+  # point = Point.new(3, 4)  # => #<struct Point x=3, y=4>
+  # point.origin?            # => false
+  # point.distance           # => 5.0
+  # point = Point.new(0, -5) # => #<struct Point x=0, y=-5>
+  # point.distance           # => 5.0
+  # point.radians            # => -1.5707963267948966
+  # point.degrees            # => -90.0
+  #
+  def self.new: (string? classname, *interned fields, ?keyword_init: boolish?) ?{ (singleton(Struct)) [self: singleton(Struct)] -> void } -> untyped
+              | (Symbol field1, *interned fields, ?keyword_init: boolish?) ?{ (singleton(Struct)) [self: singleton(Struct)] -> void } -> untyped
+              | (?keyword_init: boolish?) ?{ (singleton(Struct)) [self: singleton(Struct)] -> void } -> untyped
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - StructClass::members -> array_of_symbols
+  # -->
+  # Returns the member names of the Struct descendant as an array:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     Customer.members # => [:name, :address, :zip]
+  #
+  def self.members: () -> Array[Symbol]
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - StructClass::keyword_init? -> true or falsy value
+  # -->
+  # Returns `true` if the class was initialized with <code>keyword_init:
+  # true</code>. Otherwise returns `nil` or `false`.
+  #
+  # Examples:
+  #     Foo = Struct.new(:a)
+  #     Foo.keyword_init? # => nil
+  #     Bar = Struct.new(:a, keyword_init: true)
+  #     Bar.keyword_init? # => true
+  #     Baz = Struct.new(:a, keyword_init: false)
+  #     Baz.keyword_init? # => false
+  #
+  def self.keyword_init?: () -> bool?
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - self == other -> true or false
+  # -->
+  # Returns whether both the following are true:
+  #
+  # *   <code>other.class == self.class</code>.
+  # *   For each member name `name`, <code>other.name == self.name</code>.
+  #
+  # Examples:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe    = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe_jr = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe_jr == joe # => true
+  #     joe_jr[:name] = 'Joe Smith, Jr.'
+  #     # => "Joe Smith, Jr."
+  #     joe_jr == joe # => false
+  #
+  def ==: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - eql?(other) -> true or false
+  # -->
+  # Returns `true` if and only if the following are true; otherwise returns
+  # `false`:
+  #
+  # *   <code>other.class == self.class</code>.
+  # *   For each member name `name`, <code>other.name.eql?(self.name)</code>.
+  #
+  #         Customer = Struct.new(:name, :address, :zip)
+  #         joe    = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #         joe_jr = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #         joe_jr.eql?(joe) # => true
+  #         joe_jr[:name] = 'Joe Smith, Jr.'
+  #         joe_jr.eql?(joe) # => false
+  #
+  # Related: Object#==.
+  #
+  def eql?: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - hash -> integer
+  # -->
+  # Returns the integer hash value for `self`.
+  #
+  # Two structs of the same class and with the same content will have the same
+  # hash code (and will compare using Struct#eql?):
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe    = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe_jr = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.hash == joe_jr.hash # => true
+  #     joe_jr[:name] = 'Joe Smith, Jr.'
+  #     joe.hash == joe_jr.hash # => false
+  #
+  # Related: Object#hash.
+  #
+  def hash: () -> Integer
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - inspect -> string
+  # -->
+  # Returns a string representation of `self`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip) # => Customer
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.inspect # => "#<struct Customer name=\"Joe Smith\", address=\"123 Maple, Anytown NC\", zip=12345>"
+  #
+  def inspect: () -> String
+
+  # <!-- rdoc-file=struct.c -->
+  # Returns a string representation of `self`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip) # => Customer
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.inspect # => "#<struct Customer name=\"Joe Smith\", address=\"123 Maple, Anytown NC\", zip=12345>"
+  #
+  alias to_s inspect
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - to_a     -> array
+  # -->
+  # Returns the values in `self` as an array:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.to_a # => ["Joe Smith", "123 Maple, Anytown NC", 12345]
+  #
+  # Related: #members.
+  #
+  def to_a: () -> Array[E]
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - to_h -> hash
+  #   - to_h {|name, value| ... } -> hash
+  # -->
+  # Returns a hash containing the name and value for each member:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     h = joe.to_h
+  #     h # => {name: "Joe Smith", address: "123 Maple, Anytown NC", zip: 12345}
+  #
+  # If a block is given, it is called with each name/value pair; the block should
+  # return a 2-element array whose elements will become a key/value pair in the
+  # returned hash:
+  #
+  #     h = joe.to_h{|name, value| [name.upcase, value.to_s.upcase]}
+  #     h # => {NAME: "JOE SMITH", ADDRESS: "123 MAPLE, ANYTOWN NC", ZIP: "12345"}
+  #
+  # Raises ArgumentError if the block returns an inappropriate value.
+  #
+  def to_h: () -> Hash[Symbol, E]
+          | [K, V] () { (Symbol key, E value) -> [K, V] } -> Hash[K, V]
+
+  # <!-- rdoc-file=struct.c -->
+  # Returns the values in `self` as an array:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.to_a # => ["Joe Smith", "123 Maple, Anytown NC", 12345]
+  #
+  # Related: #members.
+  #
+  alias values to_a
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - size -> integer
+  # -->
+  # Returns the number of members.
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.size #=> 3
+  #
+  def size: () -> Integer
+
+  # <!-- rdoc-file=struct.c -->
+  # Returns the number of members.
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.size #=> 3
+  #
+  alias length size
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - each {|value| ... } -> self
+  #   - each -> enumerator
+  # -->
+  # Calls the given block with the value of each member; returns `self`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.each {|value| p value }
+  #
+  # Output:
+  #
+  #     "Joe Smith"
+  #     "123 Maple, Anytown NC"
+  #     12345
+  #
+  # Returns an Enumerator if no block is given.
+  #
+  # Related: #each_pair.
+  #
+  def each: () -> Enumerator[E, self]
+          | () { (E value) -> void } -> self
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - each_pair {|(name, value)| ... } -> self
+  #   - each_pair -> enumerator
+  # -->
+  # Calls the given block with each member name/value pair; returns `self`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip) # => Customer
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.each_pair {|(name, value)| p "#{name} => #{value}" }
+  #
+  # Output:
+  #
+  #     "name => Joe Smith"
+  #     "address => 123 Maple, Anytown NC"
+  #     "zip => 12345"
+  #
+  # Returns an Enumerator if no block is given.
+  #
+  # Related: #each.
+  #
+  def each_pair: () -> Enumerator[[Symbol, E], self]
+               | () { ([Symbol, E] key_value) -> void } -> self
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - struct[name] -> object
+  #   - struct[n] -> object
+  # -->
+  # Returns a value from `self`.
+  #
+  # With symbol or string argument `name` given, returns the value for the named
+  # member:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe[:zip] # => 12345
+  #
+  # Raises NameError if `name` is not the name of a member.
+  #
+  # With integer argument `n` given, returns <code>self.values[n]</code> if `n` is
+  # in range; see Array@Array+Indexes:
+  #
+  #     joe[2]  # => 12345
+  #     joe[-2] # => "123 Maple, Anytown NC"
+  #
+  # Raises IndexError if `n` is out of range.
+  #
+  def []: (index name_or_position) -> E
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - struct[name] = value -> value
+  #   - struct[n] = value -> value
+  # -->
+  # Assigns a value to a member.
+  #
+  # With symbol or string argument `name` given, assigns the given `value` to the
+  # named member; returns `value`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe[:zip] = 54321 # => 54321
+  #     joe # => #<struct Customer name="Joe Smith", address="123 Maple, Anytown NC", zip=54321>
+  #
+  # Raises NameError if `name` is not the name of a member.
+  #
+  # With integer argument `n` given, assigns the given `value` to the `n`-th
+  # member if `n` is in range; see Array@Array+Indexes:
+  #
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe[2] = 54321           # => 54321
+  #     joe[-3] = 'Joseph Smith' # => "Joseph Smith"
+  #     joe # => #<struct Customer name="Joseph Smith", address="123 Maple, Anytown NC", zip=54321>
+  #
+  # Raises IndexError if `n` is out of range.
+  #
+  def []=: (index name_or_position, E value) -> E
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - select {|value| ... } -> array
+  #   - select -> enumerator
+  # -->
+  # With a block given, returns an array of values from `self` for which the block
+  # returns a truthy value:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     a = joe.select {|value| value.is_a?(String) }
+  #     a # => ["Joe Smith", "123 Maple, Anytown NC"]
+  #     a = joe.select {|value| value.is_a?(Integer) }
+  #     a # => [12345]
+  #
+  # With no block given, returns an Enumerator.
+  #
+  def select: () -> Enumerator[E, Array[E]]
+            | () { (E value) -> boolish } -> Array[E]
+
+  # <!-- rdoc-file=struct.c -->
+  # With a block given, returns an array of values from `self` for which the block
+  # returns a truthy value:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     a = joe.select {|value| value.is_a?(String) }
+  #     a # => ["Joe Smith", "123 Maple, Anytown NC"]
+  #     a = joe.select {|value| value.is_a?(Integer) }
+  #     a # => [12345]
+  #
+  # With no block given, returns an Enumerator.
+  #
+  alias filter select
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - values_at(*integers) -> array
+  #   - values_at(integer_range) -> array
+  # -->
+  # Returns an array of values from `self`.
+  #
+  # With integer arguments `integers` given, returns an array containing each
+  # value given by one of `integers`:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.values_at(0, 2)    # => ["Joe Smith", 12345]
+  #     joe.values_at(2, 0)    # => [12345, "Joe Smith"]
+  #     joe.values_at(2, 1, 0) # => [12345, "123 Maple, Anytown NC", "Joe Smith"]
+  #     joe.values_at(0, -3)   # => ["Joe Smith", "Joe Smith"]
+  #
+  # Raises IndexError if any of `integers` is out of range; see
+  # Array@Array+Indexes.
+  #
+  # With integer range argument `integer_range` given, returns an array containing
+  # each value given by the elements of the range; fills with `nil` values for
+  # range elements larger than the structure:
+  #
+  #     joe.values_at(0..2)
+  #     # => ["Joe Smith", "123 Maple, Anytown NC", 12345]
+  #     joe.values_at(-3..-1)
+  #     # => ["Joe Smith", "123 Maple, Anytown NC", 12345]
+  #     joe.values_at(1..4) # => ["123 Maple, Anytown NC", 12345, nil, nil]
+  #
+  # Raises RangeError if any element of the range is negative and out of range;
+  # see Array@Array+Indexes.
+  #
+  def values_at: (*int | range[int?] positions) -> Array[E]
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - members -> array_of_symbols
+  # -->
+  # Returns the member names from `self` as an array:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     Customer.new.members # => [:name, :address, :zip]
+  #
+  # Related: #to_a.
+  #
+  def members: () -> Array[Symbol]
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - dig(name, *identifiers) -> object
+  #   - dig(n, *identifiers) -> object
+  # -->
+  # Finds and returns an object among nested objects. The nested objects may be
+  # instances of various classes. See [Dig Methods](rdoc-ref:dig_methods.rdoc).
+  #
+  # Given symbol or string argument `name`, returns the object that is specified
+  # by `name` and `identifiers`:
+  #
+  #     Foo = Struct.new(:a)
+  #     f = Foo.new(Foo.new({b: [1, 2, 3]}))
+  #     f.dig(:a) # => #<struct Foo a={b: [1, 2, 3]}>
+  #     f.dig(:a, :a) # => {b: [1, 2, 3]}
+  #     f.dig(:a, :a, :b) # => [1, 2, 3]
+  #     f.dig(:a, :a, :b, 0) # => 1
+  #     f.dig(:b, 0) # => nil
+  #
+  # Given integer argument `n`, returns the object that is specified by `n` and
+  # `identifiers`:
+  #
+  #     f.dig(0) # => #<struct Foo a={b: [1, 2, 3]}>
+  #     f.dig(0, 0) # => {b: [1, 2, 3]}
+  #     f.dig(0, 0, :b) # => [1, 2, 3]
+  #     f.dig(0, 0, :b, 0) # => 1
+  #     f.dig(:b, 0) # => nil
+  #
+  def dig: (index name_or_position) -> E
+         | (index name_or_position, untyped, *untyped) -> untyped
+
+  # <!-- rdoc-file=struct.c -->
+  # Returns the values in `self` as an array:
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     joe.to_a # => ["Joe Smith", "123 Maple, Anytown NC", 12345]
+  #
+  # Related: #members.
+  #
+  alias deconstruct to_a
+
+  # <!--
+  #   rdoc-file=struct.c
+  #   - deconstruct_keys(array_of_names) -> hash
+  # -->
+  # Returns a hash of the name/value pairs for the given member names.
+  #
+  #     Customer = Struct.new(:name, :address, :zip)
+  #     joe = Customer.new("Joe Smith", "123 Maple, Anytown NC", 12345)
+  #     h = joe.deconstruct_keys([:zip, :address])
+  #     h # => {zip: 12345, address: "123 Maple, Anytown NC"}
+  #
+  # Returns all names and values if `array_of_names` is `nil`:
+  #
+  #     h = joe.deconstruct_keys(nil)
+  #     h # => {name: "Joseph Smith, Jr.", address: "123 Maple, Anytown NC", zip: 12345}
+  #
+  def deconstruct_keys: (Array[index & Hash::_Key]? indices) -> Hash[index & Hash::_Key, E]
+end

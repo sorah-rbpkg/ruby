@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: optparse 0.8.1 ruby lib
-# default: ./lib/optparse/optparse.gemspec 1796694149.000000000
+# default: ./lib/optparse/optparse.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "optparse".freeze

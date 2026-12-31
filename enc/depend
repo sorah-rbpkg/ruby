@@ -182,6 +182,7 @@ enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) 
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): assert.h
+enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): atomic.h
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): backward.h
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): backward/2/assume.h
 enc/ascii.$(OBJEXT) enc/big5.$(OBJEXT) enc/cesu_8.$(OBJEXT) enc/cp949.$(OBJEXT) enc/emacs_mule.$(OBJEXT) enc/encdb.$(OBJEXT) enc/euc_jp.$(OBJEXT) enc/euc_kr.$(OBJEXT): backward/2/attributes.h
@@ -371,6 +372,7 @@ enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): assert.h
+enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): atomic.h
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): backward.h
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): backward/2/assume.h
 enc/euc_tw.$(OBJEXT) enc/gb18030.$(OBJEXT) enc/gb2312.$(OBJEXT) enc/gbk.$(OBJEXT) enc/iso_8859_1.$(OBJEXT) enc/iso_8859_10.$(OBJEXT) enc/iso_8859_11.$(OBJEXT) enc/iso_8859_13.$(OBJEXT): backward/2/attributes.h
@@ -546,6 +548,7 @@ enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) en
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): assert.h
+enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): atomic.h
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): backward.h
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): backward/2/assume.h
 enc/iso_8859_14.$(OBJEXT) enc/iso_8859_15.$(OBJEXT) enc/iso_8859_16.$(OBJEXT) enc/iso_8859_2.$(OBJEXT) enc/iso_8859_3.$(OBJEXT) enc/iso_8859_4.$(OBJEXT) enc/iso_8859_5.$(OBJEXT) enc/iso_8859_6.$(OBJEXT): backward/2/attributes.h
@@ -721,6 +724,7 @@ enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/k
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): assert.h
+enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): atomic.h
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): backward.h
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): backward/2/assume.h
 enc/iso_8859_7.$(OBJEXT) enc/iso_8859_8.$(OBJEXT) enc/iso_8859_9.$(OBJEXT) enc/koi8_r.$(OBJEXT) enc/koi8_u.$(OBJEXT) enc/shift_jis.$(OBJEXT) enc/trans/big5.$(OBJEXT) enc/trans/cesu_8.$(OBJEXT): backward/2/attributes.h
@@ -899,6 +903,7 @@ enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT)
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): assert.h
+enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): atomic.h
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): backward.h
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): backward/2/assume.h
 enc/trans/chinese.$(OBJEXT) enc/trans/ebcdic.$(OBJEXT) enc/trans/emoji.$(OBJEXT) enc/trans/emoji_iso2022_kddi.$(OBJEXT) enc/trans/emoji_sjis_docomo.$(OBJEXT) enc/trans/emoji_sjis_kddi.$(OBJEXT) enc/trans/emoji_sjis_softbank.$(OBJEXT) enc/trans/escape.$(OBJEXT): backward/2/attributes.h
@@ -1080,6 +1085,7 @@ enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) 
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): assert.h
+enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): atomic.h
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): backward.h
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): backward/2/assume.h
 enc/trans/gb18030.$(OBJEXT) enc/trans/gbk.$(OBJEXT) enc/trans/iso2022.$(OBJEXT) enc/trans/japanese.$(OBJEXT) enc/trans/japanese_euc.$(OBJEXT) enc/trans/japanese_sjis.$(OBJEXT) enc/trans/korean.$(OBJEXT) enc/trans/newline.$(OBJEXT): backward/2/attributes.h
@@ -1262,6 +1268,7 @@ enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): assert.h
+enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): atomic.h
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): backward.h
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): backward/2/assume.h
 enc/trans/single_byte.$(OBJEXT) enc/trans/transdb.$(OBJEXT) enc/trans/utf8_mac.$(OBJEXT) enc/trans/utf_16_32.$(OBJEXT) enc/unicode.$(OBJEXT) enc/us_ascii.$(OBJEXT) enc/utf_16be.$(OBJEXT) enc/utf_16le.$(OBJEXT): backward/2/attributes.h
@@ -1442,6 +1449,7 @@ enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_12
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): assert.h
+enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): atomic.h
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): backward.h
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): backward/2/assume.h
 enc/utf_32be.$(OBJEXT) enc/utf_32le.$(OBJEXT) enc/utf_8.$(OBJEXT) enc/windows_1250.$(OBJEXT) enc/windows_1251.$(OBJEXT) enc/windows_1252.$(OBJEXT) enc/windows_1253.$(OBJEXT) enc/windows_1254.$(OBJEXT): backward/2/attributes.h
@@ -1617,6 +1625,7 @@ enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): $(hdrdir)/ruby.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): $(hdrdir)/ruby/ruby.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): $(hdrdir)/ruby/version.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): assert.h
+enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): atomic.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): backward.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): backward/2/assume.h
 enc/windows_1257.$(OBJEXT) enc/windows_31j.$(OBJEXT): backward/2/attributes.h

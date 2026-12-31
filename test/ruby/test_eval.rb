@@ -1,5 +1,6 @@
 # frozen_string_literal: false
 require 'test/unit'
+require 'tmpdir'
 
 class TestEval < Test::Unit::TestCase
 
@@ -71,6 +72,19 @@ class TestEval < Test::Unit::TestCase
       assert_equal 14,  eval("$gvar__eval")
       assert_equal 15,  eval("Const")
     }
+  end
+
+  def test_eval_binding_stops_at_module_scope
+    bind = Module.new.module_eval(<<~'RUBY')
+      _outer = :outer
+      module Nested
+        _inner = :inner
+        :block.then { |value| binding }
+      end
+    RUBY
+
+    assert_nil(bind.eval("defined?(_outer)"))
+    assert_equal([:inner, :block], bind.eval("[_inner, value]"))
   end
 
   def test_module_eval_string_basic
@@ -533,6 +547,12 @@ class TestEval < Test::Unit::TestCase
   def test_file_encoding
     fname = "\u{3042}".encode("euc-jp")
     assert_equal(fname, eval("__FILE__", nil, fname, 1))
+  end
+
+  def test_file_name_with_nul
+    assert_raise_with_message(ArgumentError, "string contains null byte") {eval("1", nil, "a\0b.rb")}
+    assert_raise_with_message(ArgumentError, "string contains null byte") {binding.eval("1", "a\0b.rb")}
+    assert_raise_with_message(ArgumentError, "invalid source encoding") {eval("1".encode("UTF-16LE"), nil, "a\0b.rb")}
   end
 
   def test_eval_invalid_block_exit_bug_20597

@@ -48,7 +48,8 @@
 
        * leaf: indicates that the instruction is "leaf" i.e. it does
          not introduce new stack frame on top of it.
-         If an instruction handles sp, that can never be a leaf.
+         If an instruction handles sp, that can never be a leaf,
+         neither can one that falls back to CALL_SIMPLE_METHOD().
 
    - Attributes can access operands, but not stack (push/pop) variables.
 
@@ -816,6 +817,7 @@ defineclass
     if (VM_DEFINECLASS_DYNAMIC_CREF_P(flags)) {
         CREF_DYNAMIC_SET(cref);
     }
+    rb_zjit_iseq_cref_bound(class_iseq);
 
     /* enter scope */
     vm_push_frame(ec, class_iseq, VM_FRAME_MAGIC_CLASS | VM_ENV_FLAG_LOCAL, klass,
@@ -938,23 +940,20 @@ opt_new
     bool is_cfunc = cfunc_p(cme);
     if (is_cfunc && cfunc_equal(cme, rb_class_new_instance_pass_kw)) {
         RB_DEBUG_COUNTER_INC(opt_new_hit);
-        val = rb_obj_alloc(val);
+        val = rb_obj_alloc(val); // rb_obj_alloc will raise TypeError if `val` is a singleton class.
         TOPN(argc) = val;
         TOPN(argc + 1) = val;
     }
-    else if (is_cfunc && cfunc_equal(cme, rb_hash_s_new)) {
+    // But specialized allocator won't checkf or singleton class, so we must check.
+    else if (is_cfunc && cfunc_equal(cme, rb_hash_s_new) && !RCLASS_SINGLETON_P(val)) {
         RB_DEBUG_COUNTER_INC(opt_new_hit);
 
-        rb_len_t capa = 0;
         VALUE capacity = vm_call_get_kwarg(reg_cfp, cd, idCapacity);
-        if (FIXNUM_P(capacity)) {
-            capa = NUM2LEN(capacity);
-        }
-        val = rb_hash_alloc_capa(val, capa);
+        val = rb_hash_alloc_with_capacity_estimate(val, capacity);
         TOPN(argc) = val;
         TOPN(argc + 1) = val;
     }
-    else if (is_cfunc && cfunc_equal(cme, rb_str_s_new)) {
+    else if (is_cfunc && cfunc_equal(cme, rb_str_s_new) && !RCLASS_SINGLETON_P(val)) {
         VALUE capacity = Qundef, encoding = Qundef;
         if (!(vm_ci_flag(cd->ci) & VM_CALL_ARGS_SIMPLE)) {
             capacity = vm_call_get_kwarg(reg_cfp, cd, idCapacity);
@@ -991,6 +990,7 @@ opt_ary_freeze
 (VALUE ary, CALL_DATA cd)
 ()
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 {
     val = vm_opt_ary_freeze(ary, BOP_FREEZE, idFreeze);
 
@@ -1006,6 +1006,7 @@ opt_hash_freeze
 (VALUE hash, CALL_DATA cd)
 ()
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 {
     val = vm_opt_hash_freeze(hash, BOP_FREEZE, idFreeze);
 
@@ -1021,6 +1022,7 @@ opt_str_freeze
 (VALUE str, CALL_DATA cd)
 ()
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 {
     val = vm_opt_str_freeze(str, BOP_FREEZE, idFreeze);
 
@@ -1036,6 +1038,7 @@ opt_nil_p
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_nil_p(GET_CFP(), cd, recv);
@@ -1050,6 +1053,7 @@ opt_str_uminus
 (VALUE str, CALL_DATA cd)
 ()
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 {
     val = vm_opt_str_freeze(str, BOP_UMINUS, idUMinus);
 
@@ -1222,6 +1226,10 @@ leave
         if (GET_SP() != bp) {
             vm_stack_consistency_error(ec, GET_CFP(), bp);
         }
+    }
+
+    if (VM_FRAME_TYPE(GET_CFP()) == VM_FRAME_MAGIC_METHOD) {
+        RUBY_DTRACE_METHOD_RETURN_HOOK(ec, 0, 0);
     }
 
     if (vm_pop_frame(ec, GET_CFP(), GET_EP())) {
@@ -1405,6 +1413,7 @@ opt_plus
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_plus(recv, obj);
@@ -1420,6 +1429,7 @@ opt_minus
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_minus(recv, obj);
@@ -1435,6 +1445,7 @@ opt_mult
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_mult(recv, obj);
@@ -1485,6 +1496,7 @@ opt_eq
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = opt_equality(GET_CFP(), recv, obj, cd);
@@ -1500,6 +1512,7 @@ opt_neq
 (CALL_DATA cd_eq, CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_neq(GET_CFP(), cd, cd_eq, recv, obj);
@@ -1515,6 +1528,7 @@ opt_lt
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_lt(recv, obj);
@@ -1530,6 +1544,7 @@ opt_le
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_le(recv, obj);
@@ -1545,6 +1560,7 @@ opt_gt
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_gt(recv, obj);
@@ -1560,6 +1576,7 @@ opt_ge
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_ge(recv, obj);
@@ -1594,6 +1611,7 @@ opt_and
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_and(recv, obj);
@@ -1609,6 +1627,7 @@ opt_or
 (CALL_DATA cd)
 (VALUE recv, VALUE obj)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_or(recv, obj);
@@ -1662,6 +1681,7 @@ opt_length
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_length(recv, BOP_LENGTH);
@@ -1677,6 +1697,7 @@ opt_size
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_length(recv, BOP_SIZE);
@@ -1692,6 +1713,7 @@ opt_empty_p
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_empty_p(recv);
@@ -1707,6 +1729,7 @@ opt_succ
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_succ(recv);
@@ -1722,6 +1745,7 @@ opt_not
 (CALL_DATA cd)
 (VALUE recv)
 (VALUE val)
+// attr bool leaf = false; /* has CALL_SIMPLE_METHOD() */
 // attr bool zjit_profile = true;
 {
     val = vm_opt_not(GET_CFP(), cd, recv);
@@ -1782,6 +1806,10 @@ opt_invokebuiltin_delegate_leave
 
     /* leave fastpath */
     /* TracePoint/return fallbacks this insn to opt_invokebuiltin_delegate */
+    if (VM_FRAME_TYPE(GET_CFP()) == VM_FRAME_MAGIC_METHOD) {
+        RUBY_DTRACE_METHOD_RETURN_HOOK(ec, 0, 0);
+    }
+
     if (vm_pop_frame(ec, GET_CFP(), GET_EP())) {
 #if OPT_CALL_THREADED_CODE
         rb_ec_thread_ptr(ec)->retval = val;
