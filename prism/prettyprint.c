@@ -3160,6 +3160,20 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
             prettyprint_location(output_buffer, parser, &node->location);
             PM_BUFFER_APPEND_LITERAL(output_buffer, ")\n");
 
+            // EmbeddedStatementsNodeFlags
+            {
+                pm_buffer_concat(output_buffer, prefix_buffer);
+                PM_BUFFER_APPEND_LITERAL(output_buffer, "+-- EmbeddedStatementsNodeFlags:");
+                bool found = false;
+                if (cast->base.flags & PM_EMBEDDED_STATEMENTS_NODE_FLAGS_LITERAL_CONTENT) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " literal_content");
+                    found = true;
+                }
+                if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
+                pm_buffer_append_byte(output_buffer, '\n');
+            }
+
             // opening_loc
             {
                 pm_buffer_concat(output_buffer, prefix_buffer);
@@ -5230,6 +5244,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " forced_us_ascii_encoding");
                     found = true;
                 }
+                if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_interpolation");
+                    found = true;
+                }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
                 pm_buffer_append_byte(output_buffer, '\n');
             }
@@ -5346,6 +5365,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " forced_us_ascii_encoding");
                     found = true;
                 }
+                if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_interpolation");
+                    found = true;
+                }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
                 pm_buffer_append_byte(output_buffer, '\n');
             }
@@ -5417,6 +5441,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " mutable");
                     found = true;
                 }
+                if (cast->base.flags & PM_INTERPOLATED_STRING_NODE_FLAGS_LITERAL_CONTENT) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " literal_content");
+                    found = true;
+                }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
                 pm_buffer_append_byte(output_buffer, '\n');
             }
@@ -5481,6 +5510,20 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
             prettyprint_location(output_buffer, parser, &node->location);
             PM_BUFFER_APPEND_LITERAL(output_buffer, ")\n");
 
+            // InterpolatedSymbolNodeFlags
+            {
+                pm_buffer_concat(output_buffer, prefix_buffer);
+                PM_BUFFER_APPEND_LITERAL(output_buffer, "+-- InterpolatedSymbolNodeFlags:");
+                bool found = false;
+                if (cast->base.flags & PM_INTERPOLATED_SYMBOL_NODE_FLAGS_CONTAINS_INTERPOLATION) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_interpolation");
+                    found = true;
+                }
+                if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
+                pm_buffer_append_byte(output_buffer, '\n');
+            }
+
             // opening_loc
             {
                 pm_buffer_concat(output_buffer, prefix_buffer);
@@ -5540,6 +5583,20 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
             PM_BUFFER_APPEND_LITERAL(output_buffer, "@ InterpolatedXStringNode (location: ");
             prettyprint_location(output_buffer, parser, &node->location);
             PM_BUFFER_APPEND_LITERAL(output_buffer, ")\n");
+
+            // InterpolatedXStringNodeFlags
+            {
+                pm_buffer_concat(output_buffer, prefix_buffer);
+                PM_BUFFER_APPEND_LITERAL(output_buffer, "+-- InterpolatedXStringNodeFlags:");
+                bool found = false;
+                if (cast->base.flags & PM_INTERPOLATED_X_STRING_NODE_FLAGS_LITERAL_CONTENT) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " literal_content");
+                    found = true;
+                }
+                if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
+                pm_buffer_append_byte(output_buffer, '\n');
+            }
 
             // opening_loc
             {
@@ -5615,6 +5672,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                 if (cast->base.flags & PM_KEYWORD_HASH_NODE_FLAGS_SYMBOL_KEYS) {
                     if (found) pm_buffer_append_byte(output_buffer, ',');
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " symbol_keys");
+                    found = true;
+                }
+                if (cast->base.flags & PM_KEYWORD_HASH_NODE_FLAGS_CONTAINS_ONLY_SPLATS) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_only_splats");
                     found = true;
                 }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
@@ -6173,6 +6235,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                 if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING) {
                     if (found) pm_buffer_append_byte(output_buffer, ',');
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " forced_us_ascii_encoding");
+                    found = true;
+                }
+                if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_interpolation");
                     found = true;
                 }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");
@@ -7616,6 +7683,11 @@ prettyprint_node(pm_buffer_t *output_buffer, const pm_parser_t *parser, const pm
                 if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING) {
                     if (found) pm_buffer_append_byte(output_buffer, ',');
                     PM_BUFFER_APPEND_LITERAL(output_buffer, " forced_us_ascii_encoding");
+                    found = true;
+                }
+                if (cast->base.flags & PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION) {
+                    if (found) pm_buffer_append_byte(output_buffer, ',');
+                    PM_BUFFER_APPEND_LITERAL(output_buffer, " contains_interpolation");
                     found = true;
                 }
                 if (!found) PM_BUFFER_APPEND_LITERAL(output_buffer, " nil");

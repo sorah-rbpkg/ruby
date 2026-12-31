@@ -253,7 +253,7 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     assert_equal 1, @ui.error.scan("publish times").size
   end
 
-  def test_execute_system_cooldown
+  def util_setup_system_cooldown_repo
     spec_fetcher
 
     ru8, ru8_gem = util_gem "rubygems-update", 8 do |s|
@@ -271,6 +271,10 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     add_to_fetcher ru9, ru9_gem
 
     Gem::SpecFetcher.fetcher = nil
+  end
+
+  def test_execute_system_cooldown
+    util_setup_system_cooldown_repo
 
     @cmd.options[:args]     = []
     @cmd.options[:system]   = true
@@ -330,6 +334,63 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     assert_equal "RubyGems system software updated", out.shift
 
     assert_empty out
+  end
+
+  def explain_system_update(*arguments)
+    @cmd.handle_options ["--system", *arguments, "--explain"]
+    @cmd.stub(:install_rubygems, ->(*) { flunk "preview ran the installer" }) do
+      use_ui(@ui) { @cmd.execute }
+    end
+  end
+
+  def test_explain_system_with_cooldown
+    util_setup_system_cooldown_repo
+    explain_system_update("--cooldown", "7")
+
+    assert_equal "Gems to update:\n  rubygems-update-8\n", @ui.output
+    assert_empty Gem::Specification.find_all_by_name("rubygems-update")
+  end
+
+  def test_explain_system_with_installed_updater
+    spec_fetcher do |fetcher|
+      fetcher.spec "rubygems-update", 8
+    end
+
+    explain_system_update("8", "--local")
+
+    assert_equal "Gems to update:\n  rubygems-update-8\n", @ui.output
+    assert_empty @ui.error
+  end
+
+  def test_explain_system_with_compatible_older_updater
+    spec_fetcher do |fetcher|
+      fetcher.download "rubygems-update", 9 do |s|
+        s.required_ruby_version = "> 9"
+      end
+      fetcher.download "rubygems-update", 8
+    end
+
+    explain_system_update
+
+    assert_equal "Gems to update:\n  rubygems-update-8\n", @ui.output
+    assert_empty @ui.error
+    assert_empty Gem::Specification.find_all_by_name("rubygems-update")
+  end
+
+  def test_explain_system_with_unavailable_version
+    explain_system_update("9")
+
+    assert_empty @ui.output
+    assert_match(/Unable to resolve dependency:.*rubygems-update/, @ui.error)
+  end
+
+  def test_explain_system_at_latest
+    assert_raise Gem::MockGemUi::SystemExitException do
+      explain_system_update(Gem::VERSION)
+    end
+
+    assert_equal "Latest version already installed. Done.\n", @ui.output
+    assert_empty @ui.error
   end
 
   def test_execute_system_at_latest
@@ -776,6 +837,89 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     assert_empty out
   end
 
+  def test_execute_named_signed_gem
+    pend "openssl is missing" unless Gem::HAVE_OPENSSL && !Gem.java_platform?
+
+    util_test_execute_named_signed_gem(
+      RSA3072_PRIVATE_KEY_FILE, RSA3072_PUBLIC_CERT_FILE, RSA3072_PUBLIC_CERT
+    )
+  end
+
+  def test_execute_named_signed_gem_ml_dsa_65
+    pend "openssl is missing" unless Gem::HAVE_OPENSSL && !Gem.java_platform?
+
+    omit_unless_support_ml_dsa_key_load
+
+    util_test_execute_named_signed_gem(
+      ML_DSA_65_PRIVATE_KEY_FILE, ML_DSA_65_PUBLIC_CERT_FILE,
+      ML_DSA_65_PUBLIC_CERT
+    )
+  end
+
+  def test_execute_named_signed_gem_ml_dsa_65_without_ml_dsa_support
+    pend "openssl is missing" unless Gem::HAVE_OPENSSL
+
+    omit_if_support_ml_dsa_key_load
+
+    Gem::Security::SigningPolicy.stub(:verify, true) do
+      spec_fetcher do |fetcher|
+        fetcher.download "a", 2 do |s|
+          s.signing_key = PRIVATE_KEY
+          s.cert_chain = [ML_DSA_65_PUBLIC_CERT_FILE]
+        end
+
+        fetcher.spec "a", 1
+      end
+    end
+
+    @cmd.options[:args] = %w[a]
+    @cmd.options[:security_policy] = Gem::Security::HighSecurity
+
+    use_ui @ui do
+      e = assert_raise Gem::Security::Exception do
+        @cmd.execute
+      end
+
+      assert_match(
+        /^certificate verification failed: .+ ML-DSA requires OpenSSL >= 3\.5/,
+        e.message
+      )
+    end
+
+    out = @ui.output.split "\n"
+    assert_equal "Updating installed gems", out.shift
+    assert_equal "Updating a", out.shift
+
+    assert_empty out
+  end
+
+  def util_test_execute_named_signed_gem(key_file, cert_file, cert)
+    spec_fetcher do |fetcher|
+      fetcher.download "a", 2 do |s|
+        s.signing_key = key_file
+        s.cert_chain = [cert_file]
+      end
+
+      fetcher.spec "a", 1
+    end
+
+    Gem::Security.trust_dir.trust_cert cert
+
+    @cmd.options[:args] = %w[a]
+    @cmd.options[:security_policy] = Gem::Security::HighSecurity
+
+    use_ui @ui do
+      @cmd.execute
+    end
+
+    out = @ui.output.split "\n"
+    assert_equal "Updating installed gems", out.shift
+    assert_equal "Updating a", out.shift
+    assert_equal "Gems updated: a", out.shift
+
+    assert_empty out
+  end
+
   def test_execute_named_some_up_to_date
     spec_fetcher do |fetcher|
       fetcher.download "a", 2
@@ -1113,6 +1257,26 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     assert_includes captured, "setup.rb"
   end
 
+  def test_install_rubygems_fails_when_setup_fails
+    version = Gem::Version.new("99.0.0")
+    update_dir = File.join @tempdir, "gems", "rubygems-update-#{version}"
+    FileUtils.mkdir_p update_dir
+
+    spec = Struct.new(:version, :base_dir).new(version, @tempdir)
+
+    @cmd.define_singleton_method(:system) {|*| false }
+
+    e = assert_raise Gem::MockGemUi::TermError do
+      use_ui @ui do
+        @cmd.install_rubygems(spec)
+      end
+    end
+
+    assert_equal 1, e.exit_code
+    assert_equal "Installing RubyGems 99.0.0\n", @ui.output
+    assert_equal "ERROR:  RubyGems 99.0.0 could not be installed\n", @ui.error
+  end
+
   def test_update_rubygems_arguments
     @cmd.options[:system] = true
 
@@ -1124,6 +1288,38 @@ class TestGemCommandsUpdateCommand < Gem::TestCase
     assert_equal "--previous-version", arguments.shift
     assert_equal Gem::VERSION,         arguments.shift
     assert_empty arguments
+  end
+
+  def test_update_rubygems_arguments_env_shebang
+    @cmd.handle_options %w[--system --env-shebang]
+
+    assert_includes @cmd.update_rubygems_arguments, "--env-shebang"
+  end
+
+  def test_update_rubygems_arguments_env_shebang_from_config
+    orig_specific_extra_args = Gem::Command.specific_extra_args_hash.dup
+    Gem::Command.add_specific_extra_args "update", %w[--env-shebang]
+
+    @cmd.handle_options %w[--system]
+
+    assert_equal true, @cmd.options[:env_shebang]
+    arguments = @cmd.update_rubygems_arguments
+    refute_includes arguments, "--env-shebang"
+    refute_includes arguments, "--no-env-shebang"
+  ensure
+    Gem::Command.specific_extra_args_hash = orig_specific_extra_args
+  end
+
+  def test_update_rubygems_arguments_no_env_shebang_overrides_config
+    orig_specific_extra_args = Gem::Command.specific_extra_args_hash.dup
+    Gem::Command.add_specific_extra_args "update", %w[--env-shebang]
+
+    @cmd.handle_options %w[--system --no-env-shebang]
+
+    assert_equal false, @cmd.options[:env_shebang]
+    assert_includes @cmd.update_rubygems_arguments, "--no-env-shebang"
+  ensure
+    Gem::Command.specific_extra_args_hash = orig_specific_extra_args
   end
 
   def test_explain

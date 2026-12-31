@@ -1,0 +1,971 @@
+# <!-- rdoc-file=dir.rb -->
+# An object of class Dir represents a directory in the underlying file system.
+#
+# It consists mainly of:
+#
+# *   A string *path*, given when the object is created, that specifies a
+#     directory in the underlying file system; method #path returns the path.
+# *   A collection of string *entry names*, each of which is the name of a
+#     directory or file in the underlying file system; the entry names may be
+#     retrieved in an [array-like fashion](rdoc-ref:Dir@Dir+As+Array-Like) or in
+#     a [stream-like fashion](rdoc-ref:Dir@Dir+As+Stream-Like).
+#
+# ## About the Examples
+#
+# Some examples on this page use this simple file tree:
+#
+#     example/
+#     ├── config.h
+#     ├── lib/
+#     │   ├── song/
+#     │   │   └── karaoke.rb
+#     │   └── song.rb
+#     └── main.rb
+#
+# Others use the file tree for the [Ruby project
+# itself](https://github.com/ruby/ruby).
+#
+# ## Dir As Array-Like
+#
+# A Dir object is in some ways array-like:
+#
+# *   It has instance methods #children, #each, and #each_child.
+# *   It includes [module Enumerable](rdoc-ref:Enumerable@Whats+Here).
+#
+# ## Dir As Stream-Like
+#
+# A Dir object is in some ways stream-like.
+#
+# The stream is initially open for reading, but may be closed manually (using
+# method #close), and will be closed on block exit if created by Dir.open called
+# with a block. The closed stream may not be further manipulated, and may not be
+# reopened.
+#
+# The stream has a *position*, which is the index of an entry in the directory:
+#
+# *   The initial position is zero (before the first entry).
+# *   Method #tell (aliased as #pos) returns the position.
+# *   Method #pos= sets the position (but ignores a value outside the stream),
+#     and returns the position.
+# *   Method #seek is like #pos=, but returns `self` (convenient for chaining).
+# *   Method #read, if not at end-of-stream, reads the next entry and increments
+#     the position; if at end-of-stream, does not increment the position.
+# *   Method #rewind sets the position to zero.
+#
+# Examples (using the [simple file tree](rdoc-ref:Dir@About+the+Examples)):
+#
+#     dir = Dir.new('example') # => #<Dir:example>
+#     dir.pos                  # => 0
+#
+#     dir.read # => "."
+#     dir.read # => ".."
+#     dir.read # => "config.h"
+#     dir.read # => "lib"
+#     dir.read # => "main.rb"
+#     dir.pos  # => 5
+#     dir.read # => nil
+#     dir.pos  # => 5
+#
+#     dir.rewind # => #<Dir:example>
+#     dir.pos    # => 0
+#
+#     dir.pos = 3 # => 3
+#     dir.pos     # => 3
+#
+#     dir.seek(4) # => #<Dir:example>
+#     dir.pos     # => 4
+#
+#     dir.close # => nil
+#     dir.read  # Raises IOError.
+#
+# ## What's Here
+#
+# First, what's elsewhere. Class Dir:
+#
+# *   Inherits from [class Object](rdoc-ref:Object@Whats+Here).
+# *   Includes [module Enumerable](rdoc-ref:Enumerable@Whats+Here), which
+#     provides dozens of additional methods.
+#
+# Here, class Dir provides methods that are useful for:
+#
+# *   [Reading](rdoc-ref:Dir@Reading)
+# *   [Setting](rdoc-ref:Dir@Setting)
+# *   [Querying](rdoc-ref:Dir@Querying)
+# *   [Iterating](rdoc-ref:Dir@Iterating)
+# *   [Other](rdoc-ref:Dir@Other)
+#
+# ### Reading
+#
+# *   #close: Closes the directory stream for `self`.
+# *   #pos=: Sets the position in the directory stream for `self`.
+# *   #read: Reads and returns the next entry in the directory stream for
+#     `self`.
+# *   #rewind: Sets the position in the directory stream for `self` to the first
+#     entry.
+# *   #seek: Sets the position in the directory stream for `self` the entry at
+#     the given offset.
+#
+# ### Setting
+#
+# *   ::chdir: Changes the working directory of the current process to the given
+#     directory.
+# *   ::chroot: Changes the file-system root for the current process to the
+#     given directory.
+#
+# ### Querying
+#
+# *   ::[]: Same as ::glob without the ability to pass flags.
+# *   ::children: Returns an array of names of the children (both files and
+#     directories) of the given directory, but not including <code>.</code> or
+#     <code>..</code>.
+# *   ::empty?: Returns whether the given path is an empty directory.
+# *   ::entries: Returns an array of names of the children (both files and
+#     directories) of the given directory, including <code>.</code> and
+#     <code>..</code>.
+# *   ::exist?: Returns whether the given path is a directory.
+# *   ::getwd (aliased as ::pwd): Returns the path to the current working
+#     directory.
+# *   ::glob: Returns an array of file paths matching the given pattern and
+#     flags.
+# *   ::home: Returns the home directory path for a given user or the current
+#     user.
+# *   #children: Returns an array of names of the children (both files and
+#     directories) of `self`, but not including <code>.</code> or
+#     <code>..</code>.
+# *   #fileno: Returns the integer file descriptor for `self`.
+# *   #path (aliased as #to_path): Returns the path used to create `self`.
+# *   #tell (aliased as #pos): Returns the integer position in the directory
+#     stream for `self`.
+#
+# ### Iterating
+#
+# *   ::each_child: Calls the given block with each entry in the given
+#     directory, but not including <code>.</code> or <code>..</code>.
+# *   ::foreach: Calls the given block with each entry in the given directory,
+#     including <code>.</code> and <code>..</code>.
+# *   #each: Calls the given block with each entry in `self`, including
+#     <code>.</code> and <code>..</code>.
+# *   #each_child: Calls the given block with each entry in `self`, but not
+#     including <code>.</code> or <code>..</code>.
+#
+# ### Other
+#
+# *   ::mkdir: Creates a directory at the given path, with optional permissions.
+# *   ::new: Returns a new Dir for the given path, with optional encoding.
+# *   ::open: Same as ::new, but if a block is given, yields the Dir to the
+#     block, closing it upon block exit.
+# *   ::unlink (aliased as ::delete and ::rmdir): Removes the given directory.
+# *   #inspect: Returns a string description of `self`.
+#
+class Dir
+  include Enumerable[String]
+
+  # The type of a directory entry that `Dir.scan` and `Dir#scan` return
+  type entry_type = :file | :directory | :characterSpecial | :blockSpecial
+                  | :fifo | :link | :socket | :unknown
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir.new(dirpath) -> dir
+  #   - Dir.new(dirpath, encoding: nil) -> dir
+  # -->
+  # Returns a new Dir object for the directory at `dirpath`:
+  #
+  #     Dir.new('.') # => #<Dir:.>
+  #
+  # The value given with optional keyword argument `encoding` specifies the
+  # encoding for the directory entry names; if `nil` (the default), the file
+  # system's encoding is used:
+  #
+  #     Dir.new('.').read.encoding                       # => #<Encoding:UTF-8>
+  #     Dir.new('.', encoding: Encoding::US_ASCI).read.encoding # => #<Encoding:US-ASCII>
+  #
+  def initialize: (path dir, ?encoding: encoding?) -> void
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir[*patterns, base: nil, sort: true] -> array
+  # -->
+  # Like Dir.glob, but does not accept keyword argument `flags`, and may take
+  # multiple patterns as arguments:
+  #
+  #     Dir['*.rb', '*.h'].take(3) # => ["KNOWNBUGS.rb", "array.rb", "ast.rb"]
+  #
+  def self.[]: (*path patterns, ?base: path?, ?sort: bool) -> Array[String]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.chdir(new_dirpath) -> 0
+  #   - Dir.chdir -> 0
+  #   - Dir.chdir(new_dirpath) {|new_dirpath| ... } -> object
+  #   - Dir.chdir {|cur_dirpath| ... } -> object
+  # -->
+  # Changes the current working directory.
+  #
+  # With argument `new_dirpath` and no block, changes to the given `dirpath`:
+  #
+  #     Dir.pwd         # => "/example"
+  #     Dir.chdir('..') # => 0
+  #     Dir.pwd         # => "/"
+  #
+  # With no argument and no block:
+  #
+  # *   Changes to the value of environment variable `HOME` if defined.
+  # *   Otherwise changes to the value of environment variable `LOGDIR` if
+  #     defined.
+  # *   Otherwise makes no change.
+  #
+  # With argument `new_dirpath` and a block, temporarily changes the working
+  # directory:
+  #
+  # *   Calls the block with the argument.
+  # *   Changes to the given directory.
+  # *   Executes the block (yielding the new path).
+  # *   Restores the previous working directory.
+  # *   Returns the block's return value.
+  #
+  # Example:
+  #
+  #     Dir.chdir('/var/spool/mail')
+  #     Dir.pwd   # => "/var/spool/mail"
+  #     Dir.chdir('/tmp') do
+  #       Dir.pwd # => "/tmp"
+  #     end
+  #     Dir.pwd   # => "/var/spool/mail"
+  #
+  # With no argument and a block, calls the block with the current working
+  # directory (string) and returns the block's return value.
+  #
+  # Calls to Dir.chdir with blocks may be nested:
+  #
+  #     Dir.chdir('/var/spool/mail')
+  #     Dir.pwd     # => "/var/spool/mail"
+  #     Dir.chdir('/tmp') do
+  #       Dir.pwd   # => "/tmp"
+  #       Dir.chdir('/usr') do
+  #         Dir.pwd # => "/usr"
+  #       end
+  #       Dir.pwd   # => "/tmp"
+  #     end
+  #     Dir.pwd     # => "/var/spool/mail"
+  #
+  # In a multi-threaded program an error is raised if a thread attempts to open a
+  # `chdir` block while another thread has one open, or a call to `chdir` without
+  # a block occurs inside a block passed to `chdir` (even in the same thread).
+  #
+  # Raises an exception if the target directory does not exist.
+  #
+  def self.chdir: (?path dir) -> 0
+                | [U] (?path dir) { (String dir) -> U } -> U
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.children(dirpath) -> array
+  #   - Dir.children(dirpath, encoding: 'UTF-8') -> array
+  # -->
+  # Returns an array of the entry names in the directory at `dirpath` except for
+  # <code>'.'</code> and <code>'..'</code>; sets the given encoding onto each
+  # returned entry name:
+  #
+  #     Dir.children('/example') # => ["config.h", "lib", "main.rb"]
+  #     Dir.children('/example').first.encoding
+  #     # => #<Encoding:UTF-8>
+  #     Dir.children('/example', encoding: 'US-ASCII').first.encoding
+  #     # => #<Encoding:US-ASCII>
+  #
+  # See [String Encoding](rdoc-ref:encodings.rdoc@String+Encoding).
+  #
+  # Raises an exception if the directory does not exist.
+  #
+  def self.children: (path dirname, ?encoding: encoding?) -> Array[String]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.chroot(dirpath) -> 0
+  # -->
+  # Changes the root directory of the calling process to that specified in
+  # `dirpath`. The new root directory is used for pathnames beginning with
+  # <code>'/'</code>. The root directory is inherited by all children of the
+  # calling process.
+  #
+  # Only a privileged process may call `chroot`.
+  #
+  # See [Linux chroot](https://man7.org/linux/man-pages/man2/chroot.2.html).
+  #
+  def self.chroot: (path root) -> 0
+
+  # <!-- rdoc-file=dir.c -->
+  # Removes the directory at `dirpath` from the underlying file system:
+  #
+  #     Dir.rmdir('foo') # => 0
+  #
+  # Raises an exception if the directory is not empty.
+  #
+  def self.delete: (path dirname, ?parents: bool, ?ignore_non_empty: bool | :parents) -> 0
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.each_child(dirpath) {|entry_name| ... } -> nil
+  #   - Dir.each_child(dirpath, encoding: 'UTF-8') {|entry_name| ... }  -> nil
+  # -->
+  # Like Dir.foreach, except that entries <code>'.'</code> and <code>'..'</code>
+  # are not included.
+  #
+  def self.each_child: (path dirname, ?encoding: encoding?) -> Enumerator[String, nil]
+                     | (path dirname, ?encoding: encoding?) { (String filename) -> void } -> nil
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.empty?(dirpath) ->  true or false
+  # -->
+  # Returns whether `dirpath` specifies an empty directory:
+  #
+  #     dirpath = '/tmp/foo'
+  #     Dir.mkdir(dirpath)
+  #     Dir.empty?(dirpath)            # => true
+  #     Dir.empty?('/example')         # => false
+  #     Dir.empty?('/example/main.rb') # => false
+  #
+  # Raises an exception if `dirpath` does not specify a directory or file in the
+  # underlying file system.
+  #
+  def self.empty?: (path path_name) -> bool
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.entries(dirname, encoding: 'UTF-8') -> array
+  # -->
+  # Returns an array of the entry names in the directory at `dirpath`; sets the
+  # given encoding onto each returned entry name:
+  #
+  #     Dir.entries('/example') # => ["config.h", "lib", "main.rb", "..", "."]
+  #     Dir.entries('/example').first.encoding
+  #     # => #<Encoding:UTF-8>
+  #     Dir.entries('/example', encoding: 'US-ASCII').first.encoding
+  #     # => #<Encoding:US-ASCII>
+  #
+  # See [String Encoding](rdoc-ref:encodings.rdoc@String+Encoding).
+  #
+  # Raises an exception if the directory does not exist.
+  #
+  def self.entries: (path dirname, ?encoding: encoding?) -> Array[String]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.exist?(dirpath) ->  true or false
+  # -->
+  # Returns whether `dirpath` is a directory in the underlying file system:
+  #
+  #     Dir.exist?('/example')         # => true
+  #     Dir.exist?('/nosuch')          # => false
+  #     Dir.exist?('/example/main.rb') # => false
+  #
+  # Same as File.directory?.
+  #
+  def self.exist?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.fchdir(fd) -> 0
+  #   - Dir.fchdir(fd) { ... } -> object
+  # -->
+  # Changes the current working directory to the directory specified by the
+  # integer file descriptor `fd`.
+  #
+  # When passing a file descriptor over a UNIX socket or to a child process, using
+  # `fchdir` instead of `chdir` avoids the [time-of-check to time-of-use
+  # vulnerability](https://en.wikipedia.org/wiki/Time-of-check_to_time-of-use)
+  #
+  # With no block, changes to the directory given by `fd`:
+  #
+  #     Dir.chdir('/var/spool/mail')
+  #     Dir.pwd # => "/var/spool/mail"
+  #     dir  = Dir.new('/usr')
+  #     fd = dir.fileno
+  #     Dir.fchdir(fd)
+  #     Dir.pwd # => "/usr"
+  #
+  # With a block, temporarily changes the working directory:
+  #
+  # *   Calls the block with the argument.
+  # *   Changes to the given directory.
+  # *   Executes the block (yields no args).
+  # *   Restores the previous working directory.
+  # *   Returns the block's return value.
+  #
+  # Example:
+  #
+  #     Dir.chdir('/var/spool/mail')
+  #     Dir.pwd # => "/var/spool/mail"
+  #     dir  = Dir.new('/tmp')
+  #     fd = dir.fileno
+  #     Dir.fchdir(fd) do
+  #       Dir.pwd # => "/tmp"
+  #     end
+  #     Dir.pwd # => "/var/spool/mail"
+  #
+  # This method uses the
+  # [fchdir()](https://www.man7.org/linux/man-pages/man3/fchdir.3p.html) function
+  # defined by POSIX 2008; the method is not implemented on non-POSIX platforms
+  # (raises NotImplementedError).
+  #
+  # Raises an exception if the file descriptor is not valid.
+  #
+  # In a multi-threaded program an error is raised if a thread attempts to open a
+  # `chdir` block while another thread has one open, or a call to `chdir` without
+  # a block occurs inside a block passed to `chdir` (even in the same thread).
+  #
+  def self.fchdir: (int) -> Integer
+                 | [T] (int) { () -> T } -> T
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.foreach(dirpath, encoding: 'UTF-8') {|entry_name| ... }  -> nil
+  # -->
+  # Calls the block with each entry name in the directory at `dirpath`; sets the
+  # given encoding onto each passed `entry_name`:
+  #
+  #     Dir.foreach('/example') {|entry_name| p entry_name }
+  #
+  # Output:
+  #
+  #     "config.h"
+  #     "lib"
+  #     "main.rb"
+  #     ".."
+  #     "."
+  #
+  # Encoding:
+  #
+  #     Dir.foreach('/example') {|entry_name| p entry_name.encoding; break }
+  #     Dir.foreach('/example', encoding: 'US-ASCII') {|entry_name| p entry_name.encoding; break }
+  #
+  # Output:
+  #
+  #     #<Encoding:UTF-8>
+  #     #<Encoding:US-ASCII>
+  #
+  # See [String Encoding](rdoc-ref:encodings.rdoc@String+Encoding).
+  #
+  # Returns an enumerator if no block is given.
+  #
+  alias self.foreach self.each_child
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.for_fd(fd) -> dir
+  # -->
+  # Returns a new Dir object representing the directory specified by the given
+  # integer directory file descriptor `fd`:
+  #
+  #     d0 = Dir.new('..')
+  #     d1 = Dir.for_fd(d0.fileno)
+  #
+  # Note that the returned `d1` does not have an associated path:
+  #
+  #     d0.path # => '..'
+  #     d1.path # => nil
+  #
+  # This method uses the
+  # [fdopendir()](https://www.man7.org/linux/man-pages/man3/fdopendir.3p.html)
+  # function defined by POSIX 2008; the method is not implemented on non-POSIX
+  # platforms (raises NotImplementedError).
+  #
+  def self.for_fd: (int) -> Dir
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.pwd -> string
+  # -->
+  # Returns the path to the current working directory:
+  #
+  #     Dir.chdir("/tmp") # => 0
+  #     Dir.pwd           # => "/tmp"
+  #
+  def self.getwd: () -> String
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir.glob(patterns, flags: 0, base: '.', sort: true) -> array_of_entries
+  #   - Dir.glob(patterns, flags: 0, base: '.', sort: true) {|entry_name| ... } -> nil
+  # -->
+  # Returns an array of filesystem entries; see [Filename
+  # Globbing](rdoc-ref:file/filename_globbing.md).
+  #
+  # With a block given, calls the block with each of the selected entry names and
+  # returns `nil`:
+  #
+  #     Dir.glob('*.rb') {|entry_name| puts entry_name } # => nil
+  #
+  def self.glob: (array[path] | path pattern, ?int flags, ?flags: int, ?base: path?, ?sort: bool) -> Array[String]
+               | (array[path] | path pattern, ?int flags, ?flags: int, ?base: path?, ?sort: bool) { (String pathname) -> void } -> nil
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.home(user_name = nil) -> dirpath
+  # -->
+  # Returns the home directory path of the user specified with `user_name` if it
+  # is not `nil`, or the current login user:
+  #
+  #     Dir.home         # => "/home/me"
+  #     Dir.home('root') # => "/root"
+  #
+  # Raises ArgumentError if `user_name` is not a user name.
+  #
+  def self.home: (?string? user) -> String
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir.mkdir(dirpath, permissions = 0777, perm: permissions, parents: false) -> 0
+  # -->
+  # Creates a directory in the underlying file system at `dirpath` with the given
+  # `permissions` or `perm`; see [File
+  # Permissions](rdoc-ref:File@File+Permissions):
+  #
+  #     Dir.mkdir('foo')
+  #     File.stat(Dir.new('foo')).mode.to_s(8) # => "40775"
+  #     Dir.mkdir('bar', 0644)
+  #     File.stat(Dir.new('bar')).mode.to_s(8) # => "40644"
+  #     Dir.mkdir('baz', perm: 0700)
+  #     File.stat(Dir.new('baz')).mode.to_s(8) # => "40700"
+  #     Dir.rmdir('foo')
+  #     Dir.rmdir('bar')
+  #     Dir.rmdir('baz')
+  #
+  # ---
+  #
+  # The following feature is currently experimental and subject to change.
+  #
+  # If `parents` is `true`, creates missing parent directories and returns 0 if
+  # `dirpath` is already a directory. An existing file raises an error. The
+  # `permissions` argument applies only to the final directory; parent directories
+  # are created with permissions 0777, modified by the process umask. Existing
+  # directories keep their permissions.
+  #
+  #     Dir.mkdir('zot')
+  #     Dir.mkdir('zot')                          # Raises Errno::EEXIST
+  #     Dir.mkdir('zot', parents: true)           # => 0
+  #     Dir.mkdir('zot/foo/bar')                  # Raises Errno::ENOENT
+  #     Dir.mkdir('zot/foo/bar', parents: true)   # => 0
+  #     Dir.exist?('zot/foo/bar')                 # => true
+  #
+  # ---
+  #
+  # See [File Permissions](rdoc-ref:File@File+Permissions). Argument `permissions`
+  # is ignored on Windows.
+  #
+  def self.mkdir: (path dirname, ?int? permissions, ?perm: int?, ?parents: bool) -> 0
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir.open(dirpath) -> dir
+  #   - Dir.open(dirpath, encoding: nil) -> dir
+  #   - Dir.open(dirpath) {|dir| ... } -> object
+  #   - Dir.open(dirpath, encoding: nil) {|dir| ... } -> object
+  # -->
+  # Creates a new Dir object *dir* for the directory at `dirpath`.
+  #
+  # With no block, the method equivalent to Dir.new(dirpath, encoding):
+  #
+  #     Dir.open('.') # => #<Dir:.>
+  #
+  # With a block given, the block is called with the created *dir*; on block exit
+  # *dir* is closed and the block's value is returned:
+  #
+  #     Dir.open('.') {|dir| dir.inspect } # => "#<Dir:.>"
+  #
+  # The value given with optional keyword argument `encoding` specifies the
+  # encoding for the directory entry names; if `nil` (the default), the file
+  # system's encoding is used:
+  #
+  #     Dir.open('.').read.encoding                       # => #<Encoding:UTF-8>
+  #     Dir.open('.', encoding: Encoding::US_ASCII).read.encoding # => #<Encoding:US-ASCII>
+  #
+  def self.open: (path dirname, ?encoding: encoding?) -> instance
+               | [U] (path dirname, ?encoding: encoding?) { (instance) -> U } -> U
+
+  # <!-- rdoc-file=dir.c -->
+  # Returns the path to the current working directory:
+  #
+  #     Dir.chdir("/tmp") # => 0
+  #     Dir.pwd           # => "/tmp"
+  #
+  alias self.pwd self.getwd
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - Dir.delete(dirpath, parents: false, ignore_non_empty: false) -> 0
+  #   - Dir.rmdir(dirpath, parents: false, ignore_non_empty: false) -> 0
+  #   - Dir.unlink(dirpath, parents: false, ignore_non_empty: false) -> 0
+  # -->
+  # Removes the directory entry ([hard link](rdoc-ref:file/hard_links.md)) at
+  # `dirpath`,
+  # along with its associated inode:
+  #     dirpath = '/tmp/tmpdir'
+  # Dir.mkdir(dirpath)
+  # Dir.rmdir(dirpath) # => 0
+  #
+  # Raises an exception if the directory is not empty.
+  # ---
+  # The following features are currently experimental and subject to change.
+  # If `parents` is `true`, also removes successive empty parent directories:
+  #     Dir.mkdir('foo/bar/baz', parents: true)
+  # Dir.rmdir('foo/bar/baz', parents: true) # => 0
+  # Dir.exist?('foo')                       # => false
+  #
+  # Raises an exception if a parent directory cannot be removed.
+  # A filesystem root and the relative parent path <code>.</code> are not removed.
+  # Directories already removed stay removed if an exception is raised.
+  # If `ignore_non_empty` is `true`, returns 0 and stops when `dirpath`
+  # or a parent directory is not empty. Other errors still raise exceptions:
+  #     Dir.mkdir('foo/bar', parents: true)
+  # Dir.rmdir('foo', ignore_non_empty: true) # => 0
+  # Dir.exist?('foo/bar')                    # => true
+  #
+  # If `ignore_non_empty` is <code>:parents</code>, `dirpath` must be removed
+  # successfully,
+  # but parent directories that are not empty or no longer exist are ignored,
+  # as with FileUtils.rmdir. This value has no effect unless `parents` is `true`:
+  #     Dir.rmdir('foo/bar', parents: true, ignore_non_empty: :parents) # => 0
+  #
+  # ---
+  #
+  alias self.rmdir self.delete
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - Dir.scan(dirpath) -> entries
+  #   - Dir.scan(dirpath, encoding: 'UTF-8') -> entries
+  #   - Dir.scan(dirpath) {|entry_name, entry_type| ... } -> nil
+  #   - Dir.scan(dirpath, encoding: 'UTF-8') {|entry_name, entry_type| ... } -> nil
+  # -->
+  # Scans the entries in the directory at `dirpath`, except for <code>'.'</code>
+  # and <code>'..'</code>.
+  #
+  # With no block given, returns `entries`, an array of 2-element arrays. Each
+  # nested array contains an entry name and its type:
+  #
+  #     Dir.scan('/example') # => [["config.h", :file], ["lib", :directory], ["main.rb", :file]]
+  #
+  # With a block given, calls the block with each entry name and its type; returns
+  # `nil`:
+  #
+  #     entries = []
+  #     Dir.scan('/example') do |entry_name, entry_type|
+  #       entries << [entry_name, entry_type]
+  #     end # => nil
+  #     entries # => [["config.h", :file], ["lib", :directory], ["main.rb", :file]]
+  #
+  # The type symbol is one of <code>:file</code>, <code>:directory</code>,
+  # <code>:characterSpecial</code>, <code>:blockSpecial</code>,
+  # <code>:fifo</code>, <code>:link</code>, <code>:socket</code>, or
+  # <code>:unknown</code>.
+  #
+  # The given `encoding` is used as the external encoding for each entry name:
+  #
+  #     Dir.scan('/example').first.first.encoding
+  #     # => #<Encoding:UTF-8>
+  #     Dir.scan('/example', encoding: 'US-ASCII').first.first.encoding
+  #     # => #<Encoding:US-ASCII>
+  #
+  # See [String Encoding](rdoc-ref:encodings.rdoc@String+Encoding).
+  #
+  # Raises an exception if the directory does not exist.
+  #
+  def self.scan: (path dirname, ?encoding: encoding?) -> Array[[String, entry_type]]
+               | (path dirname, ?encoding: encoding?) { (String entry_name, entry_type entry_type) -> void } -> nil
+
+  # <!-- rdoc-file=dir.c -->
+  # Removes the directory at `dirpath` from the underlying file system:
+  #
+  #     Dir.rmdir('foo') # => 0
+  #
+  # Raises an exception if the directory is not empty.
+  #
+  alias self.unlink self.delete
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - chdir -> 0
+  #   - chdir { ... } -> object
+  # -->
+  # Changes the current working directory to `self`:
+  #
+  #     Dir.pwd # => "/"
+  #     dir = Dir.new('example')
+  #     dir.chdir
+  #     Dir.pwd # => "/example"
+  #
+  # With a block, temporarily changes the working directory:
+  #
+  # *   Calls the block.
+  # *   Changes to the given directory.
+  # *   Executes the block (yields no args).
+  # *   Restores the previous working directory.
+  # *   Returns the block's return value.
+  #
+  # Uses Dir.fchdir if available, and Dir.chdir if not, see those methods for
+  # caveats.
+  #
+  def chdir: () -> Integer
+           | [T] () { () -> T } -> T
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - children -> array
+  # -->
+  # Returns an array of the entry names in `self` except for <code>'.'</code> and
+  # <code>'..'</code>:
+  #
+  #     dir = Dir.new('/example')
+  #     dir.children # => ["config.h", "lib", "main.rb"]
+  #
+  def children: () -> Array[String]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - close -> nil
+  # -->
+  # Closes the stream in `self`, if it is open, and returns `nil`; ignored if
+  # `self` is already closed:
+  #
+  #     dir = Dir.new('example')
+  #     dir.read     # => "."
+  #     dir.close     # => nil
+  #     dir.close     # => nil
+  #     dir.read # Raises IOError.
+  #
+  def close: () -> nil
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - each {|entry_name| ... } -> self
+  # -->
+  # Calls the block with each entry name in `self`:
+  #
+  #     Dir.new('example').each {|entry_name| p entry_name }
+  #
+  # Output:
+  #
+  #     "."
+  #     ".."
+  #     "config.h"
+  #     "lib"
+  #     "main.rb"
+  #
+  # With no block given, returns an Enumerator.
+  #
+  def each: () { (String) -> void } -> self
+          | () -> Enumerator[String, self]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - each_child {|entry_name| ... } -> self
+  # -->
+  # Calls the block with each entry name in `self` except <code>'.'</code> and
+  # <code>'..'</code>:
+  #
+  #     dir = Dir.new('/example')
+  #     dir.each_child {|entry_name| p entry_name }
+  #
+  # Output:
+  #
+  #     "config.h"
+  #     "lib"
+  #     "main.rb"
+  #
+  # If no block is given, returns an enumerator.
+  #
+  def each_child: () { (String) -> void } -> self
+                | () -> Enumerator[String, self]
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - fileno -> integer
+  # -->
+  # Returns the file descriptor used in *dir*.
+  #
+  #     d = Dir.new('..')
+  #     d.fileno # => 8
+  #
+  # This method uses the
+  # [dirfd()](https://www.man7.org/linux/man-pages/man3/dirfd.3.html) function
+  # defined by POSIX 2008; the method is not implemented on non-POSIX platforms
+  # (raises NotImplementedError).
+  #
+  def fileno: () -> Integer
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - inspect -> string
+  # -->
+  # Returns a string description of `self`:
+  #
+  #     Dir.new('example').inspect # => "#<Dir:example>"
+  #
+  def inspect: () -> String
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - path -> string or nil
+  # -->
+  # If `self` was created with a string path, returns that path:
+  #     dirpath = 'doc/tmp'
+  # Dir.mkdir(dirpath)
+  # dir = Dir.new(dirpath)
+  # dir.path # => "../ruby/doc/syntax"
+  #
+  # The path remains even when the directory is removed:
+  #     Dir.rmdir(dirpath)
+  # dir.path # => "../ruby/doc/syntax"
+  #
+  # If `self` was created with a file descriptor, returns `nil`:
+  #     dir0 = Dir.new('.')
+  # fd = dir0.fileno # => 8
+  # dir1 = Dir.for_fd(fd)
+  # dir1.path        # => nil
+  #
+  def path: () -> String?
+
+  # <!-- rdoc-file=dir.c -->
+  # Returns the current position of `self`; see [Dir As
+  # Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like):
+  #
+  #     dir = Dir.new('example')
+  #     dir.tell  # => 0
+  #     dir.read  # => "."
+  #     dir.tell  # => 1
+  #
+  def pos: () -> Integer
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - pos = position -> integer
+  # -->
+  # Sets the position in `self` and returns `position`. The value of `position`
+  # should have been returned from an earlier call to #tell; if not, the return
+  # values from subsequent calls to #read are unspecified.
+  #
+  # See [Dir As Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like).
+  #
+  # Examples:
+  #
+  #     dir = Dir.new('example')
+  #     dir.pos      # => 0
+  #     dir.pos = 3  # => 3
+  #     dir.pos      # => 3
+  #     dir.pos = 30 # => 30
+  #     dir.pos      # => 5
+  #
+  def pos=: [U < _ToInt] (U pos) -> U
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - read -> string or nil
+  # -->
+  # Reads and returns the next entry name from `self`; returns `nil` if at
+  # end-of-stream; see [Dir As Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like):
+  #
+  #     dir = Dir.new('example')
+  #     dir.read # => "."
+  #     dir.read # => ".."
+  #     dir.read # => "config.h"
+  #
+  def read: () -> String?
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - rewind -> self
+  # -->
+  # Sets the position in `self` to zero; see [Dir As
+  # Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like):
+  #
+  #     dir = Dir.new('example')
+  #     dir.read    # => "."
+  #     dir.read    # => ".."
+  #     dir.pos     # => 2
+  #     dir.rewind  # => #<Dir:example>
+  #     dir.pos     # => 0
+  #
+  def rewind: () -> self
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - scan -> entries
+  #   - scan {|entry_name, entry_type| ... } -> nil
+  # -->
+  # Scans the entries in `self`, except for <code>'.'</code> and
+  # <code>'..'</code>.
+  #
+  # With no block given, returns `entries`, an array of 2-element arrays. Each
+  # nested array contains an entry name and its type:
+  #
+  #     dir = Dir.new('/example')
+  #     dir.scan # => [["config.h", :file], ["lib", :directory], ["main.rb", :file]]
+  #
+  # With a block given, calls the block with each entry name and its type; returns
+  # `nil`:
+  #
+  #     entries = []
+  #     dir.scan do |entry_name, entry_type|
+  #       entries << [entry_name, entry_type]
+  #     end # => nil
+  #     entries # => [["config.h", :file], ["lib", :directory], ["main.rb", :file]]
+  #
+  def scan: () -> Array[[String, entry_type]]
+          | () { (String entry_name, entry_type entry_type) -> void } -> nil
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - seek(position) -> self
+  # -->
+  # Sets the position in `self` and returns `self`. The value of `position` should
+  # have been returned from an earlier call to #tell; if not, the return values
+  # from subsequent calls to #read are unspecified.
+  #
+  # See [Dir As Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like).
+  #
+  # Examples:
+  #
+  #     dir = Dir.new('example')
+  #     dir.pos      # => 0
+  #     dir.seek(3)  # => #<Dir:example>
+  #     dir.pos      # => 3
+  #     dir.seek(30) # => #<Dir:example>
+  #     dir.pos      # => 5
+  #
+  def seek: (int pos) -> self
+
+  # <!--
+  #   rdoc-file=dir.c
+  #   - tell -> integer
+  # -->
+  # Returns the current position of `self`; see [Dir As
+  # Stream-Like](rdoc-ref:Dir@Dir+As+Stream-Like):
+  #
+  #     dir = Dir.new('example')
+  #     dir.tell  # => 0
+  #     dir.read  # => "."
+  #     dir.tell  # => 1
+  #
+  alias tell pos
+
+  # <!-- rdoc-file=dir.c -->
+  # If `self` was created with a string path, returns that path:
+  #     dirpath = 'doc/tmp'
+  # Dir.mkdir(dirpath)
+  # dir = Dir.new(dirpath)
+  # dir.path # => "../ruby/doc/syntax"
+  #
+  # The path remains even when the directory is removed:
+  #     Dir.rmdir(dirpath)
+  # dir.path # => "../ruby/doc/syntax"
+  #
+  # If `self` was created with a file descriptor, returns `nil`:
+  #     dir0 = Dir.new('.')
+  # fd = dir0.fileno # => 8
+  # dir1 = Dir.for_fd(fd)
+  # dir1.path        # => nil
+  #
+  alias to_path path
+end

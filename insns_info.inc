@@ -554,12 +554,14 @@ leafness_of_defined(rb_num_t op_type)
     /* see also: vm_insnhelper.c:vm_defined() */
     switch (op_type) {
       case DEFINED_IVAR:
-      case DEFINED_GVAR:
       case DEFINED_CVAR:
       case DEFINED_YIELD:
       case DEFINED_REF:
       case DEFINED_ZSUPER:
         return true;
+      case DEFINED_GVAR:
+        /* a non-main Ractor raises unless the gvar is Ractor-local */
+        return false;
       case DEFINED_CONST:
       case DEFINED_CONST_FROM:
         /* has rb_autoload_load(); */
@@ -585,7 +587,7 @@ leafness_of_checkmatch(rb_num_t flag)
         return false;
     }
 }
-#line 589 "insns_info.inc"
+#line 591 "insns_info.inc"
 
 #line 10 "tool/ruby_vm/views/_sp_inc_helpers.erb"
 
@@ -615,7 +617,7 @@ sp_inc_of_invokeblock(const struct rb_callinfo *ci)
      * instructions, except that it does not pop receiver. */
     return sp_inc_of_sendish(ci) + 1;
 }
-#line 619 "insns_info.inc"
+#line 621 "insns_info.inc"
 
 #if USE_ZJIT
 
@@ -2356,9 +2358,9 @@ rb_snum_t
 attr_comptime_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_INFO ci))
 {
     return
-#line 911 "insns.def"
+#line 913 "insns.def"
 sp_inc_of_sendish(ci);
-#line 2362 "insns_info.inc"
+#line 2364 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ opt_send_without_block(cd)(...)(val) */
@@ -2366,9 +2368,9 @@ bool
 attr_handles_sp_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 909 "insns.def"
+#line 911 "insns.def"
 true;
-#line 2372 "insns_info.inc"
+#line 2374 "insns_info.inc"
 }
 
 /* attr bool leaf @ opt_send_without_block(cd)(...)(val) */
@@ -2411,9 +2413,9 @@ rb_snum_t
 attr_sp_inc_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 910 "insns.def"
+#line 912 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 2417 "insns_info.inc"
+#line 2419 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_send_without_block(cd)(...)(val) */
@@ -2428,9 +2430,9 @@ bool
 attr_zjit_profile_opt_send_without_block(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 908 "insns.def"
+#line 910 "insns.def"
 true;
-#line 2434 "insns_info.inc"
+#line 2436 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ putobject(val)()(val) */
@@ -2655,9 +2657,9 @@ bool
 attr_handles_sp_leave(void)
 {
     return
-#line 1218 "insns.def"
+#line 1222 "insns.def"
 true;
-#line 2661 "insns_info.inc"
+#line 2663 "insns_info.inc"
 }
 
 /* attr bool leaf @ leave()(val)(val) */
@@ -2665,9 +2667,9 @@ bool
 attr_leaf_leave(void)
 {
     return
-#line 1217 "insns.def"
+#line 1221 "insns.def"
 false;
-#line 2671 "insns_info.inc"
+#line 2673 "insns_info.inc"
 }
 
 /* attr const char* name @ leave()(val)(val) */
@@ -2738,9 +2740,9 @@ bool
 attr_leaf_opt_getconstant_path(MAYBE_UNUSED(IC ic))
 {
     return
-#line 263 "insns.def"
+#line 264 "insns.def"
 false;
-#line 2744 "insns_info.inc"
+#line 2746 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_getconstant_path(ic)()(val) */
@@ -3021,9 +3023,9 @@ bool
 attr_leaf_branchunless(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1297 "insns.def"
+#line 1305 "insns.def"
 false;
-#line 3027 "insns_info.inc"
+#line 3029 "insns_info.inc"
 }
 
 /* attr const char* name @ branchunless(dst)(val)() */
@@ -3094,9 +3096,9 @@ bool
 attr_leaf_putspecialobject(MAYBE_UNUSED(rb_num_t value_type))
 {
     return
-#line 365 "insns.def"
+#line 366 "insns.def"
 (value_type == VM_SPECIAL_OBJECT_VMCORE || value_type == VM_SPECIAL_OBJECT_UNSET);
-#line 3100 "insns_info.inc"
+#line 3102 "insns_info.inc"
 }
 
 /* attr const char* name @ putspecialobject(value_type)()(val) */
@@ -3337,9 +3339,9 @@ bool
 attr_leaf_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1631 "insns.def"
+#line 1650 "insns.def"
 false;
-#line 3343 "insns_info.inc"
+#line 3345 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_aref(cd)(recv, obj)(val) */
@@ -3389,9 +3391,9 @@ bool
 attr_zjit_profile_opt_aref(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1632 "insns.def"
+#line 1651 "insns.def"
 true;
-#line 3395 "insns_info.inc"
+#line 3397 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ defineclass(id, class_iseq, flags)(cbase, super)(val) */
@@ -3523,9 +3525,9 @@ bool
 attr_leaf_branchif(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1282 "insns.def"
+#line 1290 "insns.def"
 false;
-#line 3529 "insns_info.inc"
+#line 3531 "insns_info.inc"
 }
 
 /* attr const char* name @ branchif(dst)(val)() */
@@ -3605,9 +3607,9 @@ attr_leaf_getinstancevariable(
 )
 {
     return
-#line 214 "insns.def"
+#line 215 "insns.def"
 false;
-#line 3611 "insns_info.inc"
+#line 3613 "insns_info.inc"
 }
 
 /* attr const char* name @ getinstancevariable(id, ic)()(val) */
@@ -3678,9 +3680,9 @@ attr_zjit_profile_getinstancevariable(
 )
 {
     return
-#line 215 "insns.def"
+#line 216 "insns.def"
 true;
-#line 3684 "insns_info.inc"
+#line 3686 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ jump(dst)()() */
@@ -3702,9 +3704,9 @@ bool
 attr_leaf_jump(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1269 "insns.def"
+#line 1277 "insns.def"
 false;
-#line 3708 "insns_info.inc"
+#line 3710 "insns_info.inc"
 }
 
 /* attr const char* name @ jump(dst)()() */
@@ -3784,9 +3786,9 @@ attr_leaf_setinstancevariable(
 )
 {
     return
-#line 226 "insns.def"
+#line 227 "insns.def"
 false;
-#line 3790 "insns_info.inc"
+#line 3792 "insns_info.inc"
 }
 
 /* attr const char* name @ setinstancevariable(id, ic)(val)() */
@@ -3857,9 +3859,9 @@ attr_zjit_profile_setinstancevariable(
 )
 {
     return
-#line 227 "insns.def"
+#line 228 "insns.def"
 true;
-#line 3863 "insns_info.inc"
+#line 3865 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ send(cd, blockiseq)(...)(val) */
@@ -3880,9 +3882,9 @@ attr_comptime_sp_inc_send(
 )
 {
     return
-#line 861 "insns.def"
+#line 863 "insns.def"
 sp_inc_of_sendish(ci);
-#line 3886 "insns_info.inc"
+#line 3888 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ send(cd, blockiseq)(...)(val) */
@@ -3953,9 +3955,9 @@ attr_sp_inc_send(
 )
 {
     return
-#line 860 "insns.def"
+#line 862 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 3959 "insns_info.inc"
+#line 3961 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ send(cd, blockiseq)(...)(val) */
@@ -3976,9 +3978,9 @@ attr_zjit_profile_send(
 )
 {
     return
-#line 859 "insns.def"
+#line 861 "insns.def"
 true;
-#line 3982 "insns_info.inc"
+#line 3984 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ newhash(num)(...)(val) */
@@ -4000,9 +4002,9 @@ bool
 attr_leaf_newhash(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 588 "insns.def"
+#line 589 "insns.def"
 false;
-#line 4006 "insns_info.inc"
+#line 4008 "insns_info.inc"
 }
 
 /* attr const char* name @ newhash(num)(...)(val) */
@@ -4038,9 +4040,9 @@ rb_snum_t
 attr_sp_inc_newhash(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 589 "insns.def"
+#line 590 "insns.def"
 1 - (rb_snum_t)num;
-#line 4044 "insns_info.inc"
+#line 4046 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ newhash(num)(...)(val) */
@@ -4655,9 +4657,9 @@ attr_leaf_getspecial(
 )
 {
     return
-#line 192 "insns.def"
+#line 193 "insns.def"
 (type == 0) ? true : false;
-#line 4661 "insns_info.inc"
+#line 4663 "insns_info.inc"
 }
 
 /* attr const char* name @ getspecial(key, type)()(val) */
@@ -4828,9 +4830,9 @@ attr_leaf_getclassvariable(
 )
 {
     return
-#line 239 "insns.def"
+#line 240 "insns.def"
 false;
-#line 4834 "insns_info.inc"
+#line 4836 "insns_info.inc"
 }
 
 /* attr const char* name @ getclassvariable(id, ic)()(val) */
@@ -4931,9 +4933,9 @@ attr_leaf_setclassvariable(
 )
 {
     return
-#line 252 "insns.def"
+#line 253 "insns.def"
 false;
-#line 4937 "insns_info.inc"
+#line 4939 "insns_info.inc"
 }
 
 /* attr const char* name @ setclassvariable(id, ic)(val)() */
@@ -5025,9 +5027,9 @@ bool
 attr_leaf_getconstant(MAYBE_UNUSED(ID id))
 {
     return
-#line 278 "insns.def"
+#line 279 "insns.def"
 false;
-#line 5031 "insns_info.inc"
+#line 5033 "insns_info.inc"
 }
 
 /* attr const char* name @ getconstant(id)(klass, allow_nil)(val) */
@@ -5098,9 +5100,9 @@ bool
 attr_leaf_setconstant(MAYBE_UNUSED(ID id))
 {
     return
-#line 294 "insns.def"
+#line 295 "insns.def"
 false;
-#line 5104 "insns_info.inc"
+#line 5106 "insns_info.inc"
 }
 
 /* attr const char* name @ setconstant(id)(val, cbase)() */
@@ -5171,9 +5173,9 @@ bool
 attr_leaf_getglobal(MAYBE_UNUSED(ID gid))
 {
     return
-#line 307 "insns.def"
+#line 308 "insns.def"
 false;
-#line 5177 "insns_info.inc"
+#line 5179 "insns_info.inc"
 }
 
 /* attr const char* name @ getglobal(gid)()(val) */
@@ -5244,9 +5246,9 @@ bool
 attr_leaf_setglobal(MAYBE_UNUSED(ID gid))
 {
     return
-#line 318 "insns.def"
+#line 319 "insns.def"
 false;
-#line 5250 "insns_info.inc"
+#line 5252 "insns_info.inc"
 }
 
 /* attr const char* name @ setglobal(gid)(val)() */
@@ -5317,9 +5319,9 @@ bool
 attr_leaf_concatstrings(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 401 "insns.def"
+#line 402 "insns.def"
 false;
-#line 5323 "insns_info.inc"
+#line 5325 "insns_info.inc"
 }
 
 /* attr const char* name @ concatstrings(num)(...)(val) */
@@ -5355,9 +5357,9 @@ rb_snum_t
 attr_sp_inc_concatstrings(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 402 "insns.def"
+#line 403 "insns.def"
 1 - (rb_snum_t)num;
-#line 5361 "insns_info.inc"
+#line 5363 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ concatstrings(num)(...)(val) */
@@ -5472,9 +5474,9 @@ attr_leaf_toregexp(
 )
 {
     return
-#line 428 "insns.def"
+#line 429 "insns.def"
 false;
-#line 5478 "insns_info.inc"
+#line 5480 "insns_info.inc"
 }
 
 /* attr const char* name @ toregexp(opt, cnt)(...)(val) */
@@ -5525,9 +5527,9 @@ attr_sp_inc_toregexp(
 )
 {
     return
-#line 429 "insns.def"
+#line 430 "insns.def"
 1 - (rb_snum_t)cnt;
-#line 5531 "insns_info.inc"
+#line 5533 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ toregexp(opt, cnt)(...)(val) */
@@ -5569,9 +5571,9 @@ bool
 attr_leaf_intern(void)
 {
     return
-#line 442 "insns.def"
+#line 443 "insns.def"
 false;
-#line 5575 "insns_info.inc"
+#line 5577 "insns_info.inc"
 }
 
 /* attr const char* name @ intern()(str)(sym) */
@@ -5677,9 +5679,9 @@ rb_snum_t
 attr_sp_inc_newarray(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 453 "insns.def"
+#line 454 "insns.def"
 1 - (rb_snum_t)num;
-#line 5683 "insns_info.inc"
+#line 5685 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ newarray(num)(...)(val) */
@@ -5924,9 +5926,9 @@ attr_handles_sp_expandarray(
 )
 {
     return
-#line 508 "insns.def"
+#line 509 "insns.def"
 true;
-#line 5930 "insns_info.inc"
+#line 5932 "insns_info.inc"
 }
 
 /* attr bool leaf @ expandarray(num, flag)(..., ary)(...) */
@@ -5937,9 +5939,9 @@ attr_leaf_expandarray(
 )
 {
     return
-#line 509 "insns.def"
+#line 510 "insns.def"
 false;
-#line 5943 "insns_info.inc"
+#line 5945 "insns_info.inc"
 }
 
 /* attr const char* name @ expandarray(num, flag)(..., ary)(...) */
@@ -5990,9 +5992,9 @@ attr_sp_inc_expandarray(
 )
 {
     return
-#line 510 "insns.def"
+#line 511 "insns.def"
 (rb_snum_t)num - 1 + (flag & 1 ? 1 : 0);
-#line 5996 "insns_info.inc"
+#line 5998 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ expandarray(num, flag)(..., ary)(...) */
@@ -6013,9 +6015,9 @@ attr_zjit_profile_expandarray(
 )
 {
     return
-#line 511 "insns.def"
+#line 512 "insns.def"
 true;
-#line 6019 "insns_info.inc"
+#line 6021 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ concatarray()(ary1, ary2)(ary) */
@@ -6037,9 +6039,9 @@ bool
 attr_leaf_concatarray(void)
 {
     return
-#line 524 "insns.def"
+#line 525 "insns.def"
 false;
-#line 6043 "insns_info.inc"
+#line 6045 "insns_info.inc"
 }
 
 /* attr const char* name @ concatarray()(ary1, ary2)(ary) */
@@ -6110,9 +6112,9 @@ bool
 attr_leaf_concattoarray(void)
 {
     return
-#line 538 "insns.def"
+#line 539 "insns.def"
 false;
-#line 6116 "insns_info.inc"
+#line 6118 "insns_info.inc"
 }
 
 /* attr const char* name @ concattoarray()(ary1, ary2)(ary) */
@@ -6218,9 +6220,9 @@ rb_snum_t
 attr_sp_inc_pushtoarray(MAYBE_UNUSED(rb_num_t num))
 {
     return
-#line 549 "insns.def"
+#line 550 "insns.def"
 -(rb_snum_t)num;
-#line 6224 "insns_info.inc"
+#line 6226 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ pushtoarray(num)(...)(val) */
@@ -6256,9 +6258,9 @@ bool
 attr_leaf_splatarray(MAYBE_UNUSED(VALUE flag))
 {
     return
-#line 561 "insns.def"
+#line 562 "insns.def"
 false;
-#line 6262 "insns_info.inc"
+#line 6264 "insns_info.inc"
 }
 
 /* attr const char* name @ splatarray(flag)(ary)(obj) */
@@ -6329,9 +6331,9 @@ bool
 attr_leaf_splatkw(void)
 {
     return
-#line 572 "insns.def"
+#line 573 "insns.def"
 false;
-#line 6335 "insns_info.inc"
+#line 6337 "insns_info.inc"
 }
 
 /* attr const char* name @ splatkw()(hash, block)(obj, block) */
@@ -6402,9 +6404,9 @@ bool
 attr_leaf_newrange(MAYBE_UNUSED(rb_num_t flag))
 {
     return
-#line 608 "insns.def"
+#line 609 "insns.def"
 false;
-#line 6408 "insns_info.inc"
+#line 6410 "insns_info.inc"
 }
 
 /* attr const char* name @ newrange(flag)(low, high)(val) */
@@ -6454,9 +6456,9 @@ bool
 attr_zjit_profile_newrange(MAYBE_UNUSED(rb_num_t flag))
 {
     return
-#line 609 "insns.def"
+#line 610 "insns.def"
 true;
-#line 6460 "insns_info.inc"
+#line 6462 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ dupn(n)(...)(...) */
@@ -6513,9 +6515,9 @@ rb_snum_t
 attr_sp_inc_dupn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 645 "insns.def"
+#line 646 "insns.def"
 n;
-#line 6519 "insns_info.inc"
+#line 6521 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ dupn(n)(...)(...) */
@@ -6656,9 +6658,9 @@ rb_snum_t
 attr_sp_inc_opt_reverse(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 669 "insns.def"
+#line 670 "insns.def"
 0;
-#line 6662 "insns_info.inc"
+#line 6664 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_reverse(n)(...)(...) */
@@ -6729,9 +6731,9 @@ rb_snum_t
 attr_sp_inc_topn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 699 "insns.def"
+#line 700 "insns.def"
 1;
-#line 6735 "insns_info.inc"
+#line 6737 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ topn(n)(...)(val) */
@@ -6802,9 +6804,9 @@ rb_snum_t
 attr_sp_inc_setn(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 710 "insns.def"
+#line 711 "insns.def"
 0;
-#line 6808 "insns_info.inc"
+#line 6810 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ setn(n)(..., val)(val) */
@@ -6875,9 +6877,9 @@ rb_snum_t
 attr_sp_inc_adjuststack(MAYBE_UNUSED(rb_num_t n))
 {
     return
-#line 721 "insns.def"
+#line 722 "insns.def"
 -(rb_snum_t)n;
-#line 6881 "insns_info.inc"
+#line 6883 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ adjuststack(n)(...)(...) */
@@ -6925,9 +6927,9 @@ attr_leaf_defined(
 )
 {
     return
-#line 736 "insns.def"
+#line 737 "insns.def"
 leafness_of_defined(op_type);
-#line 6931 "insns_info.inc"
+#line 6933 "insns_info.inc"
 }
 
 /* attr const char* name @ defined(op_type, obj, pushval)(v)(val) */
@@ -7038,9 +7040,9 @@ attr_leaf_definedivar(
 )
 {
     return
-#line 750 "insns.def"
+#line 751 "insns.def"
 false;
-#line 7044 "insns_info.inc"
+#line 7046 "insns_info.inc"
 }
 
 /* attr const char* name @ definedivar(id, ic, pushval)()(val) */
@@ -7118,9 +7120,9 @@ attr_zjit_profile_definedivar(
 )
 {
     return
-#line 751 "insns.def"
+#line 752 "insns.def"
 true;
-#line 7124 "insns_info.inc"
+#line 7126 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ checkmatch(flag)(target, pattern)(result) */
@@ -7142,9 +7144,9 @@ bool
 attr_leaf_checkmatch(MAYBE_UNUSED(rb_num_t flag))
 {
     return
-#line 771 "insns.def"
+#line 772 "insns.def"
 leafness_of_checkmatch(flag);
-#line 7148 "insns_info.inc"
+#line 7150 "insns_info.inc"
 }
 
 /* attr const char* name @ checkmatch(flag)(target, pattern)(result) */
@@ -7484,9 +7486,9 @@ attr_comptime_sp_inc_sendforward(
 )
 {
     return
-#line 880 "insns.def"
+#line 882 "insns.def"
 sp_inc_of_sendish(ci);
-#line 7490 "insns_info.inc"
+#line 7492 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ sendforward(cd, blockiseq)(...)(val) */
@@ -7557,9 +7559,9 @@ attr_sp_inc_sendforward(
 )
 {
     return
-#line 879 "insns.def"
+#line 881 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 7563 "insns_info.inc"
+#line 7565 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ sendforward(cd, blockiseq)(...)(val) */
@@ -7610,9 +7612,9 @@ attr_leaf_opt_new(
 )
 {
     return
-#line 929 "insns.def"
+#line 931 "insns.def"
 false;
-#line 7616 "insns_info.inc"
+#line 7618 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_new(cd, dst)()() */
@@ -7704,9 +7706,9 @@ bool
 attr_leaf_objtostring(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 979 "insns.def"
+#line 978 "insns.def"
 false;
-#line 7710 "insns_info.inc"
+#line 7712 "insns_info.inc"
 }
 
 /* attr const char* name @ objtostring(cd)(recv)(val) */
@@ -7756,9 +7758,9 @@ bool
 attr_zjit_profile_objtostring(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 980 "insns.def"
+#line 979 "insns.def"
 true;
-#line 7762 "insns_info.inc"
+#line 7764 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ary_freeze(ary, cd)()(val) */
@@ -7788,7 +7790,10 @@ attr_leaf_opt_ary_freeze(
     MAYBE_UNUSED(CALL_DATA cd)
 )
 {
-    return true;
+    return
+#line 993 "insns.def"
+false;
+#line 7797 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_ary_freeze(ary, cd)()(val) */
@@ -7888,7 +7893,10 @@ attr_leaf_opt_hash_freeze(
     MAYBE_UNUSED(CALL_DATA cd)
 )
 {
-    return true;
+    return
+#line 1009 "insns.def"
+false;
+#line 7900 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_hash_freeze(hash, cd)()(val) */
@@ -7988,7 +7996,10 @@ attr_leaf_opt_str_freeze(
     MAYBE_UNUSED(CALL_DATA cd)
 )
 {
-    return true;
+    return
+#line 1025 "insns.def"
+false;
+#line 8003 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_str_freeze(str, cd)()(val) */
@@ -8079,7 +8090,10 @@ attr_handles_sp_opt_nil_p(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_nil_p(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1041 "insns.def"
+false;
+#line 8097 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_nil_p(cd)(recv)(val) */
@@ -8129,9 +8143,9 @@ bool
 attr_zjit_profile_opt_nil_p(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1039 "insns.def"
+#line 1042 "insns.def"
 true;
-#line 8135 "insns_info.inc"
+#line 8149 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_str_uminus(str, cd)()(val) */
@@ -8161,7 +8175,10 @@ attr_leaf_opt_str_uminus(
     MAYBE_UNUSED(CALL_DATA cd)
 )
 {
-    return true;
+    return
+#line 1056 "insns.def"
+false;
+#line 8182 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_str_uminus(str, cd)()(val) */
@@ -8254,9 +8271,9 @@ attr_comptime_sp_inc_opt_duparray_send(
 )
 {
     return
-#line 1073 "insns.def"
+#line 1077 "insns.def"
 1 - (rb_snum_t)argc;
-#line 8260 "insns_info.inc"
+#line 8277 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -8279,9 +8296,9 @@ attr_leaf_opt_duparray_send(
 )
 {
     return
-#line 1071 "insns.def"
+#line 1075 "insns.def"
 false;
-#line 8285 "insns_info.inc"
+#line 8302 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -8337,9 +8354,9 @@ attr_sp_inc_opt_duparray_send(
 )
 {
     return
-#line 1072 "insns.def"
+#line 1076 "insns.def"
 1 - (rb_snum_t)argc;
-#line 8343 "insns_info.inc"
+#line 8360 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_duparray_send(ary, method, argc)(...)(val) */
@@ -8382,9 +8399,9 @@ attr_comptime_sp_inc_opt_newarray_send(
 )
 {
     return
-#line 1095 "insns.def"
+#line 1099 "insns.def"
 1 - (rb_snum_t)num;
-#line 8388 "insns_info.inc"
+#line 8405 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ opt_newarray_send(num, method)(...)(val) */
@@ -8405,9 +8422,9 @@ attr_leaf_opt_newarray_send(
 )
 {
     return
-#line 1093 "insns.def"
+#line 1097 "insns.def"
 false;
-#line 8411 "insns_info.inc"
+#line 8428 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_newarray_send(num, method)(...)(val) */
@@ -8458,9 +8475,9 @@ attr_sp_inc_opt_newarray_send(
 )
 {
     return
-#line 1094 "insns.def"
+#line 1098 "insns.def"
 1 - (rb_snum_t)num;
-#line 8464 "insns_info.inc"
+#line 8481 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_newarray_send(num, method)(...)(val) */
@@ -8501,9 +8518,9 @@ attr_comptime_sp_inc_invokesuper(
 )
 {
     return
-#line 1128 "insns.def"
+#line 1132 "insns.def"
 sp_inc_of_sendish(ci);
-#line 8507 "insns_info.inc"
+#line 8524 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokesuper(cd, blockiseq)(...)(val) */
@@ -8574,9 +8591,9 @@ attr_sp_inc_invokesuper(
 )
 {
     return
-#line 1127 "insns.def"
+#line 1131 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 8580 "insns_info.inc"
+#line 8597 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokesuper(cd, blockiseq)(...)(val) */
@@ -8597,9 +8614,9 @@ attr_zjit_profile_invokesuper(
 )
 {
     return
-#line 1129 "insns.def"
+#line 1133 "insns.def"
 true;
-#line 8603 "insns_info.inc"
+#line 8620 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -8620,9 +8637,9 @@ attr_comptime_sp_inc_invokesuperforward(
 )
 {
     return
-#line 1165 "insns.def"
+#line 1169 "insns.def"
 sp_inc_of_sendish(ci);
-#line 8626 "insns_info.inc"
+#line 8643 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -8693,9 +8710,9 @@ attr_sp_inc_invokesuperforward(
 )
 {
     return
-#line 1164 "insns.def"
+#line 1168 "insns.def"
 sp_inc_of_sendish(cd->ci);
-#line 8699 "insns_info.inc"
+#line 8716 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokesuperforward(cd, blockiseq)(...)(val) */
@@ -8730,9 +8747,9 @@ rb_snum_t
 attr_comptime_sp_inc_invokeblock(MAYBE_UNUSED(CALL_INFO ci))
 {
     return
-#line 1195 "insns.def"
+#line 1199 "insns.def"
 sp_inc_of_invokeblock(ci);
-#line 8736 "insns_info.inc"
+#line 8753 "insns_info.inc"
 }
 
 /* attr bool handles_sp @ invokeblock(cd)(...)(val) */
@@ -8740,9 +8757,9 @@ bool
 attr_handles_sp_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1193 "insns.def"
+#line 1197 "insns.def"
 true;
-#line 8746 "insns_info.inc"
+#line 8763 "insns_info.inc"
 }
 
 /* attr bool leaf @ invokeblock(cd)(...)(val) */
@@ -8785,9 +8802,9 @@ rb_snum_t
 attr_sp_inc_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1194 "insns.def"
+#line 1198 "insns.def"
 sp_inc_of_invokeblock(cd->ci);
-#line 8791 "insns_info.inc"
+#line 8808 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokeblock(cd)(...)(val) */
@@ -8802,9 +8819,9 @@ bool
 attr_zjit_profile_invokeblock(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1196 "insns.def"
+#line 1200 "insns.def"
 true;
-#line 8808 "insns_info.inc"
+#line 8825 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ throw(throw_state)(throwobj)(val) */
@@ -8826,9 +8843,9 @@ bool
 attr_leaf_throw(MAYBE_UNUSED(rb_num_t throw_state))
 {
     return
-#line 1251 "insns.def"
+#line 1259 "insns.def"
 false;
-#line 8832 "insns_info.inc"
+#line 8849 "insns_info.inc"
 }
 
 /* attr const char* name @ throw(throw_state)(throwobj)(val) */
@@ -8899,9 +8916,9 @@ bool
 attr_leaf_branchnil(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1312 "insns.def"
+#line 1320 "insns.def"
 false;
-#line 8905 "insns_info.inc"
+#line 8922 "insns_info.inc"
 }
 
 /* attr const char* name @ branchnil(dst)(val)() */
@@ -8972,9 +8989,9 @@ bool
 attr_leaf_jump_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1326 "insns.def"
+#line 1334 "insns.def"
 true;
-#line 8978 "insns_info.inc"
+#line 8995 "insns_info.inc"
 }
 
 /* attr const char* name @ jump_without_ints(dst)()() */
@@ -9045,9 +9062,9 @@ bool
 attr_leaf_branchif_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1337 "insns.def"
+#line 1345 "insns.def"
 true;
-#line 9051 "insns_info.inc"
+#line 9068 "insns_info.inc"
 }
 
 /* attr const char* name @ branchif_without_ints(dst)(val)() */
@@ -9118,9 +9135,9 @@ bool
 attr_leaf_branchunless_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1350 "insns.def"
+#line 1358 "insns.def"
 true;
-#line 9124 "insns_info.inc"
+#line 9141 "insns_info.inc"
 }
 
 /* attr const char* name @ branchunless_without_ints(dst)(val)() */
@@ -9191,9 +9208,9 @@ bool
 attr_leaf_branchnil_without_ints(MAYBE_UNUSED(OFFSET dst))
 {
     return
-#line 1363 "insns.def"
+#line 1371 "insns.def"
 true;
-#line 9197 "insns_info.inc"
+#line 9214 "insns_info.inc"
 }
 
 /* attr const char* name @ branchnil_without_ints(dst)(val)() */
@@ -9423,9 +9440,9 @@ attr_sp_inc_opt_case_dispatch(
 )
 {
     return
-#line 1390 "insns.def"
+#line 1398 "insns.def"
 -1;
-#line 9429 "insns_info.inc"
+#line 9446 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ opt_case_dispatch(hash, else_offset)(..., key)() */
@@ -9446,9 +9463,9 @@ attr_zjit_profile_opt_case_dispatch(
 )
 {
     return
-#line 1391 "insns.def"
+#line 1399 "insns.def"
 true;
-#line 9452 "insns_info.inc"
+#line 9469 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_plus(cd)(recv, obj)(val) */
@@ -9469,7 +9486,10 @@ attr_handles_sp_opt_plus(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_plus(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1416 "insns.def"
+false;
+#line 9493 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_plus(cd)(recv, obj)(val) */
@@ -9519,9 +9539,9 @@ bool
 attr_zjit_profile_opt_plus(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1408 "insns.def"
+#line 1417 "insns.def"
 true;
-#line 9525 "insns_info.inc"
+#line 9545 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_minus(cd)(recv, obj)(val) */
@@ -9542,7 +9562,10 @@ attr_handles_sp_opt_minus(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_minus(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1432 "insns.def"
+false;
+#line 9569 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_minus(cd)(recv, obj)(val) */
@@ -9592,9 +9615,9 @@ bool
 attr_zjit_profile_opt_minus(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1423 "insns.def"
+#line 1433 "insns.def"
 true;
-#line 9598 "insns_info.inc"
+#line 9621 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_mult(cd)(recv, obj)(val) */
@@ -9615,7 +9638,10 @@ attr_handles_sp_opt_mult(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_mult(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1448 "insns.def"
+false;
+#line 9645 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_mult(cd)(recv, obj)(val) */
@@ -9665,9 +9691,9 @@ bool
 attr_zjit_profile_opt_mult(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1438 "insns.def"
+#line 1449 "insns.def"
 true;
-#line 9671 "insns_info.inc"
+#line 9697 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_div(cd)(recv, obj)(val) */
@@ -9689,9 +9715,9 @@ bool
 attr_leaf_opt_div(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1455 "insns.def"
+#line 1466 "insns.def"
 false;
-#line 9695 "insns_info.inc"
+#line 9721 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_div(cd)(recv, obj)(val) */
@@ -9741,9 +9767,9 @@ bool
 attr_zjit_profile_opt_div(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1456 "insns.def"
+#line 1467 "insns.def"
 true;
-#line 9747 "insns_info.inc"
+#line 9773 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_mod(cd)(recv, obj)(val) */
@@ -9765,9 +9791,9 @@ bool
 attr_leaf_opt_mod(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1472 "insns.def"
+#line 1483 "insns.def"
 false;
-#line 9771 "insns_info.inc"
+#line 9797 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_mod(cd)(recv, obj)(val) */
@@ -9817,9 +9843,9 @@ bool
 attr_zjit_profile_opt_mod(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1473 "insns.def"
+#line 1484 "insns.def"
 true;
-#line 9823 "insns_info.inc"
+#line 9849 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_eq(cd)(recv, obj)(val) */
@@ -9840,7 +9866,10 @@ attr_handles_sp_opt_eq(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_eq(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1499 "insns.def"
+false;
+#line 9873 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_eq(cd)(recv, obj)(val) */
@@ -9890,9 +9919,9 @@ bool
 attr_zjit_profile_opt_eq(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1488 "insns.def"
+#line 1500 "insns.def"
 true;
-#line 9896 "insns_info.inc"
+#line 9925 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_neq(cd_eq, cd)(recv, obj)(val) */
@@ -9922,7 +9951,10 @@ attr_leaf_opt_neq(
     MAYBE_UNUSED(CALL_DATA cd)
 )
 {
-    return true;
+    return
+#line 1515 "insns.def"
+false;
+#line 9958 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_neq(cd_eq, cd)(recv, obj)(val) */
@@ -9993,9 +10025,9 @@ attr_zjit_profile_opt_neq(
 )
 {
     return
-#line 1503 "insns.def"
+#line 1516 "insns.def"
 true;
-#line 9999 "insns_info.inc"
+#line 10031 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_lt(cd)(recv, obj)(val) */
@@ -10016,7 +10048,10 @@ attr_handles_sp_opt_lt(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_lt(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1531 "insns.def"
+false;
+#line 10055 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_lt(cd)(recv, obj)(val) */
@@ -10066,9 +10101,9 @@ bool
 attr_zjit_profile_opt_lt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1518 "insns.def"
+#line 1532 "insns.def"
 true;
-#line 10072 "insns_info.inc"
+#line 10107 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_le(cd)(recv, obj)(val) */
@@ -10089,7 +10124,10 @@ attr_handles_sp_opt_le(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_le(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1547 "insns.def"
+false;
+#line 10131 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_le(cd)(recv, obj)(val) */
@@ -10139,9 +10177,9 @@ bool
 attr_zjit_profile_opt_le(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1533 "insns.def"
+#line 1548 "insns.def"
 true;
-#line 10145 "insns_info.inc"
+#line 10183 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_gt(cd)(recv, obj)(val) */
@@ -10162,7 +10200,10 @@ attr_handles_sp_opt_gt(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_gt(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1563 "insns.def"
+false;
+#line 10207 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_gt(cd)(recv, obj)(val) */
@@ -10212,9 +10253,9 @@ bool
 attr_zjit_profile_opt_gt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1548 "insns.def"
+#line 1564 "insns.def"
 true;
-#line 10218 "insns_info.inc"
+#line 10259 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ge(cd)(recv, obj)(val) */
@@ -10235,7 +10276,10 @@ attr_handles_sp_opt_ge(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_ge(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1579 "insns.def"
+false;
+#line 10283 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_ge(cd)(recv, obj)(val) */
@@ -10285,9 +10329,9 @@ bool
 attr_zjit_profile_opt_ge(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1563 "insns.def"
+#line 1580 "insns.def"
 true;
-#line 10291 "insns_info.inc"
+#line 10335 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_ltlt(cd)(recv, obj)(val) */
@@ -10309,9 +10353,9 @@ bool
 attr_leaf_opt_ltlt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1581 "insns.def"
+#line 1598 "insns.def"
 false;
-#line 10315 "insns_info.inc"
+#line 10359 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_ltlt(cd)(recv, obj)(val) */
@@ -10361,9 +10405,9 @@ bool
 attr_zjit_profile_opt_ltlt(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1582 "insns.def"
+#line 1599 "insns.def"
 true;
-#line 10367 "insns_info.inc"
+#line 10411 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_and(cd)(recv, obj)(val) */
@@ -10384,7 +10428,10 @@ attr_handles_sp_opt_and(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_and(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1614 "insns.def"
+false;
+#line 10435 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_and(cd)(recv, obj)(val) */
@@ -10434,9 +10481,9 @@ bool
 attr_zjit_profile_opt_and(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1597 "insns.def"
+#line 1615 "insns.def"
 true;
-#line 10440 "insns_info.inc"
+#line 10487 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_or(cd)(recv, obj)(val) */
@@ -10457,7 +10504,10 @@ attr_handles_sp_opt_or(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_or(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1630 "insns.def"
+false;
+#line 10511 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_or(cd)(recv, obj)(val) */
@@ -10507,9 +10557,9 @@ bool
 attr_zjit_profile_opt_or(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1612 "insns.def"
+#line 1631 "insns.def"
 true;
-#line 10513 "insns_info.inc"
+#line 10563 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_aset(cd)(recv, obj, set)(val) */
@@ -10531,9 +10581,9 @@ bool
 attr_leaf_opt_aset(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1649 "insns.def"
+#line 1668 "insns.def"
 false;
-#line 10537 "insns_info.inc"
+#line 10587 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_aset(cd)(recv, obj, set)(val) */
@@ -10583,9 +10633,9 @@ bool
 attr_zjit_profile_opt_aset(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1650 "insns.def"
+#line 1669 "insns.def"
 true;
-#line 10589 "insns_info.inc"
+#line 10639 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_length(cd)(recv)(val) */
@@ -10606,7 +10656,10 @@ attr_handles_sp_opt_length(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_length(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1684 "insns.def"
+false;
+#line 10663 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_length(cd)(recv)(val) */
@@ -10656,9 +10709,9 @@ bool
 attr_zjit_profile_opt_length(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1665 "insns.def"
+#line 1685 "insns.def"
 true;
-#line 10662 "insns_info.inc"
+#line 10715 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_size(cd)(recv)(val) */
@@ -10679,7 +10732,10 @@ attr_handles_sp_opt_size(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_size(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1700 "insns.def"
+false;
+#line 10739 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_size(cd)(recv)(val) */
@@ -10729,9 +10785,9 @@ bool
 attr_zjit_profile_opt_size(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1680 "insns.def"
+#line 1701 "insns.def"
 true;
-#line 10735 "insns_info.inc"
+#line 10791 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_empty_p(cd)(recv)(val) */
@@ -10752,7 +10808,10 @@ attr_handles_sp_opt_empty_p(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_empty_p(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1716 "insns.def"
+false;
+#line 10815 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_empty_p(cd)(recv)(val) */
@@ -10802,9 +10861,9 @@ bool
 attr_zjit_profile_opt_empty_p(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1695 "insns.def"
+#line 1717 "insns.def"
 true;
-#line 10808 "insns_info.inc"
+#line 10867 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_succ(cd)(recv)(val) */
@@ -10825,7 +10884,10 @@ attr_handles_sp_opt_succ(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_succ(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1732 "insns.def"
+false;
+#line 10891 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_succ(cd)(recv)(val) */
@@ -10875,9 +10937,9 @@ bool
 attr_zjit_profile_opt_succ(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1710 "insns.def"
+#line 1733 "insns.def"
 true;
-#line 10881 "insns_info.inc"
+#line 10943 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_not(cd)(recv)(val) */
@@ -10898,7 +10960,10 @@ attr_handles_sp_opt_not(MAYBE_UNUSED(CALL_DATA cd))
 bool
 attr_leaf_opt_not(MAYBE_UNUSED(CALL_DATA cd))
 {
-    return true;
+    return
+#line 1748 "insns.def"
+false;
+#line 10967 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_not(cd)(recv)(val) */
@@ -10948,9 +11013,9 @@ bool
 attr_zjit_profile_opt_not(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1725 "insns.def"
+#line 1749 "insns.def"
 true;
-#line 10954 "insns_info.inc"
+#line 11019 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ opt_regexpmatch2(cd)(obj2, obj1)(val) */
@@ -10972,9 +11037,9 @@ bool
 attr_leaf_opt_regexpmatch2(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1740 "insns.def"
+#line 1764 "insns.def"
 false;
-#line 10978 "insns_info.inc"
+#line 11043 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_regexpmatch2(cd)(obj2, obj1)(val) */
@@ -11024,9 +11089,9 @@ bool
 attr_zjit_profile_opt_regexpmatch2(MAYBE_UNUSED(CALL_DATA cd))
 {
     return
-#line 1741 "insns.def"
+#line 1765 "insns.def"
 true;
-#line 11030 "insns_info.inc"
+#line 11095 "insns_info.inc"
 }
 
 /* attr enum ruby_vminsn_type bin @ invokebuiltin(bf)(...)(val) */
@@ -11048,9 +11113,9 @@ bool
 attr_leaf_invokebuiltin(MAYBE_UNUSED(RB_BUILTIN bf))
 {
     return
-#line 1756 "insns.def"
+#line 1780 "insns.def"
 false;
-#line 11054 "insns_info.inc"
+#line 11119 "insns_info.inc"
 }
 
 /* attr const char* name @ invokebuiltin(bf)(...)(val) */
@@ -11086,9 +11151,9 @@ rb_snum_t
 attr_sp_inc_invokebuiltin(MAYBE_UNUSED(RB_BUILTIN bf))
 {
     return
-#line 1757 "insns.def"
+#line 1781 "insns.def"
 1 - bf->argc;
-#line 11092 "insns_info.inc"
+#line 11157 "insns_info.inc"
 }
 
 /* attr rb_num_t width @ invokebuiltin(bf)(...)(val) */
@@ -11133,9 +11198,9 @@ attr_leaf_opt_invokebuiltin_delegate(
 )
 {
     return
-#line 1768 "insns.def"
+#line 1792 "insns.def"
 false;
-#line 11139 "insns_info.inc"
+#line 11204 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_invokebuiltin_delegate(bf, index)()(val) */
@@ -11236,9 +11301,9 @@ attr_leaf_opt_invokebuiltin_delegate_leave(
 )
 {
     return
-#line 1779 "insns.def"
+#line 1803 "insns.def"
 false;
-#line 11242 "insns_info.inc"
+#line 11307 "insns_info.inc"
 }
 
 /* attr const char* name @ opt_invokebuiltin_delegate_leave(bf, index)()(val) */

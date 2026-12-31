@@ -1921,6 +1921,18 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             const pm_embedded_statements_node_t *cast = (const pm_embedded_statements_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
+            // Dump the EmbeddedStatementsNodeFlags field
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
+            size_t flags = 0;
+            pm_buffer_append_byte(buffer, '[');
+            if (PM_NODE_FLAG_P(cast, PM_EMBEDDED_STATEMENTS_NODE_FLAGS_LITERAL_CONTENT)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"LITERAL_CONTENT\"");
+                flags++;
+            }
+            pm_buffer_append_byte(buffer, ']');
+
             // Dump the opening_loc field
             PM_BUFFER_APPEND_LITERAL(buffer, ",");
             PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
@@ -3205,6 +3217,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
+            if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_INTERPOLATION\"");
+                flags++;
+            }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
@@ -3298,6 +3315,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
                 flags++;
             }
+            if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_INTERPOLATION\"");
+                flags++;
+            }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
@@ -3346,6 +3368,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"MUTABLE\"");
                 flags++;
             }
+            if (PM_NODE_FLAG_P(cast, PM_INTERPOLATED_STRING_NODE_FLAGS_LITERAL_CONTENT)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"LITERAL_CONTENT\"");
+                flags++;
+            }
             pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
@@ -3387,6 +3414,18 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             const pm_interpolated_symbol_node_t *cast = (const pm_interpolated_symbol_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
 
+            // Dump the InterpolatedSymbolNodeFlags field
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
+            size_t flags = 0;
+            pm_buffer_append_byte(buffer, '[');
+            if (PM_NODE_FLAG_P(cast, PM_INTERPOLATED_SYMBOL_NODE_FLAGS_CONTAINS_INTERPOLATION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_INTERPOLATION\"");
+                flags++;
+            }
+            pm_buffer_append_byte(buffer, ']');
+
             // Dump the opening_loc field
             PM_BUFFER_APPEND_LITERAL(buffer, ",");
             PM_BUFFER_APPEND_LITERAL(buffer, "\"opening_loc\":");
@@ -3425,6 +3464,18 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
 
             const pm_interpolated_x_string_node_t *cast = (const pm_interpolated_x_string_node_t *) node;
             pm_dump_json_location(buffer, &cast->base.location);
+
+            // Dump the InterpolatedXStringNodeFlags field
+            PM_BUFFER_APPEND_LITERAL(buffer, ",");
+            PM_BUFFER_APPEND_LITERAL(buffer, "\"flags\":");
+            size_t flags = 0;
+            pm_buffer_append_byte(buffer, '[');
+            if (PM_NODE_FLAG_P(cast, PM_INTERPOLATED_X_STRING_NODE_FLAGS_LITERAL_CONTENT)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"LITERAL_CONTENT\"");
+                flags++;
+            }
+            pm_buffer_append_byte(buffer, ']');
 
             // Dump the opening_loc field
             PM_BUFFER_APPEND_LITERAL(buffer, ",");
@@ -3483,6 +3534,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             if (PM_NODE_FLAG_P(cast, PM_KEYWORD_HASH_NODE_FLAGS_SYMBOL_KEYS)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"SYMBOL_KEYS\"");
+                flags++;
+            }
+            if (PM_NODE_FLAG_P(cast, PM_KEYWORD_HASH_NODE_FLAGS_CONTAINS_ONLY_SPLATS)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_ONLY_SPLATS\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
@@ -3843,6 +3899,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
+                flags++;
+            }
+            if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_INTERPOLATION\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');
@@ -4753,6 +4814,11 @@ pm_dump_json(pm_buffer_t *buffer, const pm_parser_t *parser, const pm_node_t *no
             if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING)) {
                 if (flags != 0) pm_buffer_append_byte(buffer, ',');
                 PM_BUFFER_APPEND_LITERAL(buffer, "\"FORCED_US_ASCII_ENCODING\"");
+                flags++;
+            }
+            if (PM_NODE_FLAG_P(cast, PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION)) {
+                if (flags != 0) pm_buffer_append_byte(buffer, ',');
+                PM_BUFFER_APPEND_LITERAL(buffer, "\"CONTAINS_INTERPOLATION\"");
                 flags++;
             }
             pm_buffer_append_byte(buffer, ']');

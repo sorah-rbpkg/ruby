@@ -1,2 +1,2 @@
 #!ruby
-load File.realpath("../gems/rdoc-8.1.0/exe/ri", __dir__)
+load File.realpath("../gems/rdoc-8.2.0/exe/ri", __dir__)

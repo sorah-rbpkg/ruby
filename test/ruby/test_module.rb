@@ -513,6 +513,43 @@ class TestModule < Test::Unit::TestCase
     end
   end
 
+  def test_reinitialize_module_in_use
+    mod_class = Class.new(Module)
+    [Module, mod_class].each do |klass|
+      m = klass.new do
+        def x = :x
+        const_set(:X, 1)
+      end
+      c = Class.new { include m }
+      other = klass.new do
+        def y = :y
+        const_set(:Y, 2)
+      end
+
+      reinitializers = [
+        -> { m.send(:initialize_copy, other) },
+        -> { m.send(:initialize_dup, other) },
+        -> { m.send(:initialize_clone, other) },
+        -> { m.send(:initialize_clone, other, freeze: false) },
+        -> { Kernel.instance_method(:initialize_copy).bind_call(m, other) },
+        -> { Kernel.instance_method(:initialize_dup).bind_call(m, other) },
+        -> { Kernel.instance_method(:initialize_clone).bind_call(m, other) },
+        -> { Module.instance_method(:initialize_clone).bind_call(m, other) },
+      ]
+      reinitializers.each do |reinit|
+        begin
+          reinit.call
+        rescue TypeError
+        end
+        assert_equal([:x], m.instance_methods(false))
+        assert_equal([:X], m.constants)
+        assert_equal(:x, c.new.x)
+        assert_equal([c, m], c.ancestors.first(2))
+        assert_equal([:y], other.instance_methods(false))
+      end
+    end
+  end
+
   class Bug18185 < Module
     module InstanceMethods
     end
@@ -2052,6 +2089,24 @@ class TestModule < Test::Unit::TestCase
     end
     assert_match(/: warning: method redefined; discarding old foo/, stderr)
     assert_match(/: warning: previous definition of foo/, stderr)
+  end
+
+  def test_method_redefinition_after_cache_invalidation
+    a = Class.new { def foo; end }
+    b = Class.new(a)
+    obj = b.new
+    obj.singleton_class
+    obj.foo
+
+    b.class_eval { def foo; end }
+
+    line = __LINE__+3
+    stderr = EnvUtil.verbose_warning do
+      a.class_eval do
+        def foo; end
+      end
+    end
+    assert_match(/:#{line}: warning: method redefined; discarding old foo/, stderr, '[Bug #22779]')
   end
 
   def test_module_function_inside_method

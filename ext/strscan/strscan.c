@@ -29,7 +29,7 @@ extern size_t onig_region_memsize(const struct re_registers *regs);
 
 #include <stdbool.h>
 
-#define STRSCAN_VERSION "3.1.9.dev"
+#define STRSCAN_VERSION "3.2.1"
 
 
 #ifdef HAVE_RB_DEPRECATE_CONSTANT
@@ -324,6 +324,8 @@ strscan_initialize(int argc, VALUE *argv, VALUE self)
     }
     StringValue(str);
     RB_OBJ_WRITE(self, &p->str, str);
+    p->curr = 0;
+    CLEAR_MATCH_STATUS(p);
 
     return self;
 }
@@ -356,6 +358,8 @@ strscan_init_copy(VALUE vself, VALUE vorig)
 	RB_OBJ_WRITE(vself, &self->str, orig->str);
 	self->prev = orig->prev;
 	self->curr = orig->curr;
+	RB_OBJ_WRITE(vself, &self->regex, orig->regex);
+	self->fixed_anchor_p = orig->fixed_anchor_p;
 	if (rb_reg_region_copy(&self->regs, &orig->regs))
 	    rb_memerror();
 	RB_GC_GUARD(vorig);
@@ -704,6 +708,15 @@ curr_char_head_p(struct strscanner *p)
     const char *curr = CURPTR(p);
 
     if (curr == pbeg) return true;
+    /*
+     * Workaround only for backward compatibility (GH-237). The result
+     * of matching from the middle of a character is undefined, so we
+     * want to remove this and return nil for UTF-8 too in the future.
+     *
+     * This is safe for UTF-8: Onigmo treats each continuation byte as
+     * a 1-byte invalid character, so it never reads past the end.
+     */
+    if (RB_ENCODING_GET(p->str) == utf8_encindex) return true;
     return rb_enc_left_char_head(pbeg, curr, S_PEND(p),
                                  rb_enc_get(p->str)) == curr;
 }
@@ -802,6 +815,10 @@ strscan_match(regex_t *reg, VALUE str, struct re_registers *regs, void *args_ptr
 {
     struct strscanner *p = (struct strscanner *)args_ptr;
 
+    if (!curr_char_head_p(p)) {
+        return ONIG_MISMATCH;
+    }
+
     return onig_match(reg,
                       match_target(p),
                       (UChar* )(CURPTR(p) + S_RESTLEN(p)),
@@ -814,6 +831,10 @@ static OnigPosition
 strscan_search(regex_t *reg, VALUE str, struct re_registers *regs, void *args_ptr)
 {
     struct strscanner *p = (struct strscanner *)args_ptr;
+
+    if (!curr_char_head_p(p)) {
+        return ONIG_MISMATCH;
+    }
 
     return onig_search(reg,
                        match_target(p),
@@ -844,10 +865,6 @@ strscan_do_scan(VALUE self, VALUE pattern, int succptr, int getstr, int headonly
         return Qnil;
     }
 
-    if (!curr_char_head_p(p)) {
-        return Qnil;
-    }
-
     if (RB_TYPE_P(pattern, T_REGEXP)) {
         OnigPosition ret;
         RB_OBJ_WRITE(self, &p->regex, pattern);
@@ -870,6 +887,9 @@ strscan_do_scan(VALUE self, VALUE pattern, int succptr, int getstr, int headonly
 
         if (headonly) {
             strscan_enc_check(p->str, pattern);
+            if (!curr_char_head_p(p)) {
+                return Qnil;
+            }
 
             if (memcmp(CURPTR(p), RSTRING_PTR(pattern), RSTRING_LEN(pattern)) != 0) {
                 return Qnil;
@@ -878,12 +898,25 @@ strscan_do_scan(VALUE self, VALUE pattern, int succptr, int getstr, int headonly
         }
         else {
             rb_encoding *enc = rb_enc_check(p->str, pattern);
-            rb_len_t pos = rb_memsearch(RSTRING_PTR(pattern), RSTRING_LEN(pattern),
-                                        CURPTR(p), S_RESTLEN(p), enc);
-            if (pos == -1) {
+            const char *search = CURPTR(p);
+            rb_len_t pos, offset = 0;
+            if (!curr_char_head_p(p)) {
                 return Qnil;
             }
-            set_registers(p, pos, RSTRING_LEN(pattern));
+            for (;;) {
+                const char *head;
+                pos = rb_memsearch(RSTRING_PTR(pattern), RSTRING_LEN(pattern),
+                                   search, S_RESTLEN(p) - offset, enc);
+                if (pos == -1) {
+                    return Qnil;
+                }
+                head = rb_enc_right_char_head(search, search + pos, S_PEND(p), enc);
+                if (head == search + pos) break;
+                /* matched in the middle of a character */
+                offset += head - search;
+                search = head;
+            }
+            set_registers(p, offset + pos, RSTRING_LEN(pattern));
         }
     }
 
@@ -2763,7 +2796,7 @@ strscan_named_captures(VALUE self)
  * - `match_values_cleared?(scanner)`:
  *   Returns whether the scanner's [match values][9] are cleared.
  *
- * See examples at [helper methods](doc/strscan/helper_methods.md).
+ * See examples at [helper methods](strscan/helper_methods.md).
  *
  * ## The `StringScanner` \Object
  *
@@ -3240,7 +3273,7 @@ strscan_named_captures(VALUE self)
  *
  * Pattern matching in `StringScanner` is the same as in Ruby's,
  * except for its fixed-anchor property,
- * which determines the meaning of `'\A'`:
+ * which determines the meaning of `'\A'` and `'^'`:
  *
  * * `false` (the default): matches the current byte position.
  *
@@ -3262,6 +3295,23 @@ strscan_named_captures(VALUE self)
  *     scanner.reset
  *     scanner.scan(/\A./) # => "f"
  *     ```
+ *
+ * The line anchor `^` also matches at the current position by default,
+ * even in the middle of a line. To match only at the start of a line
+ * in the target string, use `fixed_anchor: true`.
+ * You can also check the current position with #beginning_of_line?.
+ *
+ * ```rb
+ * scanner = StringScanner.new("foobar\nbar")
+ * scanner.scan(/foo/)   # => "foo"
+ * scanner.scan(/^bar/)  # => "bar"
+ *
+ * scanner = StringScanner.new("foobar\nbar", fixed_anchor: true)
+ * scanner.scan(/foo/)   # => "foo"
+ * scanner.scan(/^bar/)  # => nil
+ * scanner.scan(/bar\n/) # => "bar\n"
+ * scanner.scan(/^bar/)  # => "bar"
+ * ```
  *
  * The fixed-anchor property is set when the `StringScanner` object is created,
  * and may not be modified

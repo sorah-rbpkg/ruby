@@ -506,6 +506,9 @@ refinement_recipe_new(const rb_cref_t *base_cref, const rb_cref_t *cref,
                       long argc, const VALUE *mods)
 {
     rb_len_t inherited = refinement_recipe_modc(src_recipe);
+    /* the recipe is memoized VM-wide, so its crefs must outlive this Ractor's local GC */
+    rb_vm_cref_make_shareable(base_cref);
+    rb_vm_cref_make_shareable(cref);
     VALUE recipe = rb_ary_hidden_new(REFINEMENT_RECIPE_MODS + inherited + argc);
     rb_ary_push(recipe, (VALUE)base_cref);
     rb_ary_push(recipe, (VALUE)cref);
@@ -543,8 +546,8 @@ refinement_iseq_copy(VALUE recipe)
         if (refinement_recipe_eq(RARRAY_AREF(memo, REFINEMENT_MEMO_RECIPE), recipe)) {
             const rb_iseq_t *copied_iseq =
                 (const rb_iseq_t *)RARRAY_AREF(memo, REFINEMENT_MEMO_COPIED_ISEQ);
-            if (ISEQ_BODY(copied_iseq)->param.flags.ruby2_keywords ==
-                ISEQ_BODY(src_iseq)->param.flags.ruby2_keywords) {
+            if (iseq_param_flags(ISEQ_BODY(copied_iseq)).ruby2_keywords ==
+                iseq_param_flags(ISEQ_BODY(src_iseq)).ruby2_keywords) {
                 return copied_iseq;
             }
             rb_category_warn(
@@ -1022,9 +1025,9 @@ get_local_variable_ptr(const rb_env_t **envp, ID lid, bool search_outer)
             const unsigned int local_table_size = ISEQ_BODY(iseq)->local_table_size;
             for (unsigned int i=0; i<local_table_size; i++) {
                 if (ISEQ_BODY(iseq)->local_table[i] == lid) {
-                    if (ISEQ_BODY(iseq)->local_iseq == iseq &&
-                            ISEQ_BODY(iseq)->param.flags.has_block &&
-                            (unsigned int)ISEQ_BODY(iseq)->param.block_start == i) {
+                    if (ISEQ_LOCAL(iseq) == iseq &&
+                            iseq_param_flags(ISEQ_BODY(iseq)).has_block &&
+                            (unsigned int)iseq_param_block_start(ISEQ_BODY(iseq)) == i) {
                         const VALUE *ep = env->ep;
                         if (!VM_ENV_FLAGS(ep, VM_FRAME_FLAG_MODIFIED_BLOCK_PARAM)) {
                             RB_OBJ_WRITE(env, &env->env[i], rb_vm_bh_to_procval(GET_EC(), VM_ENV_BLOCK_HANDLER(ep)));
@@ -1830,11 +1833,12 @@ proc_arity(VALUE self)
 static inline int
 rb_iseq_min_max_arity(const rb_iseq_t *iseq, int *max)
 {
-    *max = ISEQ_BODY(iseq)->param.flags.has_rest == FALSE ?
-      ISEQ_BODY(iseq)->param.lead_num + ISEQ_BODY(iseq)->param.opt_num + ISEQ_BODY(iseq)->param.post_num +
-      (ISEQ_BODY(iseq)->param.flags.has_kw == TRUE || ISEQ_BODY(iseq)->param.flags.has_kwrest == TRUE || ISEQ_BODY(iseq)->param.flags.forwardable == TRUE)
+    const struct rb_iseq_param_flags flags = iseq_param_flags(ISEQ_BODY(iseq));
+    *max = flags.has_rest == FALSE ?
+      iseq_param_lead_num(ISEQ_BODY(iseq)) + iseq_param_opt_num(ISEQ_BODY(iseq)) + iseq_param_post_num(ISEQ_BODY(iseq)) +
+      (flags.has_kw == TRUE || flags.has_kwrest == TRUE || flags.forwardable == TRUE)
       : UNLIMITED_ARGUMENTS;
-    return ISEQ_BODY(iseq)->param.lead_num + ISEQ_BODY(iseq)->param.post_num + (ISEQ_BODY(iseq)->param.flags.has_kw && ISEQ_BODY(iseq)->param.keyword->required_num > 0);
+    return iseq_param_lead_num(ISEQ_BODY(iseq)) + iseq_param_post_num(ISEQ_BODY(iseq)) + (flags.has_kw && iseq_param_kw_required_num(ISEQ_BODY(iseq)) > 0);
 }
 
 static int
@@ -2612,7 +2616,7 @@ mnew_internal(const rb_method_entry_t *me, VALUE klass, VALUE iclass,
         }
     }
     if (me->def->type == VM_METHOD_TYPE_ZSUPER ||
-            (me->def->type == VM_METHOD_TYPE_CFUNC && me->def->body.cfunc.func == (rb_cfunc_t)rb_zsuper_to_super)) {
+        METHOD_ENTRY_CFUNC_EQL_P(me, rb_zsuper_to_super)) {
         if (me->def->type == VM_METHOD_TYPE_ZSUPER && me->defined_class) {
             VALUE klass = RCLASS_SUPER(RCLASS_ORIGIN(me->defined_class));
             id = me->def->original_id;
@@ -2809,7 +2813,7 @@ method_unbind(VALUE obj)
     RB_OBJ_WRITE(method, &data->recv, Qundef);
     RB_OBJ_WRITE(method, &data->klass, Qundef);
     RB_OBJ_WRITE(method, &data->iclass, orig->iclass);
-    RB_OBJ_WRITE(method, &data->owner, orig->me->owner);
+    RB_OBJ_WRITE(method, &data->owner, orig->owner);
     RB_OBJ_WRITE(method, &data->me, rb_method_entry_clone(orig->me));
 
     return method;
@@ -3190,16 +3194,23 @@ rb_mod_define_method_with_visibility(int argc, VALUE *argv, VALUE mod, const str
 
     if (is_method) {
         struct METHOD *method = (struct METHOD *)RTYPEDDATA_GET_DATA(body);
-        if (method->me->owner != mod && !RB_TYPE_P(method->me->owner, T_MODULE) &&
-            !RTEST(rb_class_inherited_p(mod, method->me->owner))) {
-            if (RCLASS_SINGLETON_P(method->me->owner)) {
+        VALUE owner = method->me->owner;
+        if (owner != mod && refinement_module_p(owner)) {
+            /* A method of a refinement of a class takes instances of that
+             * class, same as in convert_umethod_to_method_components(). */
+            VALUE refined_class = rb_refinement_module_get_refined_class(owner);
+            if (!NIL_P(refined_class)) owner = refined_class;
+        }
+        if (owner != mod && !RB_TYPE_P(owner, T_MODULE) &&
+            !RTEST(rb_class_inherited_p(mod, owner))) {
+            if (RCLASS_SINGLETON_P(owner)) {
                 rb_raise(rb_eTypeError,
                          "can't bind singleton method to a different class");
             }
             else {
                 rb_raise(rb_eTypeError,
                          "bind argument must be a subclass of % "PRIsVALUE,
-                         method->me->owner);
+                         owner);
             }
         }
         rb_method_entry_set(mod, id, method->me, scope_visi->method_visi);
@@ -3340,6 +3351,22 @@ top_define_method(int argc, VALUE *argv, VALUE obj)
     return rb_mod_define_method(argc, argv, rb_top_main_class("define_method"));
 }
 
+static VALUE
+method_copy(VALUE self)
+{
+    VALUE clone;
+    struct METHOD *orig, *data;
+
+    TypedData_Get_Struct(self, struct METHOD, &method_data_type, orig);
+    clone = TypedData_Make_Struct(rb_obj_class(self), struct METHOD, &method_data_type, data);
+    RB_OBJ_WRITE(clone, &data->recv, orig->recv);
+    RB_OBJ_WRITE(clone, &data->klass, orig->klass);
+    RB_OBJ_WRITE(clone, &data->iclass, orig->iclass);
+    RB_OBJ_WRITE(clone, &data->owner, orig->owner);
+    RB_OBJ_WRITE(clone, &data->me, rb_method_entry_clone(orig->me));
+    return clone;
+}
+
 /*
  *  call-seq:
  *    method.clone -> new_method
@@ -3360,36 +3387,14 @@ top_define_method(int argc, VALUE *argv, VALUE obj)
 static VALUE
 method_clone(VALUE self)
 {
-    VALUE clone;
-    struct METHOD *orig, *data;
-
-    TypedData_Get_Struct(self, struct METHOD, &method_data_type, orig);
-    clone = TypedData_Make_Struct(rb_obj_class(self), struct METHOD, &method_data_type, data);
-    rb_obj_clone_setup(self, clone, Qnil);
-    RB_OBJ_WRITE(clone, &data->recv, orig->recv);
-    RB_OBJ_WRITE(clone, &data->klass, orig->klass);
-    RB_OBJ_WRITE(clone, &data->iclass, orig->iclass);
-    RB_OBJ_WRITE(clone, &data->owner, orig->owner);
-    RB_OBJ_WRITE(clone, &data->me, rb_method_entry_clone(orig->me));
-    return clone;
+    return rb_obj_clone_setup(self, method_copy(self), Qnil);
 }
 
 /* :nodoc: */
 static VALUE
 method_dup(VALUE self)
 {
-    VALUE clone;
-    struct METHOD *orig, *data;
-
-    TypedData_Get_Struct(self, struct METHOD, &method_data_type, orig);
-    clone = TypedData_Make_Struct(rb_obj_class(self), struct METHOD, &method_data_type, data);
-    rb_obj_dup_setup(self, clone);
-    RB_OBJ_WRITE(clone, &data->recv, orig->recv);
-    RB_OBJ_WRITE(clone, &data->klass, orig->klass);
-    RB_OBJ_WRITE(clone, &data->iclass, orig->iclass);
-    RB_OBJ_WRITE(clone, &data->owner, orig->owner);
-    RB_OBJ_WRITE(clone, &data->me, rb_method_entry_clone(orig->me));
-    return clone;
+    return rb_obj_dup_setup(self, method_copy(self));
 }
 
 /*
@@ -3591,9 +3596,9 @@ convert_umethod_to_method_components(const struct METHOD *data, VALUE recv, VALU
  *  call-seq:
  *     umeth.bind(obj) -> method
  *
- *  Bind <i>umeth</i> to <i>obj</i>. If Klass was the class from which
- *  <i>umeth</i> was obtained, <code>obj.kind_of?(Klass)</code> must
- *  be true.
+ *  Bind <i>umeth</i> to <i>obj</i>. If <i>umeth</i>'s owner is a class,
+ *  <i>obj</i> must be an instance of that class or one of its subclasses.
+ *  If the owner is a module, <i>obj</i> may be any object.
  *
  *     class A
  *       def test
@@ -3607,6 +3612,7 @@ convert_umethod_to_method_components(const struct METHOD *data, VALUE recv, VALU
  *
  *
  *     um = B.instance_method(:test)
+ *     um.owner #=> A
  *     bm = um.bind(C.new)
  *     bm.call
  *     bm = um.bind(B.new)
@@ -3614,12 +3620,22 @@ convert_umethod_to_method_components(const struct METHOD *data, VALUE recv, VALU
  *     bm = um.bind(A.new)
  *     bm.call
  *
+ *     module M
+ *       def mm
+ *         "mm on #{self.class}"
+ *       end
+ *     end
+ *
+ *     um2 = M.instance_method(:mm)
+ *     um2.owner #=> M
+ *     um2.bind(42).call #=> "mm on Integer"
+ *
  *  <em>produces:</em>
  *
  *     In test, class = C
  *     In test, class = B
- *     prog.rb:16:in `bind': bind argument must be an instance of B (TypeError)
- *     	from prog.rb:16
+ *     In test, class = A
+ *     mm on Integer
  */
 
 static VALUE
@@ -3827,8 +3843,8 @@ original_method_entry(VALUE mod, ID id)
         const rb_method_definition_t *def = me->def;
 
         if (def->type != VM_METHOD_TYPE_ZSUPER &&
-            (def->type != VM_METHOD_TYPE_CFUNC ||
-             def->body.cfunc.func != (rb_cfunc_t)rb_zsuper_to_super)) break;
+            !METHOD_DEF_CFUNC_EQL_P(def, rb_zsuper_to_super))
+            break;
 
         mod = RCLASS_SUPER(me->owner);
         id = def->original_id;
@@ -4165,7 +4181,14 @@ method_inspect(VALUE method)
 
     if (UNDEF_P(data->recv)) {
         // UnboundMethod
-        rb_str_buf_append(str, rb_inspect(defined_class));
+        VALUE owner = data->owner;
+        if (RB_TYPE_P(owner, T_ICLASS)) {
+            owner = RBASIC_CLASS(owner);
+        }
+        rb_str_buf_append(str, rb_inspect(owner));
+        if (defined_class != owner) {
+            rb_str_catf(str, "(% "PRIsVALUE")", defined_class);
+        }
     }
     else if (RCLASS_SINGLETON_P(mklass)) {
         VALUE v = RCLASS_ATTACHED_OBJECT(mklass);
@@ -4360,6 +4383,50 @@ method_to_proc(VALUE method)
     GetProcPtr(procval, proc);
     proc->header.is_from_method = 1;
     return procval;
+}
+
+/* For a block made by Method#to_proc, returns its Method; otherwise Qfalse. */
+VALUE
+rb_method_proc_method(const struct vm_ifunc *ifunc)
+{
+    return ifunc->func == bmcall ? (VALUE)ifunc->data : Qfalse;
+}
+
+VALUE
+rb_method_receiver(VALUE method)
+{
+    return method_receiver(method);
+}
+
+/*
+ * Returns a shareable ifunc to replace +ifunc+, the block of a Proc made by
+ * Method#to_proc from +method+, whose receiver must already be shareable.
+ *
+ * The Method is copied rather than frozen in place so the caller's Method
+ * object is left alone, and the new ifunc has no svar_lep: the original one
+ * points at the frame that called to_proc, and methods that set $~ or $_
+ * would otherwise write into that frame from any Ractor. Without it they use
+ * the calling thread's own.
+ */
+const struct vm_ifunc *
+rb_method_proc_shareable_ifunc(VALUE method, const struct vm_ifunc *ifunc)
+{
+    struct METHOD *orig, *data;
+    TypedData_Get_Struct(method, struct METHOD, &method_data_type, orig);
+    VM_ASSERT(rb_ractor_shareable_p(orig->recv));
+
+    VALUE copy = TypedData_Make_Struct(rb_obj_class(method), struct METHOD, &method_data_type, data);
+    RB_OBJ_WRITE(copy, &data->recv, orig->recv);
+    RB_OBJ_WRITE(copy, &data->klass, orig->klass);
+    RB_OBJ_WRITE(copy, &data->iclass, orig->iclass);
+    RB_OBJ_WRITE(copy, &data->owner, orig->owner);
+    RB_OBJ_WRITE(copy, &data->me, orig->me);
+    rb_ractor_make_shareable(copy);
+
+    struct vm_ifunc *copied_ifunc = rb_vm_ifunc_new(bmcall, (void *)copy, ifunc->argc.min, ifunc->argc.max);
+    copied_ifunc->svar_lep = NULL;
+    RB_OBJ_SET_SHAREABLE((VALUE)copied_ifunc);
+    return copied_ifunc;
 }
 
 extern VALUE rb_find_defined_class_by_owner(VALUE current_class, VALUE target_owner);
@@ -5005,30 +5072,32 @@ proc_ruby2_keywords(VALUE procval)
     }
 
     switch (proc->block.type) {
-      case block_type_iseq:
-        if (ISEQ_BODY(proc->block.as.captured.code.iseq)->param.flags.has_rest &&
-                !ISEQ_BODY(proc->block.as.captured.code.iseq)->param.flags.has_post &&
-                !ISEQ_BODY(proc->block.as.captured.code.iseq)->param.flags.has_kw &&
-                !ISEQ_BODY(proc->block.as.captured.code.iseq)->param.flags.has_kwrest) {
+      case block_type_iseq: {
+        const struct rb_iseq_param_flags flags = iseq_param_flags(ISEQ_BODY(proc->block.as.captured.code.iseq));
+        if (flags.has_rest &&
+                !flags.has_post &&
+                !flags.has_kw &&
+                !flags.has_kwrest) {
             if (proc->header.is_refined) {
                 /* on a copy of this Proc's own: the block is shared with the
                  * source Proc until the first call, and the copy installed by
                  * it may be memoized and shared with sibling Procs */
                 const rb_iseq_t *copy =
                     rb_iseq_dup_with_independent_caches(proc->block.as.captured.code.iseq);
-                ISEQ_BODY(copy)->param.flags.ruby2_keywords = 1;
+                iseq_param_flags_ptr(ISEQ_BODY(copy))->ruby2_keywords = true;
                 RB_VM_LOCKING() {
                     RB_OBJ_WRITE(procval, &proc->block.as.captured.code.val, (VALUE)copy);
                 }
             }
             else {
-                ISEQ_BODY(proc->block.as.captured.code.iseq)->param.flags.ruby2_keywords = 1;
+                iseq_param_flags_ptr(ISEQ_BODY(proc->block.as.captured.code.iseq))->ruby2_keywords = true;
             }
         }
         else {
             rb_warn("Skipping set of ruby2_keywords flag for proc (proc accepts keywords or post arguments or proc does not accept argument splat)");
         }
         break;
+      }
       default:
         rb_warn("Skipping set of ruby2_keywords flag for proc (proc not defined in Ruby)");
         break;
@@ -5381,11 +5450,11 @@ proc_ruby2_keywords(VALUE procval)
  * implicit parameter (though this style is obviously confusing):
  *
  *      [1, 2, 3].each {
- *        # takes a value of implicit parameter "it" and uses it to
- *        # define a local variable with the same name
- *        it = it**2
- *        p it
+ *        p it   # the implicit parameter "it"
+ *        it = 5
+ *        p it   # the local variable "it"
  *      }
+ *      # Prints 1, 5, 2, 5, 3, 5
  *
  * In a block with explicit parameters defined +it+ usage raises an exception:
  *
@@ -5394,7 +5463,7 @@ proc_ruby2_keywords(VALUE procval)
  *      # [1, 2, 3].each { |x| p it }
  *      #                        ^~ 'it' is not allowed when an ordinary parameter is defined
  *
- * But if a local name (variable or method) is available, it would be used:
+ * But if a local variable named +it+ is available, it would be used:
  *
  *      it = 5
  *      [1, 2, 3].each { |x| p it }
@@ -5421,7 +5490,7 @@ proc_ruby2_keywords(VALUE procval)
  * in one block.
  *
  *     %w[test me please].each { puts _1.upcase } # prints TEST, ME, PLEASE
- *     {a: 100, b: 200}.map { "#{_1} = #{_2}" } # => "a = 100", "b = 200"
+ *     {a: 100, b: 200}.map { "#{_1} = #{_2}" } # => ["a = 100", "b = 200"]
  *
  * Parameter names from +_1+ to +_9+ are supported:
  *

@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: pp 0.6.4 ruby lib
-# default: ./lib/pp.gemspec 1796694149.000000000
+# default: ./lib/pp.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "pp".freeze

@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: forwardable 1.4.0 ruby lib
-# default: ./lib/forwardable/forwardable.gemspec 1796694149.000000000
+# default: ./lib/forwardable/forwardable.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "forwardable".freeze

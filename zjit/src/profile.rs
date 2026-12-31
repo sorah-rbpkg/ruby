@@ -51,9 +51,11 @@ impl Profiler {
 }
 
 /// API called from zjit_* instruction. opcode is the bare (non-zjit_*) instruction.
+///
+/// The profiler must not allocate on the Ruby heap.
 #[unsafe(no_mangle)]
 pub extern "C" fn rb_zjit_profile_insn(bare_opcode: u32, ec: EcPtr) {
-    with_vm_lock(src_loc!(), || {
+    with_vm_lock_no_gc_disable(src_loc!(), || {
         with_time_stat(profile_time_ns, || profile_insn(bare_opcode as ruby_vminsn_type, ec));
     });
 }
@@ -86,7 +88,7 @@ fn profile_insn_sample(
         YARVINSN_opt_aset  => profile_operands(profiler, profile, 3),
         YARVINSN_opt_not   => profile_operands(profiler, profile, 1),
         YARVINSN_getinstancevariable => profile_self_shape(profiler, profile),
-        YARVINSN_setinstancevariable => profile_self(profiler, profile),
+        YARVINSN_setinstancevariable => profile_self_real_class(profiler, profile),
         YARVINSN_definedivar   => profile_self(profiler, profile),
         YARVINSN_opt_regexpmatch2    => profile_operands(profiler, profile, 2),
         YARVINSN_objtostring   => profile_operands(profiler, profile, 1),
@@ -241,6 +243,17 @@ fn profile_self_shape(profiler: &mut Profiler, profile: &mut IseqProfile) {
     entry.opnd_types[0].observe(ProfiledType::shape_only(obj));
 }
 
+/// Shape transitions use the real class (obj_get_owner_class()), so we can record singleton receivers.
+fn profile_self_real_class(profiler: &mut Profiler, profile: &mut IseqProfile) {
+    let entry = profile.entry_mut(profiler.insn_idx);
+    if entry.opnd_types.is_empty() {
+        entry.opnd_types = vec![TypeDistribution::new()];
+    }
+    let obj = profiler.peek_at_self();
+    let ty = ProfiledType::real_class(obj);
+    observe_profiled_type(profiler, &mut entry.opnd_types[0], obj, ty);
+}
+
 fn profile_block_handler(profiler: &mut Profiler, profile: &mut IseqProfile) {
     let entry = profile.entry_mut(profiler.insn_idx);
     if entry.opnd_types.is_empty() {
@@ -253,6 +266,11 @@ fn profile_block_handler(profiler: &mut Profiler, profile: &mut IseqProfile) {
 
 fn profile_invokesuper(profiler: &mut Profiler, profile: &mut IseqProfile) {
     let cme = unsafe { rb_vm_frame_method_entry(profiler.cfp) };
+    // `super` outside of a method, e.g. in a block at the top level, has no method entry. It raises
+    // NoMethodError, so there's nothing to profile.
+    if cme.is_null() {
+        return;
+    }
     let cme_value = VALUE(cme as usize);  // CME is a T_IMEMO, which is a VALUE
 
     profile.super_cme.entry(profiler.insn_idx)
@@ -373,6 +391,12 @@ impl ProfiledType {
         Self { class: obj.class_of(), shape, flags }
     }
 
+    fn real_class(obj: VALUE) -> Self {
+        let mut ty = Self::new(obj);
+        ty.class = unsafe { rb_obj_class(obj) };
+        ty
+    }
+
     /// Profile the shape and layout flags of the given object, but not its class.
     fn shape_only(obj: VALUE) -> Self {
         let mut ty = Self::new(obj);
@@ -383,10 +407,6 @@ impl ProfiledType {
 
     pub fn empty() -> Self {
         Self { class: VALUE(0), shape: INVALID_SHAPE_ID, flags: Flags::none() }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.class == VALUE(0)
     }
 
     pub fn class(&self) -> VALUE {

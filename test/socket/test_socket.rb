@@ -883,6 +883,43 @@ class TestSocket < Test::Unit::TestCase
     s2.close
   end
 
+  def test_udp_recv_msg_trunc_flag
+    # Linux returns the full datagram length when MSG_TRUNC is passed in.
+    # Winsock only has MSG_TRUNC as an output flag and rejects it here.
+    omit "MSG_TRUNC is not a valid recv flag on Windows" if /mswin|mingw/ =~ RUBY_PLATFORM
+    s1 = Addrinfo.udp("127.0.0.1", 0).bind
+    s2 = s1.connect_address.connect
+
+    s2.send("a" * 100, 0)
+    assert_equal "a" * 10, s1.recv(10, Socket::MSG_TRUNC)
+
+    s2.send("b" * 100, 0)
+    ret, = s1.recvfrom(10, Socket::MSG_TRUNC)
+    assert_equal "b" * 10, ret
+
+    s2.send("c" * 100, 0)
+    IO.select([s1])
+    assert_equal "c" * 10, s1.recv_nonblock(10, Socket::MSG_TRUNC)
+
+    s2.send("d" * 100, 0)
+    ret, _, rflags = s1.recvmsg(10, Socket::MSG_TRUNC)
+    assert_equal "d" * 10, ret
+    assert_equal Socket::MSG_TRUNC, rflags & Socket::MSG_TRUNC if !rflags.nil?
+
+    s2.send("e" * 100, 0)
+    IO.select([s1])
+    ret, = s1.recvmsg_nonblock(10, Socket::MSG_TRUNC)
+    assert_equal "e" * 10, ret
+
+    # Larger than recvmsg's initial 4096 byte buffer
+    s2.send("f" * 5000, 0)
+    ret, = s1.recvmsg(nil, Socket::MSG_TRUNC)
+    assert_equal "f" * 5000, ret
+  ensure
+    s1&.close
+    s2&.close
+  end if defined?(Socket::MSG_TRUNC)
+
   def test_resolurion_error_error_code
     begin
       Socket.getaddrinfo("example.com", 80, "AF_UNIX")
@@ -1250,6 +1287,38 @@ class TestSocket < Test::Unit::TestCase
     Socket.tcp_fast_fallback = true
     assert_true(Socket.tcp_fast_fallback)
     RUBY
+  end
+
+  def test_read_buffer_is_shrunk
+    # A buffer this call allocated must not keep the whole requested length
+    # (io.c has done the same for IO#read since [Bug #13597]); a
+    # caller-supplied buffer keeps its capacity, which is why it was supplied.
+    #
+    # mmtk can embed a string of any size, so the buffer is never malloc'd and
+    # there is nothing to give back: the capacity stays at the slot size.
+    omit "buffer is embedded, not malloc'd" if RUBY_DESCRIPTION.include?("+GC[mmtk]")
+    require 'objspace'
+    s1, s2 = UNIXSocket.pair
+    begin
+      s2.write "hi"
+      str = s1.recv(65536)
+      assert_equal "hi", str
+      assert_operator ObjectSpace.memsize_of(str), :<, 8192
+
+      s2.write "nb"
+      nb = s1.recv_nonblock(65536)
+      assert_equal "nb", nb
+      assert_operator ObjectSpace.memsize_of(nb), :<, 8192
+
+      given = String.new(capacity: 65536)
+      s2.write "yo"
+      s1.recv(65536, 0, given)
+      assert_equal "yo", given
+      assert_operator ObjectSpace.memsize_of(given), :>, 60000
+    ensure
+      s1.close
+      s2.close
+    end
   end
 
   private

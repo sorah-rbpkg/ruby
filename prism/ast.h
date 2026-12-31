@@ -1087,6 +1087,13 @@ typedef uint16_t pm_node_flags_t;
  * all nodes (the ones listed below). Others are specific to certain node types.
  */
 static const pm_node_flags_t PM_NODE_FLAG_NEWLINE = 0x1;
+
+/**
+ * The meaning of a static literal depends on the node type. For an integer,
+ * the value is known. For an array or hash, each evaluation can shallow-copy
+ * precomputed entries. For an interpolated literal, the contents can be known
+ * even when evaluation still creates a string or interns a symbol.
+ */
 static const pm_node_flags_t PM_NODE_FLAG_STATIC_LITERAL = 0x2;
 
 /**
@@ -1400,6 +1407,9 @@ typedef struct pm_arguments_node {
  * ArrayNode
  *
  * Represents an array literal. This can be a regular array using brackets or a special array using % like %w or %i.
+ *
+ * When `static_literal?` is set, each evaluation can shallow-copy an array
+ * of precomputed elements.
  *
  *     [1, 2, 3]
  *     ^^^^^^^^^
@@ -3707,7 +3717,14 @@ typedef struct pm_else_node {
  *     "foo #{bar}"
  *          ^^^^^^
  *
+ * The `literal_content?` flag is set on `#{begin "a" end}`, which folds
+ * into the enclosing literal. A leading semicolon in `#{; "a"}` keeps
+ * the interpolation as a runtime expression.
+ *
  * Type: ::PM_EMBEDDED_STATEMENTS_NODE
+
+ * Flags (#pm_embedded_statements_node_flags):
+ * * ::PM_EMBEDDED_STATEMENTS_NODE_FLAGS_LITERAL_CONTENT
  *
  * @extends pm_node_t
  */
@@ -4389,6 +4406,10 @@ typedef struct pm_global_variable_write_node {
  * HashNode
  *
  * Represents a hash literal.
+ *
+ * When `static_literal?` is set, each evaluation can shallow-copy a hash
+ * of precomputed keys and values. Ruby freezes literal string keys, so
+ * `{"a" "b" => 1}` has the flag even when string literals are mutable.
  *
  *     { a => b }
  *     ^^^^^^^^^^
@@ -5279,6 +5300,7 @@ typedef struct pm_integer_node {
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING
+ * * ::PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION
  *
  * @extends pm_node_t
  */
@@ -5324,6 +5346,7 @@ typedef struct pm_interpolated_match_last_line_node {
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING
+ * * ::PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION
  *
  * @extends pm_node_t
  */
@@ -5355,11 +5378,16 @@ typedef struct pm_interpolated_regular_expression_node {
  *     "foo #{bar} baz"
  *     ^^^^^^^^^^^^^^^^
  *
+ * Adjacent literals such as `"a" "b"` have `literal_content?` set. In
+ * `"a#{"b"}"`, only the interpolation has the flag. Dedenting a squiggly
+ * heredoc can fold such an interpolation into the surrounding literal.
+ *
  * Type: ::PM_INTERPOLATED_STRING_NODE
 
  * Flags (#pm_interpolated_string_node_flags):
  * * ::PM_INTERPOLATED_STRING_NODE_FLAGS_FROZEN
  * * ::PM_INTERPOLATED_STRING_NODE_FLAGS_MUTABLE
+ * * ::PM_INTERPOLATED_STRING_NODE_FLAGS_LITERAL_CONTENT
  *
  * @extends pm_node_t
  */
@@ -5392,6 +5420,9 @@ typedef struct pm_interpolated_string_node {
  *     ^^^^^^^^^^^^^^^^^
  *
  * Type: ::PM_INTERPOLATED_SYMBOL_NODE
+
+ * Flags (#pm_interpolated_symbol_node_flags):
+ * * ::PM_INTERPOLATED_SYMBOL_NODE_FLAGS_CONTAINS_INTERPOLATION
  *
  * @extends pm_node_t
  */
@@ -5423,7 +5454,13 @@ typedef struct pm_interpolated_symbol_node {
  *     `foo #{bar} baz`
  *     ^^^^^^^^^^^^^^^^
  *
+ * The `literal_content?` flag describes the command text passed to
+ * backtick. The backtick call itself is evaluated at runtime.
+ *
  * Type: ::PM_INTERPOLATED_X_STRING_NODE
+
+ * Flags (#pm_interpolated_x_string_node_flags):
+ * * ::PM_INTERPOLATED_X_STRING_NODE_FLAGS_LITERAL_CONTENT
  *
  * @extends pm_node_t
  */
@@ -5493,6 +5530,7 @@ typedef struct pm_it_parameters_node {
 
  * Flags (#pm_keyword_hash_node_flags):
  * * ::PM_KEYWORD_HASH_NODE_FLAGS_SYMBOL_KEYS
+ * * ::PM_KEYWORD_HASH_NODE_FLAGS_CONTAINS_ONLY_SPLATS
  *
  * @extends pm_node_t
  */
@@ -5895,6 +5933,7 @@ typedef struct pm_local_variable_write_node {
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING
+ * * ::PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION
  *
  * @extends pm_node_t
  */
@@ -7003,6 +7042,7 @@ typedef struct pm_redo_node {
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_UTF8_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_BINARY_ENCODING
  * * ::PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING
+ * * ::PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION
  *
  * @extends pm_node_t
  */
@@ -8007,6 +8047,16 @@ typedef enum pm_call_node_flags {
 } pm_call_node_flags_t;
 
 /**
+ * Flags for embedded statements nodes.
+ */
+typedef enum pm_embedded_statements_node_flags {
+    /** the interpolation contributes literal string content to the enclosing literal */
+    PM_EMBEDDED_STATEMENTS_NODE_FLAGS_LITERAL_CONTENT = 4,
+
+    PM_EMBEDDED_STATEMENTS_NODE_FLAGS_LAST,
+} pm_embedded_statements_node_flags_t;
+
+/**
  * Flags for nodes that have unescaped content.
  */
 typedef enum pm_encoding_flags {
@@ -8039,7 +8089,7 @@ typedef enum pm_integer_base_flags {
 } pm_integer_base_flags_t;
 
 /**
- * Flags for interpolated string nodes that indicated mutability if they are also marked as literals.
+ * Flags for interpolated string nodes.
  */
 typedef enum pm_interpolated_string_node_flags {
     /** frozen by virtue of a `frozen_string_literal: true` comment or `--enable-frozen-string-literal`; only for adjacent string literals like `'a' 'b'` */
@@ -8048,15 +8098,41 @@ typedef enum pm_interpolated_string_node_flags {
     /** mutable by virtue of a `frozen_string_literal: false` comment or `--disable-frozen-string-literal`; only for adjacent string literals like `'a' 'b'` */
     PM_INTERPOLATED_STRING_NODE_FLAGS_MUTABLE = 8,
 
+    /** Ruby treats the entire string as a single string literal */
+    PM_INTERPOLATED_STRING_NODE_FLAGS_LITERAL_CONTENT = 16,
+
     PM_INTERPOLATED_STRING_NODE_FLAGS_LAST,
 } pm_interpolated_string_node_flags_t;
+
+/**
+ * Flags for interpolated symbol nodes.
+ */
+typedef enum pm_interpolated_symbol_node_flags {
+    /** the symbol contains an embedded expression or variable */
+    PM_INTERPOLATED_SYMBOL_NODE_FLAGS_CONTAINS_INTERPOLATION = 4,
+
+    PM_INTERPOLATED_SYMBOL_NODE_FLAGS_LAST,
+} pm_interpolated_symbol_node_flags_t;
+
+/**
+ * Flags for interpolated xstring nodes.
+ */
+typedef enum pm_interpolated_x_string_node_flags {
+    /** Ruby treats the command text passed to backtick as a single string literal */
+    PM_INTERPOLATED_X_STRING_NODE_FLAGS_LITERAL_CONTENT = 4,
+
+    PM_INTERPOLATED_X_STRING_NODE_FLAGS_LAST,
+} pm_interpolated_x_string_node_flags_t;
 
 /**
  * Flags for keyword hash nodes.
  */
 typedef enum pm_keyword_hash_node_flags {
-    /** a keyword hash which only has `AssocNode` elements all with symbol keys, which means the elements can be treated as keyword arguments */
+    /** all entries are associations with literal symbol keys, including symbol text split by a heredoc */
     PM_KEYWORD_HASH_NODE_FLAGS_SYMBOL_KEYS = 4,
+
+    /** all entries are keyword splats */
+    PM_KEYWORD_HASH_NODE_FLAGS_CONTAINS_ONLY_SPLATS = 8,
 
     PM_KEYWORD_HASH_NODE_FLAGS_LAST,
 } pm_keyword_hash_node_flags_t;
@@ -8137,6 +8213,9 @@ typedef enum pm_regular_expression_flags {
 
     /** internal bytes forced the encoding to US-ASCII */
     PM_REGULAR_EXPRESSION_FLAGS_FORCED_US_ASCII_ENCODING = 4096,
+
+    /** the regexp contains an embedded expression or variable */
+    PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION = 8192,
 
     PM_REGULAR_EXPRESSION_FLAGS_LAST,
 } pm_regular_expression_flags_t;

@@ -661,9 +661,6 @@ static struct nt_stack_chunk_header {
 struct nt_machine_stack_footer {
     struct nt_stack_chunk_header *ch;
     size_t index;
-#ifdef HAVE_VALGRIND_MEMCHECK_H
-    unsigned int valgrind_stack_id;
-#endif
 };
 
 static rb_nativethread_lock_t nt_machine_stack_lock = RB_NATIVETHREAD_LOCK_INIT;
@@ -777,9 +774,6 @@ nt_stack_chunk_get_stack(const rb_vm_t *vm, struct nt_stack_chunk_header *ch, si
     struct nt_machine_stack_footer *msf = nt_stack_chunk_get_msf(vm, mstack);
     msf->ch = ch;
     msf->index = idx;
-#ifdef HAVE_VALGRIND_MEMCHECK_H
-    msf->valgrind_stack_id = VALGRIND_STACK_REGISTER(mstack, (const char *)msf - 1);
-#endif
 
 #if 0
     RUBY_DEBUG_LOG("msf:%p vstack:%p-%p guard_page:%p-%p mstack:%p-%p", msf,
@@ -912,9 +906,6 @@ nt_free_stack(void *mstack)
         void *stack = nt_stack_chunk_get_stack_start(ch, idx);
 
         RUBY_DEBUG_LOG("stack:%p mstack:%p ch:%p index:%d", stack, mstack, ch, idx);
-#ifdef HAVE_VALGRIND_MEMCHECK_H
-        VALGRIND_STACK_DEREGISTER(msf->valgrind_stack_id);
-#endif
 
         if (!ch->on_free_list) {
             ch->on_free_list = true;
@@ -1751,25 +1742,8 @@ timer_thread_polling(rb_vm_t *vm)
     RUBY_DEBUG_LOG("r:%d errno:%d", r, errno);
 
     switch (r) {
-      case 0: // timeout
+      case 0: // timeout; timer_thread_set_timeout does the periodic checks
         RUBY_DEBUG_LOG("timeout%s", "");
-
-        ractor_sched_lock(vm, NULL);
-        {
-            // (1-1) timeslice
-            timer_thread_check_timeslice(vm);
-
-            // (1-4) lazy grq deq
-            if (vm->ractor.sched.grq_cnt > 0) {
-                RUBY_DEBUG_LOG("GRQ cnt: %u", vm->ractor.sched.grq_cnt);
-                rb_native_cond_signal(&vm->ractor.sched.cond);
-            }
-        }
-        ractor_sched_unlock(vm, NULL);
-
-        // (1-2)
-        native_thread_check_and_create_shared(vm);
-
         break;
 
       case -1:
@@ -1862,13 +1836,7 @@ timer_thread_polling(rb_vm_t *vm)
     int r = poll(&pfd, 1, timeout);
 
     switch (r) {
-      case 0: // timeout
-        ractor_sched_lock(vm, NULL);
-        {
-            // (1-1) timeslice
-            timer_thread_check_timeslice(vm);
-        }
-        ractor_sched_unlock(vm, NULL);
+      case 0: // timeout; timer_thread_set_timeout does the periodic checks
         break;
 
       case -1: // error

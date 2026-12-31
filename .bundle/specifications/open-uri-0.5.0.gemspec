@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: open-uri 0.5.0 ruby lib
-# default: ./lib/open-uri.gemspec 1796694149.000000000
+# default: ./lib/open-uri.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "open-uri".freeze

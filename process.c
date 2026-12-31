@@ -601,6 +601,17 @@ rb_process_status_allocate(VALUE klass)
     return TypedData_Make_Struct(klass, struct rb_process_status, &rb_process_status_type, data);
 }
 
+/* :nodoc: */
+static VALUE
+process_status_init_copy(VALUE copy, VALUE orig)
+{
+    if (!OBJ_INIT_COPY(copy, orig)) return copy;
+    const struct rb_process_status *const src = rb_check_typeddata(orig, &rb_process_status_type);
+    struct rb_process_status *const dst = rb_check_typeddata(copy, &rb_process_status_type);
+    *dst = *src;
+    return copy;
+}
+
 VALUE
 rb_last_status_get(void)
 {
@@ -8697,6 +8708,8 @@ static VALUE rb_mProcID_Syscall;
  *  * Frees all empty heap pages and increments the allocatable pages counter
  *    by the number of pages freed.
  *  * Invoke +malloc_trim+ if available to free empty malloc pages.
+ *  * Stops marking methods as cached when first called, so that calling them
+ *    in a forked child does not write to memory shared with the parent.
  *  * Eagerly loads the +error_highlight+, +did_you_mean+, and +syntax_suggest+
  *    gems, which are otherwise loaded lazily on the first error display.
  */
@@ -8711,6 +8724,7 @@ proc_warmup(VALUE _)
 
     RB_VM_LOCKING() {
         rb_gc_prepare_heap();
+        rb_method_entries_assumed_cached = true;
     }
     return Qtrue;
 }
@@ -9200,6 +9214,7 @@ InitVM_process(void)
 
     rb_define_singleton_method(rb_cProcessStatus, "wait", rb_process_status_waitv, -1);
 
+    rb_define_method(rb_cProcessStatus, "initialize_copy", process_status_init_copy, 1);
     rb_define_method(rb_cProcessStatus, "==", pst_equal, 1);
     rb_define_method(rb_cProcessStatus, "to_i", pst_to_i, 0);
     rb_define_method(rb_cProcessStatus, "to_s", pst_to_s, 0);
