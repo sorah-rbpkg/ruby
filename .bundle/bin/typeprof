@@ -1,2 +1,2 @@
 #!ruby
-load File.realpath("../gems/typeprof-0.33.2/bin/typeprof", __dir__)
+load File.realpath("../gems/typeprof-0.33.3/bin/typeprof", __dir__)

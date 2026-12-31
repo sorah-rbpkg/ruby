@@ -68,6 +68,17 @@ class TestSocketAddrinfo < Test::Unit::TestCase
     end
   end
 
+  def test_addrinfo_tcp_port_out_of_range
+    assert_equal(65535, Addrinfo.tcp("127.0.0.1", 65535).ip_port)
+    ["127.0.0.1", "localhost"].each do |host|
+      [65536, 70000, "70000", "1099511627856", "9" * 30].each do |port|
+        assert_raise(Socket::ResolutionError, "#{host}:#{port}") do
+          Addrinfo.tcp(host, port)
+        end
+      end
+    end
+  end
+
   def test_addrinfo_udp
     ai = Addrinfo.udp("127.0.0.1", 80)
     assert_equal([80, "127.0.0.1"], Socket.unpack_sockaddr_in(ai))
@@ -528,6 +539,45 @@ class TestSocketAddrinfo < Test::Unit::TestCase
     GC.start
     1_000.times {Marshal.load(d)}
     CODE
+  end
+
+  def test_dup
+    ai = Addrinfo.new(["AF_INET", 80, "localhost", "127.0.0.1"], :INET, :STREAM)
+    assert_equal(ai.inspect, ai.dup.inspect)
+    assert_equal(ai.inspect, ai.clone.inspect)
+    assert_equal(ai.to_sockaddr, ai.dup.to_sockaddr)
+    assert_equal(ai.socktype, ai.dup.socktype)
+    assert_predicate(ai.freeze.clone, :frozen?)
+    assert_raise_with_message(TypeError, "uninitialized socket address") { Addrinfo.allocate.dup.afamily }
+  end
+
+  def test_initialize_after_failure
+    ai = Addrinfo.allocate
+    assert_raise(SocketError) { ai.send(:initialize, ["AF_NOT_A_FAMILY"]) }
+    ai.send(:initialize, Socket.sockaddr_in(80, "127.0.0.1"))
+    assert_equal(["127.0.0.1", 80], ai.ip_unpack)
+  end
+
+  def test_initialize_reentrant
+    ai = Addrinfo.allocate
+    sockaddr = Object.new
+    sockaddr.define_singleton_method(:to_str) do
+      ai.send(:initialize, Socket.sockaddr_in(80, "127.0.0.1"))
+      Socket.sockaddr_in(443, "127.0.0.2")
+    end
+    assert_raise_with_message(TypeError, "already initialized socket address") { ai.send(:initialize, sockaddr) }
+    assert_equal(["127.0.0.1", 80], ai.ip_unpack)
+  end
+
+  def test_marshal_load_reentrant
+    ai = Addrinfo.allocate
+    data = Object.new
+    data.define_singleton_method(:to_ary) do
+      ai.send(:initialize, Socket.sockaddr_in(80, "127.0.0.1"))
+      Addrinfo.tcp("127.0.0.2", 443).marshal_dump
+    end
+    assert_raise_with_message(TypeError, "already initialized socket address") { ai.send(:marshal_load, data) }
+    assert_equal(["127.0.0.1", 80], ai.ip_unpack)
   end
 
   if Socket.const_defined?("AF_INET6") && Socket::AF_INET6.is_a?(Integer)

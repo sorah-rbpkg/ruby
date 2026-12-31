@@ -1,0 +1,512 @@
+# <!-- rdoc-file=file.c -->
+# FileTest implements file test operations similar to those used in File::Stat.
+# It exists as a standalone module, and its methods are also insinuated into the
+# File class. (Note that this is not done by inclusion: the interpreter cheats).
+#
+module FileTest
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.blockdev?(object) -> true or false
+  # -->
+  # Returns whether `object` (a path or IO object)
+  # represents a block device (i.e., a direct-access device):
+  #     File.blockdev?('/dev/nvme0n1') # => true
+  # File.blockdev?('/dev/loop0')   # => true
+  # File.blockdev?('/dev/tty')     # => false
+  # File.blockdev?('/dev/null')    # => false
+  # File.blockdev?('nosuch')       # => false
+  # File.blockdev?($stdin)         # => false
+  #
+  # The returned value is filesystem-dependent; returns `false` on Windows or
+  # MacOS.
+  #
+  def self?.blockdev?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.chardev?(object) -> true or false
+  # -->
+  # Returns whether `object` (a path or IO object) represents a character device
+  # (i.e., a sequential-access device):
+  #
+  #     File.chardev?('/dev/tty')     # => true
+  #     File.chardev?('/dev/null')    # => true
+  #     File.chardev?($stdin)         # => true
+  #     File.chardev?('/dev/nvme0n1') # => false
+  #     File.chardev?('/dev/loop0')   # => false
+  #     File.chardev?('nosuch')       # => false
+  #
+  # The returned value is filesystem-dependent; on Windows, always `false`.
+  #
+  def self?.chardev?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.directory?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a directory;
+  # `object` may be a string path or an IO object:
+  #     File.directory?('/etc')        # => true
+  # File.directory?('/etc/passwd') # => false
+  # File.directory?($stdin)        # => false
+  # File.directory?('nosuch')      # => false
+  #
+  def self?.directory?: (path | io file_name) -> bool
+
+  # <!-- rdoc-file=file.c -->
+  # Returns whether the given `object` exists and has size zero.
+  # The given `object` may be the path to a file:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo') # File has non-zero size.
+  # File.zero?(filepath)        # => false
+  # File.truncate(filepath, 0)  # File has zero size.
+  # File.zero?(filepath)        # => true
+  # File.delete(filepath)       # Clean up.
+  #
+  # The given `object` may be the path to a directory:
+  #     dirpath = '/tmp/foo'
+  # Dir.mkdir(dirpath)
+  # Dir.new(dirpath).children.size # => 0
+  # # Size is filesystem-dependent; may or may not be zero.
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # filepath = '/tmp/foo/t.tmp'    # => "/tmp/foo/t.tmp"
+  # File.write(filepath, 'foo')    # Add a child.
+  # Dir.new(dirpath).children.size # => 1
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # FileUtils.rm_rf(dirpath)       # Clean up.
+  #
+  # The given `object` may be an IO object:
+  #     File.zero?($stdin) # => true
+  #
+  # The given object may be none of the above:
+  #     File.zero?('nosuch') # => false
+  #
+  alias empty? zero?
+
+  alias self.empty? self.zero?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.executable?(path) -> true or false
+  # -->
+  # Returns whether the filesystem entry at the given `path`
+  # is [executable](rdoc-ref:file/filesystem_modes.md@Executable+Files)
+  # by the effective owner/group of the current process:
+  #     File.executable?('/bin/ruby')   # => true
+  # File.executable?('/etc')        # => true
+  # File.executable?('/etc/passwd') # => false
+  # File.executable?('nosuch')      # => false
+  #
+  # Note that some filesystem settings may cause this method to return `true`
+  # even though the entry is not executable by the effective owner/group.
+  #
+  def self?.executable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.executable_real?(path) -> true or false
+  # -->
+  # Like File.executable?, but checks against the real owner/group
+  # instead of the effective owner/group.
+  #
+  def self?.executable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.exist?(object) -> true or false
+  # -->
+  # Return whether the specified `object`, a string path or IO object, exists:
+  #
+  #     # String paths.
+  #     File.exist?('README.md') # => true
+  #     File.exist?('.')         # => true
+  #     filepath = 't.tmp'
+  #     File.exist?(filepath)    # => false
+  #     File.write(filepath, 'foo')
+  #     File.exist?(filepath)    # => true
+  #     # File (IO object).
+  #     file = File.new(filepath)
+  #     File.exist?(file)        # => true
+  #     file.close               # Clean up.
+  #     File.unlink(filepath)    # Clean up.
+  #
+  # Follows symbolic links:
+  #
+  #     # Symbolic links.
+  #     File.symlink('README.md', 'README.link')
+  #     File.symlink('nosuch', 'BROKEN.link')
+  #     File.exist?('README.link')  # => true
+  #     File.exist?('BROKEN.link')  # => false
+  #     File.unlink('README.link')  # Clean up.
+  #     File.unlink('BROKEN.link')  # Clean up.
+  #
+  def self?.exist?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.file?(object) -> true or false
+  # -->
+  # Returns whether the given `object`, a string path or IO object,
+  # represents a filesystem entry that exists and is a regular file;
+  # see File.ftype:
+  #     File.file?('/etc/passwd') # => true
+  # File.file?('/etc')        # => false
+  # File.file?($stdin)        # => false
+  # File.file?('nosuch')      # => false
+  #
+  def self?.file?: (path | io file) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.grpowned?(object) -> true or false
+  # -->
+  # Returns `false` on Windows.
+  # On other systems returns whether the effective group id of the calling process
+  # is the owner of the given `object`.
+  # The given +object+ may be the string path or an IO object:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # File.grpowned?(filepath)       # => true
+  # File.grpowned?('/etc')         # => false
+  # File.grpowned?('/etc/passwd')  # => false
+  # File.grpowned?($stdin)         # => false
+  # File.grpowned?('nosuch')       # => false
+  # File.delete(filepath)          # Clean up.
+  #
+  def self?.grpowned?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.identical?(object_0, object_1) -> true or false
+  # -->
+  # Returns whether the given objects represent filesystem entries that are
+  # identical; each object may be a string path or an IO object:
+  #
+  #     # Paths.
+  #     File.identical?('README.md', 'README.md')   # => true  # Same path.
+  #     File.identical?('README.md', './README.md') # => true  # Same entry.
+  #     File.identical?('.', '.')                   # => true  # Directory.
+  #     File.identical?('README.md', 'LEGAL')       # => false
+  #     File.identical?('README.md', 'nosuch')      # => false # Non-existent entry.
+  #     # Links and File object.
+  #     File.link('README.md', 'link')              # Hard link.
+  #     File.symlink('README.md', 'symlink')        # Symbolic link.
+  #     file = File.open('README.md', 'r')          # File object.
+  #     File.identical?('README.md', 'link')        # => true
+  #     File.identical?('README.md', 'symlink')     # => true
+  #     File.identical?('README.md', file)          # => true
+  #     # Clean up.
+  #     File.unlink('link')
+  #     File.unlink('symlink')
+  #     file.close
+  #
+  def self?.identical?: (path | io file_1, path | io file_2) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.owned?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a filesystem entry or IO object
+  # that exists and is owned by the owner of the current process:
+  #     dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.owned?(dirpath)     # => true
+  # filepath = File.join(dirpath, 't.tmp')
+  # File.write(filepath, 'foo')
+  # File.owned?(filepath)    # => true
+  # File.owned?($stdin)      # => true
+  # File.owned?('/tmp')      # => false
+  # File.owned?('nosuch')    # => false
+  # FileUtils.rm_rf(dirpath) # Clean up.
+  #
+  def self?.owned?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.pipe?(path) -> true or false
+  # -->
+  # Returns whether the entry at the given `path` is a pipe:
+  #     pipepath = '/tmp/pipe'
+  # File.pipe?(pipepath)      # => false
+  # File.mkfifo(pipepath)
+  # File.pipe?(pipepath)      # => true
+  # File.pipe?('/etc')        # => false
+  # File.pipe?('/etc/passwd') # => false
+  # File.delete(pipepath)     # Clean up.
+  #
+  def self?.pipe?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.readable?(path) -> true or false
+  # -->
+  # Returns whether the entry at the given `path`
+  # exists and is readable by the owner and group of the current process;
+  # see [Permissions](rdoc-ref:file/filesystem_modes.md@Permissions):
+  #     path = '/tmp/secret.txt'
+  # File.write(path, 'foo')
+  # File.readable?(path)     # => true
+  # File.chmod(0o000, path)
+  # File.readable?(path)     # => false
+  # File.delete(path)        # Clean up.
+  # File.readable?('nosuch') # => false
+  #
+  def self?.readable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.readable_real?(path) -> true or false
+  # -->
+  # Like File.readable?, but checks against the real owner and group ids
+  # instead of the effective ids.
+  #
+  def self?.readable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.setgid?(object) -> true or false
+  # -->
+  # Returns whether the setgid bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     path = '/tmp/t.tmp'
+  # File.write(path, 'foo')
+  # mode = File.stat(path).mode.to_s(8) # => "100664"
+  # File.setgid?(path)                  # => false
+  # File.chmod(0o2644, path)            # Set the bit.
+  # mode = File.stat(path).mode.to_s(8) # => "102644"
+  # File.setgid?(path)                  # => true
+  # File.delete(path)                   # Clean up.
+  # File.setgid?($stdin)                # => false
+  #
+  # On Windows, the bit is never set; the method always returns `false`.
+  #
+  def self?.setgid?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.setuid?(object) -> true or false
+  # -->
+  # Returns whether the setuid bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     path = '/tmp/t.tmp'
+  # File.write(path, 'foo')
+  # mode = File.stat(path).mode.to_s(8) # => "100664"
+  # File.setuid?(path)                  # => false
+  # File.chmod(0o4644, path)            # Set the bit.
+  # mode = File.stat(path).mode.to_s(8) # => "104644"
+  # File.setuid?(path)                  # => true
+  # File.delete(path)                   # Clean up.
+  # File.setuid?($stdin)                # => false
+  #
+  # On Windows, the bit is never set; the method always returns `false`.
+  #
+  def self?.setuid?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.size(object) -> integer
+  # -->
+  # Returns the size in bytes of the given `object`,
+  # which may be a string path or an IO object:
+  #     File.size('/etc/passwd') # => 3092   # Regular file.
+  # File.size('/etc')        # => 12288  # Directory.
+  # File.size($stdin)        # => 0      # IO object.
+  #
+  def self?.size: (path | io file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.size?(object) -> integer or nil
+  # -->
+  # Returns the size in bytes of the given `object`
+  # if the entry exists and has non-zero size, `nil` otherwise;
+  # the `object` may be a string path or an IO object:
+  #     # Regular file.
+  # filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # File.size?(filepath)   # => 3    # Non-zero size.
+  # File.write(filepath, '')
+  # File.size?(filepath)   # => nil  # Zero size.
+  # File.delete(filepath)            # Clean up.
+  # File.size?(filepath)   # => nil  # Non-existent.
+  # # Directory.
+  # dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.size?(dirpath)   # => 4096 # Non-zero size.
+  # Dir.rmdir(dirpath)              # Clean up.
+  # File.size?(dirpath)   # => nil  # Non-existent.
+  #
+  def self?.size?: (path | io file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.socket?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a socket;
+  # the `object` may be a path or an IO object:
+  #     require 'socket'
+  # socket_path = '/tmp/socket'
+  # server = UNIXServer.new(socket_path)
+  # File.socket?(socket_path) # => true
+  # server.close              # Clean up.
+  # File.delete(socket_path)  # Clean up.
+  # file_path = '/etc/passwd'
+  # File.file?(file_path)     # => true
+  # File.socket?(file_path)   # => false
+  # File.socket?($stdin)      # => false
+  # File.socket?('nosuch')    # => false
+  #
+  def self?.socket?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.sticky?(object) -> true or false
+  # -->
+  # Returns whether the sticky bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # mode = File.stat(filepath).mode.to_s(8) # => "100664"
+  # File.sticky?(filepath)                  # => false
+  # File.chmod(01644, filepath)             # Set sticky bit.
+  # mode = File.stat(filepath).mode.to_s(8) # => "101644"
+  # File.sticky?(filepath)                  # => true
+  # File.delete(filepath)                   # Clean up.
+  # File.sticky?($stdin)                    # => false
+  # File.sticky?('nosuch')                  # => false
+  #
+  # Returns `false` on Windows.
+  #
+  def self?.sticky?: (path | io file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.symlink?(path) -> true or false
+  # -->
+  # Returns whether the entry at `path`
+  # is a [symbolic link](rdoc-ref:file/symbolic_links.md):
+  #     filepath = '/etc/passwd'
+  # linkpath = '/tmp/foo'
+  # File.symlink(filepath, linkpath)
+  # File.symlink?(filepath) # => false
+  # File.symlink?(linkpath) # => true
+  # File.symlink?('.')      # => false
+  # File.delete(linkpath)   # Clean up.
+  #
+  def self?.symlink?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.world_readable?(object) -> integer or nil
+  # -->
+  # Returns the integer
+  # [permissions](rdoc-ref:file/filesystem_modes.md@Permissions)
+  # for the given `object`
+  # if it exists and is readable by others;
+  # otherwise, returns `nil`:
+  #     filepath = '/tmp/t.tmp'
+  # File.world_readable?(filepath)         # => nil   # Non-existent.
+  # File.write(filepath, 'foo')                       # Create file.
+  # File.world_readable?(filepath).to_s(8) # => "664" # World-readable.
+  # File.chmod(0o000, filepath)                       # Change to unreadable.
+  # File.world_readable?(filepath)         # => nil   # Not world-readable.
+  # File.delete(filepath)                             # Clean up.
+  # File.world_readable?('.').to_s(8)      # => "775" # Directory.
+  # File.world_readable?($stdin)           # => nil   # IO object.
+  #
+  def self?.world_readable?: (path | io file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.world_writable?(object) -> integer or nil
+  # -->
+  # If the given `object` exists and is writable by others,
+  # returns the integer
+  # [permissions](rdoc-ref:file/filesystem_modes.md@Permissions)
+  # for the entry;
+  # otherwise, returns `nil`:
+  #     filepath = '/tmp/t.tmp'
+  # File.world_writable?(filepath)         # => nil    # Non-existent.
+  # File.write(filepath, 'foo')                        # Create file.
+  # File.world_writable?(filepath)         # => nil    # Not world-writable.
+  # File.chmod(0o777, filepath)                        # Make world-writable.
+  # File.world_writable?(filepath).to_s(8) # => "777"  # World-writable.
+  # File.delete(filepath)                              # Clean up.
+  # File.world_writable?('/tmp').to_s(8)   # => "777"  # Directory.
+  # File.world_writable?($stdin)           # => nil    # IO object.
+  #
+  def self?.world_writable?: (path | io file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.writable?(object) -> true or false
+  # -->
+  # Returns whether given `object` exists and is writable by the owner and group
+  # in the current process:
+  #     filepath = '/tmp/secret.txt'
+  # File.writable?(filepath)   # => false  # Non-existent.
+  # File.write(filepath, 'foo')            # Create file.
+  # File.writable?(filepath)   # => true   # Writable.
+  # File.chmod(0o000, filepath)            # Make non-writable.
+  # File.writable?(filepath)   # => false  # Not writable.
+  # File.delete(filepath)                  # Clean up.
+  # File.writable?('/etc')     # => false  # Directory.
+  # File.writable?($stdin)     # => false  # IO object.
+  #
+  # Note that filesystem security features may cause this method to return `true`
+  # even when the file is not writable by the owner and group.
+  #
+  def self?.writable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.writable_real?(object) -> true or false
+  # -->
+  # Like File.writable?, but checks against the real owner and group
+  # instead of the effective owner and group.
+  # Note that filesystem security features may cause this method to return `true`
+  # even when the object is not writable by the real owner and group.
+  #
+  def self?.writable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.zero?(object) -> true or false
+  #   - File.empty?(object) -> true or false
+  # -->
+  # Returns whether the given `object` exists and has size zero.
+  # The given `object` may be the path to a file:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo') # File has non-zero size.
+  # File.zero?(filepath)        # => false
+  # File.truncate(filepath, 0)  # File has zero size.
+  # File.zero?(filepath)        # => true
+  # File.delete(filepath)       # Clean up.
+  #
+  # The given `object` may be the path to a directory:
+  #     dirpath = '/tmp/foo'
+  # Dir.mkdir(dirpath)
+  # Dir.new(dirpath).children.size # => 0
+  # # Size is filesystem-dependent; may or may not be zero.
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # filepath = '/tmp/foo/t.tmp'    # => "/tmp/foo/t.tmp"
+  # File.write(filepath, 'foo')    # Add a child.
+  # Dir.new(dirpath).children.size # => 1
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # FileUtils.rm_rf(dirpath)       # Clean up.
+  #
+  # The given `object` may be an IO object:
+  #     File.zero?($stdin) # => true
+  #
+  # The given object may be none of the above:
+  #     File.zero?('nosuch') # => false
+  #
+  def self?.zero?: (path | io file_name) -> bool
+end

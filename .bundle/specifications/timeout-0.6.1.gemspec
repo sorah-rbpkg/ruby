@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: timeout 0.6.1 ruby lib
-# default: ./lib/timeout.gemspec 1796694149.000000000
+# default: ./lib/timeout.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "timeout".freeze

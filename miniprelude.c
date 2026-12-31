@@ -583,9 +583,9 @@ static const struct {
 
 static const char prelude_name2[] = "<internal:dir>";
 static const struct {
-    RBIMPL_ATTR_NONSTRING() char L0[480]; /* 1..238 */
-    RBIMPL_ATTR_NONSTRING() char L238[506]; /* 239..321 */
-    RBIMPL_ATTR_NONSTRING() char L321[187]; /* 322..344 */
+    RBIMPL_ATTR_NONSTRING() char L0[487]; /* 1..238 */
+    RBIMPL_ATTR_NONSTRING() char L238[462]; /* 239..338 */
+    RBIMPL_ATTR_NONSTRING() char L338[249]; /* 339..362 */
 } prelude_code2 = {
 #line 1 "dir.rb"
 ""/* An object of class \\Dir represents a directory in the underlying file system. */
@@ -714,7 +714,7 @@ static const struct {
 ""/*   (both files and directories) of the given directory, */
 ""/*   including <tt>.</tt> and <tt>..</tt>. */
 ""/* - ::exist?: Returns whether the given path is a directory. */
-""/* - ::getwd (aliased as #pwd): Returns the path to the current working directory. */
+""/* - ::getwd (aliased as ::pwd): Returns the path to the current working directory. */
 ""/* - ::glob: Returns an array of file paths matching the given pattern and flags. */
 ""/* - ::home: Returns the home directory path for a given user or the current user. */
 ""/* - #children: Returns an array of names of the children */
@@ -771,7 +771,7 @@ static const struct {
 "\n"/*   Dir.open('.', encoding: Encoding::US_ASCII).read.encoding # => #<Encoding:US-ASCII> */
 "\n"/*  */
 "  def self.open(name, encoding: nil, &block)\n"
-"    dir = Primitive.dir_s_open(name, encoding)\n"
+"    dir = Primitive.dir_s_open(name, encoding, block)\n"
 "    if block\n"
 "      begin\n"
 "        yield dir\n"
@@ -850,6 +850,10 @@ static const struct {
 "\n"/*   Dir.rmdir('bar') */
 "\n"/*   Dir.rmdir('baz') */
 "\n"/*  */
+"\n"/* ---- */
+"\n"/*  */
+"\n"/* The following feature is currently experimental and subject to change. */
+"\n"/*  */
 "\n"/* If +parents+ is +true+, creates missing parent directories and returns 0 */
 "\n"/* if +dirpath+ is already a directory. An existing file raises an error. */
 "\n"/* The +permissions+ argument applies only to the final directory; */
@@ -858,10 +862,12 @@ static const struct {
 "\n"/*  */
 "\n"/*   Dir.mkdir('zot') */
 "\n"/*   Dir.mkdir('zot')                          # Raises Errno::EEXIST */
-"\n"/*   Dir.mkdir('zot', parents: true)            # => 0 */
+"\n"/*   Dir.mkdir('zot', parents: true)           # => 0 */
 "\n"/*   Dir.mkdir('zot/foo/bar')                  # Raises Errno::ENOENT */
-"\n"/*   Dir.mkdir('zot/foo/bar', parents: true)    # => 0 */
+"\n"/*   Dir.mkdir('zot/foo/bar', parents: true)   # => 0 */
 "\n"/*   Dir.exist?('zot/foo/bar')                 # => true */
+"\n"/*  */
+"\n"/* ---- */
 "\n"/*  */
 "\n"/* See {File Permissions}[rdoc-ref:File@File+Permissions]. */
 "\n"/* Argument +permissions+ is ignored on Windows. */
@@ -887,32 +893,44 @@ static const struct {
 "\n"/*  */
 "\n"/* Raises an exception if the directory is not empty. */
 "\n"/*  */
-"\n"/* If +parents+ is +true+, also removes successive empty parent directories: */
+"\n"/* ---- */
 "\n"/*  */
-"\n"/*   Dir.mkdir('foo/bar/baz', parents: true) */
-"\n"/*   Dir.rmdir('foo/bar/baz', parents: true) # => 0 */
-"\n"/*   Dir.exist?('foo')                      # => false */
+"\n"/* The following features are currently experimental and subject to change. */
+"\n"/*  */
+"\n"/* If `parents` is `true`, also removes successive empty parent directories: */
+"\n"/*  */
+"\n"/* ```ruby */
+"\n"/* Dir.mkdir('foo/bar/baz', parents: true) */
+"\n"/* Dir.rmdir('foo/bar/baz', parents: true) # => 0 */
+"\n"/* Dir.exist?('foo')                       # => false */
+"\n"/* ``` */
 "\n"/*  */
 "\n"/* Raises an exception if a parent directory cannot be removed. */
 "\n"/* A filesystem root and the relative parent path <tt>.</tt> are not removed. */
 "\n"/* Directories already removed stay removed if an exception is raised. */
 "\n"/*  */
-"\n"/* If +ignore_non_empty+ is +true+, returns 0 and stops when +dirpath+ */
+"\n"/* If `ignore_non_empty` is `true`, returns 0 and stops when `dirpath` */
 "\n"/* or a parent directory is not empty. Other errors still raise exceptions: */
 "\n"/*  */
-"\n"/*   Dir.mkdir('foo/bar', parents: true) */
-"\n"/*   Dir.rmdir('foo', ignore_non_empty: true) # => 0 */
-"\n"/*   Dir.exist?('foo/bar')                    # => true */
+"\n"/* ```ruby */
+"\n"/* Dir.mkdir('foo/bar', parents: true) */
+"\n"/* Dir.rmdir('foo', ignore_non_empty: true) # => 0 */
+"\n"/* Dir.exist?('foo/bar')                    # => true */
+"\n"/* ``` */
 "\n"/*  */
-"\n"/* If +ignore_non_empty+ is +:parents+, +dirpath+ must be removed successfully, */
+"\n"/* If `ignore_non_empty` is `:parents`, `dirpath` must be removed successfully, */
 "\n"/* but parent directories that are not empty or no longer exist are ignored, */
-"\n"/* as with FileUtils.rmdir. This value has no effect unless +parents+ is +true+: */
+"\n"/* as with FileUtils.rmdir. This value has no effect unless `parents` is `true`: */
 "\n"/*  */
-"\n"/*   Dir.rmdir('foo/bar', parents: true, ignore_non_empty: :parents) # => 0 */
+"\n"/* ```ruby */
+"\n"/* Dir.rmdir('foo/bar', parents: true, ignore_non_empty: :parents) # => 0 */
+"\n"/* ``` */
+"\n"/*  */
+"\n"/* ---- */
 "  def self.rmdir(dirpath, parents: false, ignore_non_empty: false)\n"
-"    Primitive.dir_s_rmdir(dirpath, parents, ignore_non_empty)\n"
 ,
-#line 322 "dir.rb"
+#line 339 "dir.rb"
+"    Primitive.dir_s_rmdir(dirpath, parents, ignore_non_empty)\n"
 "  end\n"
 "\n"
 "  class << self\n"
@@ -935,17 +953,17 @@ static const struct {
 "  end\n"
 "  alias fnmatch? fnmatch\n"
 "end if false\n"
-#line 939 "miniprelude.c"
+#line 957 "miniprelude.c"
 };
 
 static const char prelude_name3[] = "<internal:gc>";
 static const struct {
     RBIMPL_ATTR_NONSTRING() char L0[508]; /* 1..86 */
-    RBIMPL_ATTR_NONSTRING() char L86[469]; /* 87..353 */
-    RBIMPL_ATTR_NONSTRING() char L353[495]; /* 354..558 */
-    RBIMPL_ATTR_NONSTRING() char L558[488]; /* 559..616 */
-    RBIMPL_ATTR_NONSTRING() char L616[508]; /* 617..703 */
-    RBIMPL_ATTR_NONSTRING() char L703[382]; /* 704..722 */
+    RBIMPL_ATTR_NONSTRING() char L86[463]; /* 87..347 */
+    RBIMPL_ATTR_NONSTRING() char L347[495]; /* 348..552 */
+    RBIMPL_ATTR_NONSTRING() char L552[488]; /* 553..610 */
+    RBIMPL_ATTR_NONSTRING() char L610[508]; /* 611..697 */
+    RBIMPL_ATTR_NONSTRING() char L697[382]; /* 698..716 */
 } prelude_code3 = {
 #line 1 "gc.rb"
 ""/* for gc.c */
@@ -1128,8 +1146,6 @@ static const struct {
 "\n"/*    time: 0, */
 "\n"/*    marking_time: 0, */
 "\n"/*    sweeping_time: 0, */
-"\n"/*    total_malloc_bytes: 10432791, */
-"\n"/*    total_free_bytes: 6989873, */
 "\n"/*    heap_allocated_pages: 41, */
 "\n"/*    heap_empty_pages: 0, */
 "\n"/*    heap_allocatable_bytes: 228656, */
@@ -1186,10 +1202,6 @@ static const struct {
 "\n"/*   The total time spent marking objects (in milliseconds). */
 "\n"/* - +:sweeping_time+: */
 "\n"/*   The total time spent sweeping objects (in milliseconds). */
-"\n"/* - +:total_malloc_bytes+: */
-"\n"/*   The total number of bytes allocated by malloc since application start. */
-"\n"/* - +:total_free_bytes+: */
-"\n"/*   The total number of bytes freed since application start. */
 "\n"/* - +:heap_allocated_pages+: */
 "\n"/*   The total number of allocated pages. */
 "\n"/* - +:heap_empty_pages+: */
@@ -1258,7 +1270,7 @@ static const struct {
 "\n"/*   The number of objects in this Ractor's heap marked in the last \\GC of */
 "\n"/*   that heap. */
 "\n"/*  */
-"\n"/* === Process statistics */
+"\n"/* <b>\\Process statistics</b> */
 "\n"/*  */
 "\n"/* With <tt>process: true</tt>, the default collector reports cumulative */
 "\n"/* collection counts and measured CPU time across all Ractors, retaining */
@@ -1304,7 +1316,7 @@ static const struct {
 "\n"/* Unavailable keys raise ArgumentError. */
 "\n"/*  */
 ,
-#line 354 "gc.rb"
+#line 348 "gc.rb"
 "  def self.stat hash_or_key = nil, process: false\n"
 "    Primitive.gc_stat hash_or_key, process\n"
 "  end\n"
@@ -1511,7 +1523,7 @@ static const struct {
 "  def self.config hash = nil\n"
 "    if Primitive.cexpr!(\"RBOOL(RB_TYPE_P(hash, T_HASH))\")\n"
 ,
-#line 559 "gc.rb"
+#line 553 "gc.rb"
 "      if hash.include?(:implementation)\n"
 "        raise ArgumentError, 'Attempting to set read-only key \"Implementation\"'\n"
 "      end\n"
@@ -1571,7 +1583,7 @@ static const struct {
 "      hash_or_key = {}\n"
 "    elsif Primitive.cexpr!(\"RBOOL(!SYMBOL_P(hash_or_key) && !RB_TYPE_P(hash_or_key, T_HASH))\")\n"
 ,
-#line 617 "gc.rb"
+#line 611 "gc.rb"
 "      raise TypeError, \"non-hash or symbol given\"\n"
 "    end\n"
 "\n"
@@ -1660,7 +1672,7 @@ static const struct {
 "\n"/*   GC.measure_total_time = true */
 "\n"/*   GC.total_time # => 1250000 */
 ,
-#line 704 "gc.rb"
+#line 698 "gc.rb"
 "\n"/*   GC.start */
 "\n"/*   GC.total_time # => 1406250 */
 "\n"/*  */
@@ -1679,7 +1691,7 @@ static const struct {
 "\n"
 "  module_function :garbage_collect\n"
 "end\n"
-#line 1683 "miniprelude.c"
+#line 1695 "miniprelude.c"
 };
 
 static const char prelude_name4[] = "<internal:numeric>";
@@ -2165,7 +2177,7 @@ static const struct {
 "  end\n"
 "\n"
 "end\n"
-#line 2169 "miniprelude.c"
+#line 2181 "miniprelude.c"
 };
 
 static const char prelude_name5[] = "<internal:io>";
@@ -2309,7 +2321,7 @@ static const struct {
 "    Primitive.io_readline(sep, limit, chomp)\n"
 "  end\n"
 "end\n"
-#line 2313 "miniprelude.c"
+#line 2325 "miniprelude.c"
 };
 
 static const char prelude_name6[] = "<internal:marshal>";
@@ -2358,7 +2370,7 @@ static const struct {
 "    alias restore load\n"
 "  end\n"
 "end\n"
-#line 2362 "miniprelude.c"
+#line 2374 "miniprelude.c"
 };
 
 static const char prelude_name7[] = "<internal:pack>";
@@ -2406,7 +2418,7 @@ static const struct {
 "    Primitive.pack_unpack1(fmt, offset)\n"
 "  end\n"
 "end\n"
-#line 2410 "miniprelude.c"
+#line 2422 "miniprelude.c"
 };
 
 static const char prelude_name8[] = "<internal:trace_point>";
@@ -2843,7 +2855,7 @@ static const struct {
 "    Primitive.tracepoint_attr_instruction_sequence\n"
 "  end\n"
 "end\n"
-#line 2847 "miniprelude.c"
+#line 2859 "miniprelude.c"
 };
 
 static const char prelude_name9[] = "<internal:warning>";
@@ -2910,7 +2922,7 @@ static const struct {
 "    end\n"
 "  end\n"
 "end\n"
-#line 2914 "miniprelude.c"
+#line 2926 "miniprelude.c"
 };
 
 static const char prelude_name10[] = "<internal:array>";
@@ -3305,7 +3317,7 @@ static const struct {
 "    end\n"
 "  end\n"
 "end\n"
-#line 3309 "miniprelude.c"
+#line 3321 "miniprelude.c"
 };
 
 static const char prelude_name11[] = "<internal:hash>";
@@ -3354,14 +3366,14 @@ static const struct {
 "    Primitive.rb_hash_init(ifnone, capacity)\n"
 "  end\n"
 "end\n"
-#line 3358 "miniprelude.c"
+#line 3370 "miniprelude.c"
 };
 
 static const char prelude_name12[] = "<internal:kernel>";
 static const struct {
     RBIMPL_ATTR_NONSTRING() char L0[508]; /* 1..112 */
     RBIMPL_ATTR_NONSTRING() char L112[507]; /* 113..183 */
-    RBIMPL_ATTR_NONSTRING() char L183[444]; /* 184..285 */
+    RBIMPL_ATTR_NONSTRING() char L183[446]; /* 184..287 */
 } prelude_code12 = {
 #line 1 "kernel.rb"
 "module Kernel\n"
@@ -3571,7 +3583,7 @@ static const struct {
 "\n"/* With a non-zero +base+, +object+ must be a string or convertible */
 "\n"/* to a string. */
 "\n"/*  */
-"\n"/* ==== \\Numeric objects */
+"\n"/* <b>\\Numeric Objects</b> */
 "\n"/*  */
 "\n"/* With an integer argument +object+ given, returns +object+: */
 "\n"/*  */
@@ -3584,7 +3596,7 @@ static const struct {
 "\n"/*   Integer(1.9)              # => 1  # Rounds toward zero. */
 "\n"/*   Integer(-1.9)             # => -1 # Rounds toward zero. */
 "\n"/*  */
-"\n"/* ==== \\String objects */
+"\n"/* <b>\\String Objects</b> */
 "\n"/*  */
 "\n"/* With a string argument +object+ and zero +base+ given, */
 "\n"/* returns +object+ converted to an integer in base 10: */
@@ -3625,7 +3637,7 @@ static const struct {
 "\n"/*   Integer(' 100 ')      # => 100 */
 "\n"/*   Integer('-1_0_0', 16) # => -256 */
 "\n"/*  */
-"\n"/* ==== Other classes */
+"\n"/* <b>Other Classes</b> */
 "\n"/*  */
 "\n"/* Examples with +object+ of various other classes: */
 "\n"/*  */
@@ -3633,7 +3645,7 @@ static const struct {
 "\n"/*   Integer(Complex(2, 0))   # => 2  # Imaginary part must be zero. */
 "\n"/*   Integer(Time.now)        # => 1650974042 */
 "\n"/*  */
-"\n"/* ==== Keywords */
+"\n"/* <b>Keywords</b> */
 "\n"/*  */
 "\n"/* With the optional keyword argument +exception+ given as +true+ (the default): */
 "\n"/*  */
@@ -3641,8 +3653,10 @@ static const struct {
 "\n"/* - Raises TypeError if +object+ is +nil+. */
 "\n"/* - Raises ArgumentError if +object+ is an invalid string. */
 "\n"/*  */
-"\n"/* With +exception+ given as +false+, an exception of any kind is suppressed */
-"\n"/* and +nil+ is returned. */
+"\n"/* With +exception+ given as +false+, +nil+ is returned instead when +object+ */
+"\n"/* cannot be converted. A TypeError is still raised if +object.to_str+ */
+"\n"/* returns a non-String, or if +object.to_int+ returns a non-Integer and */
+"\n"/* +object.to_i+ does not return an Integer. */
 "\n"/*  */
 "  def Integer(arg, base = 0, exception: true)\n"
 "    if Primitive.mandatory_only?\n"
@@ -3652,7 +3666,7 @@ static const struct {
 "    end\n"
 "  end\n"
 "end\n"
-#line 3656 "miniprelude.c"
+#line 3670 "miniprelude.c"
 };
 
 static const char prelude_name13[] = "<internal:pathname_builtin>";
@@ -3673,18 +3687,18 @@ static const struct {
     RBIMPL_ATTR_NONSTRING() char L1104[474]; /* 1105..1118 */
     RBIMPL_ATTR_NONSTRING() char L1118[500]; /* 1119..1132 */
     RBIMPL_ATTR_NONSTRING() char L1132[484]; /* 1133..1319 */
-    RBIMPL_ATTR_NONSTRING() char L1319[494]; /* 1320..1526 */
-    RBIMPL_ATTR_NONSTRING() char L1526[508]; /* 1527..1686 */
-    RBIMPL_ATTR_NONSTRING() char L1686[478]; /* 1687..1905 */
-    RBIMPL_ATTR_NONSTRING() char L1905[446]; /* 1906..2085 */
-    RBIMPL_ATTR_NONSTRING() char L2085[475]; /* 2086..2202 */
-    RBIMPL_ATTR_NONSTRING() char L2202[495]; /* 2203..2333 */
-    RBIMPL_ATTR_NONSTRING() char L2333[508]; /* 2334..2478 */
-    RBIMPL_ATTR_NONSTRING() char L2478[508]; /* 2479..2620 */
-    RBIMPL_ATTR_NONSTRING() char L2620[496]; /* 2621..2788 */
-    RBIMPL_ATTR_NONSTRING() char L2788[504]; /* 2789..2836 */
-    RBIMPL_ATTR_NONSTRING() char L2836[508]; /* 2837..2975 */
-    RBIMPL_ATTR_NONSTRING() char L2975[329]; /* 2976..3014 */
+    RBIMPL_ATTR_NONSTRING() char L1319[490]; /* 1320..1522 */
+    RBIMPL_ATTR_NONSTRING() char L1522[508]; /* 1523..1682 */
+    RBIMPL_ATTR_NONSTRING() char L1682[478]; /* 1683..1901 */
+    RBIMPL_ATTR_NONSTRING() char L1901[446]; /* 1902..2081 */
+    RBIMPL_ATTR_NONSTRING() char L2081[475]; /* 2082..2198 */
+    RBIMPL_ATTR_NONSTRING() char L2198[495]; /* 2199..2329 */
+    RBIMPL_ATTR_NONSTRING() char L2329[508]; /* 2330..2474 */
+    RBIMPL_ATTR_NONSTRING() char L2474[508]; /* 2475..2616 */
+    RBIMPL_ATTR_NONSTRING() char L2616[496]; /* 2617..2784 */
+    RBIMPL_ATTR_NONSTRING() char L2784[504]; /* 2785..2832 */
+    RBIMPL_ATTR_NONSTRING() char L2832[508]; /* 2833..2971 */
+    RBIMPL_ATTR_NONSTRING() char L2971[329]; /* 2972..3010 */
 } prelude_code13 = {
 #line 1 "pathname_builtin.rb"
 ""/* frozen_string_literal: true */
@@ -5058,7 +5072,7 @@ static const struct {
 "\n"/*   pn.write('bar') */
 "\n"/*   File.read(path) # => \"bar\" */
 "\n"/*  */
-"\n"/* If +offset+ in within the file content, the file is partly overwritten: */
+"\n"/* If +offset+ is within the file content, the file is partly overwritten: */
 "\n"/*  */
 "\n"/*   pn.write('foobarbaz') */
 "\n"/*   pn.write('BAR', 3) */
@@ -5225,28 +5239,24 @@ static const struct {
 "\n"/*  See {Filesystem Modes}[rdoc-ref:file/filesystem_modes.md] */
 "\n"/*  and especially {Setting a Mode}[rdoc-ref:file/filesystem_modes.md@Setting+a+Mode]. */
 "\n"/*  */
-"\n"/*  These examples use */
-"\n"/*  a {helper method}[rdoc-ref:file/filesystem_modes.md@Helper+Method], `mode`, */
-"\n"/*  that displays a mode both in octal digits and in characters: */
-"\n"/*  */
 "\n"/* ```ruby */
 "\n"/* dirpath = 'doc/foo' */
 "\n"/* dir_pn = Pathname(dirpath) */
-"\n"/* dir_pn.mkdir         # Create directory. */
-"\n"/* mode(dirpath)        # => \"040775 drwxrwxr-x\" */
+"\n"/* dir_pn.mkdir              # Create directory. */
+"\n"/* dir_pn.stat.mode.to_s(8)  # => \"40775\" */
 "\n"/* filepath = File.join(dirpath, 't.tmp') */
 "\n"/* file_pn = Pathname(filepath) */
-"\n"/* file_pn.write('bar') # Create file. */
-"\n"/* mode(filepath)       # => \"100664 -rw-rw-r--\" */
-"\n"/* file_pn.chmod(0755)  # Change file mode. */
-"\n"/* mode(filepath)       # => \"100755 -rwxr-xr-x\" */
-"\n"/* dir_pn.chmod(0644)   # Change directory mode. */
-"\n"/* mode(dirpath)        # => \"040644 drw-r--r--\" */
-"\n"/* dir_pn.rmtree        # Clean up. */
+"\n"/* file_pn.write('bar')      # Create file. */
+"\n"/* file_pn.stat.mode.to_s(8) # => \"100664\" */
+"\n"/* file_pn.chmod(0755)       # Change file mode. */
+"\n"/* file_pn.stat.mode.to_s(8) # => \"100755\" */
+"\n"/* dir_pn.chmod(0644)        # Change directory mode. */
+"\n"/* dir_pn.stat.mode.to_s(8)  # => \"40644\" */
+"\n"/* dir_pn.rmtree             # Clean up. */
 "\n"/* ``` */
 "\n"/*  */
 ,
-#line 1527 "pathname_builtin.rb"
+#line 1523 "pathname_builtin.rb"
 "  def chmod(mode) File.chmod(mode, @path) end\n"
 "\n"
 "\n"/*  :markup: markdown */
@@ -5408,7 +5418,7 @@ static const struct {
 "\n"/*  - `'socket'`. */
 "\n"/*  */
 ,
-#line 1687 "pathname_builtin.rb"
+#line 1683 "pathname_builtin.rb"
 "\n"/*  Examples: */
 "\n"/*  */
 "\n"/*  ```ruby */
@@ -5629,7 +5639,7 @@ static const struct {
 "\n"/*  ``` */
 "\n"/*  */
 ,
-#line 1906 "pathname_builtin.rb"
+#line 1902 "pathname_builtin.rb"
 "  def lstat() File.lstat(@path) end\n"
 "\n"
 "\n"/* :markup: markdown */
@@ -5811,7 +5821,7 @@ static const struct {
 "\n"/*   Pathname.new('foo/bar.txt').basename('.')    # => #<Pathname:bar.txt> */
 "\n"/*  */
 ,
-#line 2086 "pathname_builtin.rb"
+#line 2082 "pathname_builtin.rb"
 "  def basename(...) self.class.new(File.basename(@path, ...)) end\n"
 "\n"
 "\n"/* :markup: markdown */
@@ -5930,7 +5940,7 @@ static const struct {
 "    array = File.split(@path)\n"
 "    raise TypeError, 'wrong argument type nil (expected Array)' unless Array === array\n"
 ,
-#line 2203 "pathname_builtin.rb"
+#line 2199 "pathname_builtin.rb"
 "    array.map {|f| self.class.new(f) }\n"
 "  end\n"
 "\n"
@@ -6063,7 +6073,7 @@ static const struct {
 "      Dir.empty?(@path)\n"
 "    else\n"
 ,
-#line 2334 "pathname_builtin.rb"
+#line 2330 "pathname_builtin.rb"
 "      File.empty?(@path)\n"
 "    end\n"
 "  end\n"
@@ -6210,7 +6220,7 @@ static const struct {
 "\n"/* file_pn.file?     # => true */
 "\n"/* file_pn.socket?   # => false */
 ,
-#line 2479 "pathname_builtin.rb"
+#line 2475 "pathname_builtin.rb"
 "\n"/* ``` */
 "\n"/*  */
 "\n"/* Returns `false` on Windows. */
@@ -6354,7 +6364,7 @@ static const struct {
 "\n"/* :markup: markdown */
 "\n"/*  */
 ,
-#line 2621 "pathname_builtin.rb"
+#line 2617 "pathname_builtin.rb"
 "\n"/* call-seq: */
 "\n"/*   size? -> integer or nil */
 "\n"/*  */
@@ -6524,7 +6534,7 @@ static const struct {
 "\n"
 "\n"
 ,
-#line 2789 "pathname_builtin.rb"
+#line 2785 "pathname_builtin.rb"
 "class Pathname\n"
 "\n"/* call-seq: */
 "\n"/*   glob(patterns, base: '.', flags: 0, sort: true) -> array_of_pathnames */
@@ -6574,7 +6584,7 @@ static const struct {
 "  def Pathname.getwd() self.new(Dir.getwd) end\n"
 "  class << self\n"
 ,
-#line 2837 "pathname_builtin.rb"
+#line 2833 "pathname_builtin.rb"
 "    alias pwd getwd\n"
 "  end\n"
 "\n"
@@ -6715,7 +6725,7 @@ static const struct {
 "\n"/* pn_dir.unlink  # => 0 */
 "\n"/* ``` */
 ,
-#line 2976 "pathname_builtin.rb"
+#line 2972 "pathname_builtin.rb"
 "\n"/*  */
 "\n"/* If the removed hard link is the last one associated the inode, */
 "\n"/* also removes the inode; otherwise, not. */
@@ -6754,26 +6764,28 @@ static const struct {
 "  end\n"
 "  module_function :Pathname\n"
 "end\n"
-#line 6758 "miniprelude.c"
+#line 6768 "miniprelude.c"
 };
 
 static const char prelude_name14[] = "<internal:ractor>";
 static const struct {
-    RBIMPL_ATTR_NONSTRING() char L0[507]; /* 1..239 */
-    RBIMPL_ATTR_NONSTRING() char L239[505]; /* 240..327 */
-    RBIMPL_ATTR_NONSTRING() char L327[472]; /* 328..350 */
-    RBIMPL_ATTR_NONSTRING() char L350[499]; /* 351..378 */
-    RBIMPL_ATTR_NONSTRING() char L378[453]; /* 379..403 */
-    RBIMPL_ATTR_NONSTRING() char L403[500]; /* 404..461 */
-    RBIMPL_ATTR_NONSTRING() char L461[485]; /* 462..519 */
-    RBIMPL_ATTR_NONSTRING() char L519[466]; /* 520..557 */
-    RBIMPL_ATTR_NONSTRING() char L557[501]; /* 558..589 */
-    RBIMPL_ATTR_NONSTRING() char L589[492]; /* 590..618 */
-    RBIMPL_ATTR_NONSTRING() char L618[505]; /* 619..724 */
-    RBIMPL_ATTR_NONSTRING() char L724[505]; /* 725..854 */
-    RBIMPL_ATTR_NONSTRING() char L854[488]; /* 855..907 */
+    RBIMPL_ATTR_NONSTRING() char L0[508]; /* 1..262 */
+    RBIMPL_ATTR_NONSTRING() char L262[445]; /* 263..334 */
+    RBIMPL_ATTR_NONSTRING() char L334[469]; /* 335..354 */
+    RBIMPL_ATTR_NONSTRING() char L354[508]; /* 355..393 */
+    RBIMPL_ATTR_NONSTRING() char L393[448]; /* 394..406 */
+    RBIMPL_ATTR_NONSTRING() char L406[508]; /* 407..508 */
+    RBIMPL_ATTR_NONSTRING() char L508[470]; /* 509..533 */
+    RBIMPL_ATTR_NONSTRING() char L533[496]; /* 534..571 */
+    RBIMPL_ATTR_NONSTRING() char L571[482]; /* 572..602 */
+    RBIMPL_ATTR_NONSTRING() char L602[508]; /* 603..652 */
+    RBIMPL_ATTR_NONSTRING() char L652[491]; /* 653..741 */
+    RBIMPL_ATTR_NONSTRING() char L741[507]; /* 742..892 */
+    RBIMPL_ATTR_NONSTRING() char L892[307]; /* 893..909 */
 } prelude_code14 = {
 #line 1 "ractor.rb"
+""/* frozen-string-literal: true */
+""
 ""/* Ractor.new creates a new \\Ractor, which can run in parallel with other ractors. */
 ""/*  */
 ""/*     # The simplest ractor */
@@ -6791,7 +6803,7 @@ static const struct {
 ""/*     a = [] */
 ""/*     r = Ractor.new {puts \"I am in Ractor! a=\#{a}\"} */
 ""/*     # fails immediately with */
-""/*     # Ractor::IsolationError (cannot make a shareable Proc because it can refer unshareable object [] from variable 'a') */
+""/*     # Ractor::IsolationError (cannot make a shareable Proc because it can refer to an unshareable instance of Array from variable 'a') */
 ""/*  */
 ""/* The object must be explicitly shared: */
 ""/*     a = [] */
@@ -6842,8 +6854,8 @@ static const struct {
 ""/*  */
 ""/* When a shareable object is sent via #send, no additional processing occurs */
 ""/* on it and it becomes usable by both ractors. When an unshareable object is sent, it can be */
-""/* either _copied_ or _moved_. Copying is the default, and it copies the object fully by */
-""/* deep cloning (Object#clone) the non-shareable parts of its structure. */
+""/* either _copied_ or _moved_. Copying is the default, and it deep copies the non-shareable */
+""/* parts of the object's structure. */
 ""/*  */
 ""/*     data = ['foo'.dup, 'bar'.freeze] */
 ""/*     r = Ractor.new do */
@@ -6863,7 +6875,7 @@ static const struct {
 ""/* the ractor because they are different objects. The second array's element, which is a */
 ""/* shareable frozen string, is the same object. */
 ""/*  */
-""/* Deep cloning of objects may be slow, and sometimes impossible. Alternatively, <tt>move: true</tt> may */
+""/* Deep copying of objects may be slow, and sometimes impossible. Alternatively, <tt>move: true</tt> may */
 ""/* be used during sending. This will <em>move</em> the unshareable object to the receiving ractor, making it */
 ""/* inaccessible to the sending ractor. */
 ""/*  */
@@ -6881,7 +6893,7 @@ static const struct {
 ""/*  */
 ""/*     In ractor: 100, 120 */
 ""/*     Outside: moved? true */
-""/*     test.rb:9:in `method_missing': can not send any methods to a moved object (Ractor::MovedError) */
+""/*     test.rb:9:in 'Ractor::MovedObject#method_missing': can not send any methods to a moved object (Ractor::MovedError) */
 ""/*  */
 ""/* Notice that even +inspect+ and more basic methods like <tt>__id__</tt> are inaccessible */
 ""/* on a moved object. */
@@ -6890,10 +6902,12 @@ static const struct {
 ""/* \\Ractor objects are also shareable. All operations on shareable objects are thread-safe across ractors. */
 ""/* Defining mutable, shareable objects in Ruby is not possible, but C extensions can introduce them. */
 ""/*  */
-""/* It is prohibited to access (get) instance variables of shareable objects in other ractors if the values of the */
-""/* variables aren't shareable. This can occur because modules/classes are shareable, but they can have */
-""/* instance variables whose values are not. In non-main ractors, it's also prohibited to set instance */
-""/* variables on classes/modules (even if the value is shareable). */
+""/* Every class/module is owned by the ractor which created it (classes/modules defined at boot or by */
+""/* the main ractor, including by +require+d libraries, are owned by the main ractor). */
+""/* A ractor which does not own a class/module is prohibited from getting its instance variables if the */
+""/* values of the variables aren't shareable. This can occur because modules/classes are shareable, but */
+""/* they can have instance variables whose values are not. It is also prohibited from setting instance */
+""/* variables on the class/module (even if the value is shareable). */
 ""/*  */
 ""/*     class C */
 ""/*       class << self */
@@ -6910,10 +6924,10 @@ static const struct {
 ""/*     end */
 ""/*     r.join */
 ""/*     # I see C */
-""/*     # can not access instance variables of classes/modules from non-main Ractors (RuntimeError) */
+""/*     # can not get unshareable values from instance variables of classes/modules created by another Ractor (@tricky from C) (Ractor::IsolationError) */
 ""/*  */
-""/* Ractors can access constants if they are shareable. The main \\Ractor is the only one that can */
-""/* access non-shareable constants. */
+""/* Ractors can access constants if they are shareable. Only the ractor which owns the class/module */
+""/* the constant is defined in can access a non-shareable constant. */
 ""/*  */
 ""/*     GOOD = 'good'.freeze */
 ""/*     BAD = 'bad'.dup */
@@ -6924,7 +6938,7 @@ static const struct {
 ""/*     end */
 ""/*     r.join */
 ""/*     # GOOD=good */
-""/*     # can not access non-shareable objects in constant Object::BAD by non-main Ractor. (NameError) */
+""/*     # can not access non-shareable objects in constant Object::BAD of a class/module created by another Ractor. (Ractor::IsolationError) */
 ""/*  */
 ""/*     # Consider the same C class from above */
 ""/*  */
@@ -6934,7 +6948,7 @@ static const struct {
 ""/*     end */
 ""/*     r.join */
 ""/*     # I see C */
-""/*     # can not access instance variables of classes/modules from non-main Ractors (RuntimeError) */
+""/*     # can not get unshareable values from instance variables of classes/modules created by another Ractor (@tricky from C) (Ractor::IsolationError) */
 ""/*  */
 ""/* See also the description of <tt># shareable_constant_value</tt> pragma in */
 ""/* {Comments syntax}[rdoc-ref:syntax/comments.rdoc] explanation. */
@@ -6985,7 +6999,7 @@ static const struct {
 "\n"/*  */
 "\n"/* Any +args+ passed are propagated to the block arguments by the same rules as */
 "\n"/* objects sent via #send/Ractor.receive. If an argument in +args+ is not shareable, it */
-"\n"/* will be copied (via deep cloning, which might be inefficient). */
+"\n"/* will be deep copied, which might be inefficient. */
 "\n"/*  */
 "\n"/*    arg = [1, 2, 3] */
 "\n"/*    puts \"Passing: \#{arg} (#\#{arg.object_id})\" */
@@ -7006,15 +7020,9 @@ static const struct {
 "  def self.new(*args, name: nil, &block)\n"
 "    b = block\n"/* TODO: builtin bug */
 "    raise ArgumentError, \"must be called with a block\" unless block\n"
-"    if __builtin_cexpr!(\"RBOOL(ruby_single_main_ractor)\")\n"
-"      Kernel.warn(\"Ractor API is experimental and may change in future versions of Ruby.\",\n"
-"                  uplevel: 0, category: :experimental)\n"
-"    end\n"
 "    loc = caller_locations(1, 1).first\n"
 "    loc = \"#{loc.path}:#{loc.lineno}\"\n"
 "    __builtin_ractor_create(loc, name, args, b)\n"
-,
-#line 240 "ractor.rb"
 "  end\n"
 "\n"
 "\n"/* Returns the currently executing Ractor. */
@@ -7038,6 +7046,8 @@ static const struct {
 "  def self.count\n"
 "    Primitive.attr! :leaf\n"
 "    __builtin_cexpr! %q{\n"
+,
+#line 263 "ractor.rb"
 "      ULONG2NUM(GET_VM()->ractor.cnt);\n"
 "    }\n"
 "  end\n"
@@ -7103,8 +7113,6 @@ static const struct {
 "    mp = nil\n"
 "\n"
 "    begin\n"
-,
-#line 328 "ractor.rb"
 "      ports.each do |arg|\n"
 "        case arg\n"
 "        when Ractor\n"
@@ -7112,6 +7120,8 @@ static const struct {
 "        when Ractor::Port\n"
 "          others << arg\n"
 "        else\n"
+,
+#line 335 "ractor.rb"
 "          raise ArgumentError, \"should be Ractor::Port or Ractor\"\n"
 "        end\n"
 "      end\n"
@@ -7128,12 +7138,12 @@ static const struct {
 "        token = mp.receive(timeout: timeout)\n"
 "        return nil if token.nil?\n"
 "      else\n"
-,
-#line 351 "ractor.rb"
 "        result = __builtin_ractor_select_internal(mp ? [mp, *others] : others, timeout)\n"
 "        return nil if result.nil?\n"
 "\n"
 "        port, obj = result\n"
+,
+#line 355 "ractor.rb"
 "        return [port, obj] unless port.equal?(mp)\n"
 "        token = obj\n"
 "      end\n"
@@ -7158,8 +7168,6 @@ static const struct {
 "  end\n"
 "\n"
 "  class << self\n"
-,
-#line 379 "ractor.rb"
 "    alias recv receive\n"
 "  end\n"
 "\n"
@@ -7175,21 +7183,24 @@ static const struct {
 "\n"/*  */
 "\n"/* This is equivalent to Port#send to the ractor's #default_port. */
 "  def send(...)\n"
+,
+#line 394 "ractor.rb"
 "    default_port.send(...)\n"
 "    self\n"
 "  end\n"
 "  alias << send\n"
 "\n"
 "  def inspect\n"
-"    loc  = __builtin_cexpr! %q{ RACTOR_PTR(self)->loc }\n"
+"    str = __builtin_cexpr! %q{ rb_sprintf(\"#<Ractor:#%llu\", rb_ractor_id(RACTOR_PTR(self))) }\n"
+"    sep = \" \"\n"
 "    name = __builtin_cexpr! %q{ RACTOR_PTR(self)->name }\n"
-"    id   = __builtin_cexpr! %q{ ULL2NUM(rb_ractor_id(RACTOR_PTR(self))) }\n"
-"    status = __builtin_cexpr! %q{\n"
+"    str << sep << name if name\n"
+"    loc  = __builtin_cexpr! %q{ RACTOR_PTR(self)->loc }\n"
+"    str << sep << loc if loc\n"
+"    terminated = __builtin_cexpr! %q{ RBOOL(RACTOR_PTR(self)->status_ == ractor_terminated) }\n"
 ,
-#line 404 "ractor.rb"
-"      rb_str_new2(RACTOR_PTR(self)->status_ == ractor_terminated ? \"terminated\" : \"running\")\n"
-"    }\n"
-"    \"#<Ractor:##{id}#{name ? ' '+name : ''}#{loc ? \" \" + loc : ''} #{status}>\"\n"
+#line 407 "ractor.rb"
+"    str << sep << (terminated ? \"terminated\" : \"running\")  << \">\"\n"
 "  end\n"
 "\n"
 "\n"/*  */
@@ -7245,8 +7256,6 @@ static const struct {
 "\n"/*  */
 "\n"/* See also the \"Shareable and unshareable objects\" section in the \\Ractor class docs. */
 "  def self.shareable? obj\n"
-,
-#line 462 "ractor.rb"
 "    __builtin_cexpr! %q{\n"
 "      RBOOL(rb_ractor_shareable_p(obj));\n"
 "    }\n"
@@ -7263,6 +7272,8 @@ static const struct {
 "\n"/*  */
 "\n"/* If +copy+ keyword is +true+, it will copy objects before freezing them, and will not */
 "\n"/* modify +obj+ or its internal objects. */
+"\n"/*  */
+"\n"/* This method will raise a Ractor::Error if the object could not be made shareable. */
 "\n"/*  */
 "\n"/* Note that the specification and implementation of this method are not */
 "\n"/* mature and may be changed in the future. */
@@ -7286,7 +7297,13 @@ static const struct {
 "\n"/*   obj2s.object_id == obj2.object_id   #=> false */
 "\n"/*   obj2s[0].object_id == obj2[0].object_id #=> false */
 "\n"/*  */
+"\n"/*   # Objects that cannot be made shareable: */
+"\n"/*   obj3 = Thread::Mutex.new */
+"\n"/*   Ractor.make_shareable(obj3) # raises a Ractor::Error */
+"\n"/*  */
 "\n"/* See also the \"Shareable and unshareable objects\" section in the Ractor class docs. */
+,
+#line 509 "ractor.rb"
 "  def self.make_shareable obj, copy: false\n"
 "    if copy\n"
 "      __builtin_cexpr! %q{\n"
@@ -7305,8 +7322,6 @@ static const struct {
 "    if (self != Ractor.current)\n"
 "      raise RuntimeError, \"Cannot get ractor local storage for non-current ractor\"\n"
 "    end\n"
-,
-#line 520 "ractor.rb"
 "    Primitive.ractor_local_value(sym)\n"
 "  end\n"
 "\n"
@@ -7314,6 +7329,8 @@ static const struct {
 "\n"/* Obsolete, use Ractor.[]= instead. */
 "  def []=(sym, val)\n"
 "    if (self != Ractor.current)\n"
+,
+#line 534 "ractor.rb"
 "      raise RuntimeError, \"Cannot set ractor local storage for non-current ractor\"\n"
 "    end\n"
 "    Primitive.ractor_local_value_set(sym, val)\n"
@@ -7345,8 +7362,6 @@ static const struct {
 "\n"/*  */
 "  def self.store_if_absent(sym)\n"
 "    Primitive.attr! :use_block\n"
-,
-#line 558 "ractor.rb"
 "    Primitive.ractor_local_value_store_if_absent(sym)\n"
 "  end\n"
 "\n"
@@ -7354,6 +7369,8 @@ static const struct {
 "  def self.main\n"
 "    Primitive.attr! :leaf\n"
 "    __builtin_cexpr! %q{\n"
+,
+#line 572 "ractor.rb"
 "      rb_ractor_self(GET_VM()->ractor.main_ractor);\n"
 "    }\n"
 "  end\n"
@@ -7379,14 +7396,14 @@ static const struct {
 "    private\n"
 "\n"
 "\n"/* internal method that is called when the first \"Ractor.new\" is called */
-,
-#line 590 "ractor.rb"
 "    def _activated\n"/* :nodoc: */
 "      return if defined?(@__ractor_require_alias_activated)\n"
 "\n"/* Put this in Object so that it comes before Rubygems require (which */
 "\n"/* may have code that is not ractor-safe). Gems that hijack require */
 "\n"/* should define their require in the Kernel module. */
 "      Object.module_eval do\n"
+,
+#line 603 "ractor.rb"
 "        alias_method :__ractor_original_require, :require\n"
 "        def require(feature)\n"/* :nodoc: */
 "          if Ractor.main?\n"
@@ -7410,8 +7427,6 @@ static const struct {
 "  def default_port\n"
 "    Primitive.attr! :leaf\n"
 "    __builtin_cexpr! %q{\n"
-,
-#line 619 "ractor.rb"
 "      ractor_default_port_value(RACTOR_PTR(self))\n"
 "    }\n"
 "  end\n"
@@ -7422,12 +7437,12 @@ static const struct {
 "\n"/*  */
 "\n"/* Waits for the termination of the Ractor. */
 "\n"/* If the Ractor was aborted (terminated by an unhandled exception), */
-"\n"/* the exception is raised in the current ractor. */
+"\n"/* Ractor::RemoteError is raised in the current ractor, with the exception as its +cause+. */
 "\n"/*  */
 "\n"/*     Ractor.new{}.join #=> ractor */
 "\n"/*  */
 "\n"/*     Ractor.new{ raise \"foo\" }.join */
-"\n"/*     #=> raises the exception \"foo (RuntimeError)\" */
+"\n"/*     #=> raises Ractor::RemoteError, whose cause is \"foo (RuntimeError)\" */
 "\n"/*  */
 "  def join\n"
 "    __builtin_ractor_join\n"
@@ -7437,16 +7452,19 @@ static const struct {
 "\n"/* call-seq: */
 "\n"/*    ractor.value -> obj */
 "\n"/*  */
-"\n"/* Waits for +ractor+ to complete and returns its value or raises the exception */
-"\n"/* which terminated the Ractor. The termination value will be moved to the calling */
+"\n"/* Waits for +ractor+ to complete and returns its value. If the Ractor was aborted */
+"\n"/* (terminated by an unhandled exception), raises Ractor::RemoteError as #join */
+,
+#line 653 "ractor.rb"
+"\n"/* does. The termination value will be moved to the calling */
 "\n"/* Ractor. Therefore, at most 1 Ractor can receive another ractor's termination */
 "\n"/* value, and it can be received only once. */
 "\n"/*  */
 "\n"/*   r = Ractor.new{ [1, 2] } */
 "\n"/*   r.value #=> [1, 2] (unshareable object) */
-"\n"/*   r.value #=> Ractor::Error */
+"\n"/*   r.value #=> raises Ractor::Error (\"The value was already taken\") */
 "\n"/*  */
-"\n"/*   Ractor.new(r){|r| r.value} #=> Ractor::Error */
+"\n"/*   Ractor.new(r){|r| r.value} # raises Ractor::Error in the new ractor */
 "\n"/*  */
 "  def value\n"
 "    self.join\n"
@@ -7507,19 +7525,17 @@ static const struct {
 "\n"/*  */
 "\n"/*     a = [] */
 "\n"/*     Ractor.shareable_proc{ p a } */
-"\n"/*     #=> cannot make a shareable Proc because it can refer unshareable object [] from variable 'a' (Ractor::IsolationError) */
+"\n"/*     #=> cannot make a shareable Proc because it can refer to an unshareable instance of Array from variable 'a' (Ractor::IsolationError) */
 "\n"/*  */
 "\n"/* The value of `self` in the Proc must be a shareable object. */
 "\n"/*  */
 "\n"/*     Ractor.shareable_proc(self: self){} */
 "\n"/*     #=> self should be shareable: main (Ractor::IsolationError) */
 "\n"/*  */
-"  def self.shareable_proc self: nil\n"
+"  def self.shareable_proc self: (self_omitted = true; nil)\n"
 "    Primitive.attr! :use_block\n"
 "\n"
-"    Primitive.rb_builtin_shareable_proc(Primitive.arg!(:self))\n"
-,
-#line 725 "ractor.rb"
+"    Primitive.rb_builtin_shareable_proc(Primitive.arg!(:self), self_omitted)\n"
 "  end\n"
 "\n"
 "\n"/*  */
@@ -7528,10 +7544,12 @@ static const struct {
 "\n"/*  */
 "\n"/* Same as Ractor.shareable_proc, but returns a lambda Proc. */
 "\n"/*  */
-"  def self.shareable_lambda self: nil\n"
+"  def self.shareable_lambda self: (self_omitted = true; nil)\n"
+,
+#line 742 "ractor.rb"
 "    Primitive.attr! :use_block\n"
 "\n"
-"    Primitive.rb_builtin_shareable_lambda(Primitive.arg!(:self))\n"
+"    Primitive.rb_builtin_shareable_lambda(Primitive.arg!(:self), self_omitted)\n"
 "  end\n"
 "\n"
 "\n"/* \\Port objects transmit messages between Ractors. */
@@ -7604,9 +7622,7 @@ static const struct {
 "\n"/*     port.receive #=> raise Ractor::ClosedError, after 0.1 seconds */
 "\n"/*  */
 "    def receive(timeout: nil)\n"
-"      __builtin_cexpr! %q{\n"
-"        ractor_port_receive(ec, self, timeout)\n"
-"      }\n"
+"      __builtin.ractor_port_receive(timeout)\n"
 "    end\n"
 "\n"
 "\n"/*  */
@@ -7621,7 +7637,7 @@ static const struct {
 "\n"/*     end */
 "\n"/*     value = port.receive */
 "\n"/*     puts \"Received \#{value}\" */
-"\n"/*     # Prints: \"Received: message\" */
+"\n"/*     # Prints: \"Received message\" */
 "\n"/*  */
 "\n"/* The method is non-blocking (it will return immediately even if the ractor that created the port is not ready */
 "\n"/* to receive anything): */
@@ -7642,16 +7658,14 @@ static const struct {
 "\n"/*   port = r.value */
 "\n"/*   port.send('test') # raise Ractor::ClosedError */
 "\n"/*  */
-"\n"/* If the +obj+ is unshareable, by default it will be copied into the receiving ractor by deep cloning. */
+"\n"/* If the +obj+ is unshareable, by default it will be deep copied into the receiving ractor. */
+"\n"/* With <tt>move: true</tt> it is moved instead, and the sending ractor can no longer use it. */
 "\n"/*  */
-"\n"/* If the object is shareable, a reference to the object will be sent to the receiving ractor. */
+"\n"/* If the object is shareable, a reference to the object will be sent to the receiving ractor, */
+"\n"/* whatever +move+ says. */
 "\n"/*  */
 "    def send obj, move: false\n"
-"      __builtin_cexpr! %q{\n"
-"        ractor_port_send(ec, self, obj, move)\n"
-"      }\n"
-,
-#line 855 "ractor.rb"
+"      __builtin.ractor_port_send(obj, move)\n"
 "    end\n"
 "\n"
 "    alias << send\n"
@@ -7676,9 +7690,7 @@ static const struct {
 "\n"/*     end.join */
 "\n"/*  */
 "    def close\n"
-"      __builtin_cexpr! %q{\n"
-"        ractor_port_close(ec, self)\n"
-"      }\n"
+"      __builtin.ractor_port_close()\n"
 "    end\n"
 "\n"
 "\n"/*  */
@@ -7686,25 +7698,25 @@ static const struct {
 "\n"/*    port.closed? -> true/false */
 "\n"/*  */
 "\n"/* Returns whether or not the port is closed. */
+,
+#line 893 "ractor.rb"
 "    def closed?\n"
-"      __builtin_cexpr! %q{\n"
-"        ractor_port_closed_p(ec, self);\n"
-"      }\n"
+"      __builtin.ractor_port_closed_p()\n"
 "    end\n"
 "\n"
 "\n"/*  */
 "\n"/* call-seq: */
 "\n"/*    port.inspect -> string */
 "    def inspect\n"
-"      \"#<Ractor::Port to:\\##{\n"
-"        __builtin_cexpr! \"ULL2NUM(rb_ractor_id(RACTOR_PORT_PTR(self)->r))\"\n"
-"      } id:#{\n"
-"        __builtin_cexpr! \"SIZET2NUM(ractor_port_id(RACTOR_PORT_PTR(self)))\"\n"
-"      }>\"\n"
+"      __builtin.cexpr! %q{\n"
+"        rb_sprintf(\"#<Ractor::Port to:#%llu id:%zd>\",\n"
+"                   rb_ractor_id(RACTOR_PORT_PTR(self)->r),\n"
+"                   ractor_port_id(RACTOR_PORT_PTR(self)))\n"
+"      }\n"
 "    end\n"
 "  end\n"
 "end\n"
-#line 7708 "miniprelude.c"
+#line 7720 "miniprelude.c"
 };
 
 static const char prelude_name15[] = "<internal:string>";
@@ -7802,7 +7814,7 @@ static const struct {
 "    Primitive.rb_str_init(string, encoding, capacity)\n"
 "  end\n"
 "end\n"
-#line 7806 "miniprelude.c"
+#line 7818 "miniprelude.c"
 };
 
 static const char prelude_name16[] = "<internal:symbol>";
@@ -7849,7 +7861,7 @@ static const struct {
 "\n"
 "  alias intern to_sym\n"
 "end\n"
-#line 7853 "miniprelude.c"
+#line 7865 "miniprelude.c"
 };
 
 static const char prelude_name17[] = "<internal:timev>";
@@ -8421,8 +8433,8 @@ static const struct {
 "\n"/*  */
 "\n"/*   +sec+ may be Float or Rational. */
 "\n"/*  */
-"\n"/*     Time.new(2000, 1, 1, 0, 0, 59.5)  # => 2000-12-31 23:59:59.5 +0900 */
-"\n"/*     Time.new(2000, 1, 1, 0, 0, 59.7r) # => 2000-12-31 23:59:59.7 +0900 */
+"\n"/*     Time.new(2000, 1, 1, 0, 0, 59.5)  # => 2000-01-01 00:00:59.5 -0600 */
+"\n"/*     Time.new(2000, 1, 1, 0, 0, 59.7r) # => 2000-01-01 00:00:59.7 -0600 */
 "\n"/*  */
 "\n"/* These values may be: */
 "\n"/*  */
@@ -8485,7 +8497,7 @@ static const struct {
 "    Primitive.time_init_args(year, mon, mday, hour, min, sec, zone)\n"
 "  end\n"
 "end\n"
-#line 8489 "miniprelude.c"
+#line 8501 "miniprelude.c"
 };
 
 static const char prelude_name18[] = "<internal:thread_sync>";
@@ -9245,7 +9257,7 @@ static const struct {
 "ConditionVariable = Thread::ConditionVariable\n"/* :nodoc: */
 "Queue = Thread::Queue\n"/* :nodoc: */
 "SizedQueue = Thread::SizedQueue\n"/* :nodoc: */
-#line 9249 "miniprelude.c"
+#line 9261 "miniprelude.c"
 };
 
 static const char prelude_name19[] = "<internal:nilclass>";
@@ -9316,7 +9328,7 @@ static const struct {
 "    0r\n"
 "  end\n"
 "end\n"
-#line 9320 "miniprelude.c"
+#line 9332 "miniprelude.c"
 };
 
 static const char prelude_name20[] = "<internal:prelude>";
@@ -9361,7 +9373,7 @@ static const struct {
 "  private :pp\n"
 "\n"/* :startdoc: */
 "end\n"
-#line 9365 "miniprelude.c"
+#line 9377 "miniprelude.c"
 };
 
 static const char prelude_name21[] = "<internal:gem_prelude>";
@@ -9391,7 +9403,7 @@ static const struct {
 "ensure\n"
 "  ENV[\"BUNDLER_SETUP\"] = bundler_setup if bundler_setup\n"
 "end if defined?(Gem)\n"
-#line 9395 "miniprelude.c"
+#line 9407 "miniprelude.c"
 };
 
 static const char prelude_name22[] = "<internal:jit_hook>";
@@ -9419,7 +9431,7 @@ static const struct {
 "    end\n"
 "  end\n"
 "end\n"
-#line 9423 "miniprelude.c"
+#line 9435 "miniprelude.c"
 };
 
 static const char prelude_name23[] = "<internal:jit_undef>";
@@ -9433,7 +9445,7 @@ static const struct {
 "  undef :with_yjit\n"
 "  undef :with_zjit\n"
 "end\n"
-#line 9437 "miniprelude.c"
+#line 9449 "miniprelude.c"
 };
 
 static const char prelude_name24[] = "<internal:yjit>";
@@ -10140,7 +10152,7 @@ static const struct {
 "\n"/* :startdoc: */
 "  end\n"
 "end\n"
-#line 10144 "miniprelude.c"
+#line 10156 "miniprelude.c"
 };
 
 static const char prelude_name25[] = "<internal:zjit>";
@@ -10154,17 +10166,17 @@ static const struct {
     RBIMPL_ATTR_NONSTRING() char L130[492]; /* 131..134 */
     RBIMPL_ATTR_NONSTRING() char L134[416]; /* 135..141 */
     RBIMPL_ATTR_NONSTRING() char L141[484]; /* 142..147 */
-    RBIMPL_ATTR_NONSTRING() char L147[495]; /* 148..162 */
-    RBIMPL_ATTR_NONSTRING() char L162[495]; /* 163..179 */
-    RBIMPL_ATTR_NONSTRING() char L179[491]; /* 180..189 */
-    RBIMPL_ATTR_NONSTRING() char L189[497]; /* 190..211 */
-    RBIMPL_ATTR_NONSTRING() char L211[489]; /* 212..243 */
-    RBIMPL_ATTR_NONSTRING() char L243[490]; /* 244..258 */
-    RBIMPL_ATTR_NONSTRING() char L258[501]; /* 259..273 */
-    RBIMPL_ATTR_NONSTRING() char L273[480]; /* 274..288 */
-    RBIMPL_ATTR_NONSTRING() char L288[463]; /* 289..299 */
-    RBIMPL_ATTR_NONSTRING() char L299[487]; /* 300..320 */
-    RBIMPL_ATTR_NONSTRING() char L320[143]; /* 321..330 */
+    RBIMPL_ATTR_NONSTRING() char L147[474]; /* 148..162 */
+    RBIMPL_ATTR_NONSTRING() char L162[497]; /* 163..179 */
+    RBIMPL_ATTR_NONSTRING() char L179[462]; /* 180..190 */
+    RBIMPL_ATTR_NONSTRING() char L190[493]; /* 191..206 */
+    RBIMPL_ATTR_NONSTRING() char L206[487]; /* 207..228 */
+    RBIMPL_ATTR_NONSTRING() char L228[440]; /* 229..258 */
+    RBIMPL_ATTR_NONSTRING() char L258[490]; /* 259..274 */
+    RBIMPL_ATTR_NONSTRING() char L274[503]; /* 275..287 */
+    RBIMPL_ATTR_NONSTRING() char L287[473]; /* 288..301 */
+    RBIMPL_ATTR_NONSTRING() char L301[491]; /* 302..313 */
+    RBIMPL_ATTR_NONSTRING() char L313[458]; /* 314..339 */
 } prelude_code25 = {
 #line 1 "zjit.rb"
 ""/* frozen_string_literal: true */
@@ -10239,8 +10251,8 @@ static const struct {
 "  end\n"
 "\n"
 "\n"/* The maximum amount of time `ZJIT` is allowed to spend compiling. */
-"\n"/* When `total_compile_time_ns` goes over `max_compile_time_ns`, `YJIT` */
-"\n"/* pause compilation until `max_compile_time_ns` is raised. */
+"\n"/* When `total_compile_time_ns` goes over `max_compile_time_ns`, `ZJIT` */
+"\n"/* pauses compilation until `max_compile_time_ns` is raised. */
 "\n"/* If set to `0`, there is no limit. */
 "\n"/* This is a best-effort functionality, there are situations in which `ZJIT` may */
 "\n"/* still compile even when paused. */
@@ -10250,7 +10262,7 @@ static const struct {
 "    Primitive.rb_zjit_max_compile_time_ns_get\n"
 "  end\n"
 "\n"
-"\n"/* Set the maximum amount of time YJIT is allowed to spend compiling. */
+"\n"/* Set the maximum amount of time ZJIT is allowed to spend compiling. */
 "  def max_compile_time_ns=(max_compile_time_ns)\n"
 "    Primitive.rb_zjit_max_compile_time_ns_set(max_compile_time_ns)\n"
 ,
@@ -10345,10 +10357,11 @@ static const struct {
 "      :inline_method_count,\n"
 "      :inline_block_optimized_send_count,\n"
 "      :inline_block_count,\n"
+"      :inline_throw_count,\n"
 "      :empty_inline_frame_count,\n"
-"      :non_variadic_cfunc_optimized_send_count,\n"
 ,
 #line 163 "zjit.rb"
+"      :non_variadic_cfunc_optimized_send_count,\n"
 "      :variadic_cfunc_optimized_send_count,\n"
 "      :caller_splat_optimized,\n"
 "    ], buf:, stats:, right_align: true, base: :send_count)\n"
@@ -10360,14 +10373,16 @@ static const struct {
 "      :compiled_iseq_count,\n"
 "      :compiled_side_exit_count,\n"
 "      :failed_iseq_count,\n"
+"      :jit_frame_count,\n"
+"      :jit_frame_iseq_count,\n"
 "\n"
 "      :compile_time_ns,\n"
 "      :compile_side_exit_time_ns,\n"
+,
+#line 180 "zjit.rb"
 "      :compile_side_exit_time_ratio,\n"
 "      :compile_hir_time_ns,\n"
 "      :compile_hir_build_time_ns,\n"
-,
-#line 180 "zjit.rb"
 "      :compile_hir_strength_reduce_time_ns,\n"
 "      :compile_hir_inline_methods_time_ns,\n"
 "      :compile_hir_remove_trivial_block_params_time_ns,\n"
@@ -10375,19 +10390,27 @@ static const struct {
 "      :compile_hir_canonicalize_time_ns,\n"
 "      :compile_hir_fold_constants_time_ns,\n"
 "      :compile_hir_clean_cfg_time_ns,\n"
-"      :compile_hir_remove_redundant_patch_points_time_ns,\n"
+"      :compile_hir_optimize_patch_points_time_ns,\n"
+,
+#line 191 "zjit.rb"
 "      :compile_hir_remove_duplicate_check_interrupts_time_ns,\n"
 "      :compile_hir_eliminate_empty_inline_frames_time_ns,\n"
-,
-#line 190 "zjit.rb"
 "      :compile_hir_eliminate_dead_code_time_ns,\n"
 "      :compile_lir_time_ns,\n"
 "      :profile_time_ns,\n"
 "      :gc_time_ns,\n"
 "      :invalidation_time_ns,\n"
 "\n"
+"      :invalidation_count,\n"
+"      :method_invalidation_count,\n"
+"      :constant_invalidation_count,\n"
+"      :constant_invalidation_kept,\n"
+"      :iseq_cref_rebound_count,\n"
+"\n"
 "      :vm_write_jit_frame_count,\n"
 "      :vm_write_sp_count,\n"
+,
+#line 207 "zjit.rb"
 "      :vm_write_stack_count,\n"
 "      :vm_write_to_parent_iseq_local_count,\n"
 "\n"
@@ -10402,8 +10425,6 @@ static const struct {
 "      :throw_count,\n"
 "\n"
 "      :side_exit_size_bytes,\n"
-,
-#line 212 "zjit.rb"
 "      :side_exit_size_ratio,\n"
 "      :jit_frame_heap_bytes,\n"
 "      :jit_frame_region_bytes,\n"
@@ -10412,6 +10433,8 @@ static const struct {
 "      :total_mem_bytes,\n"
 "      :total_native_stack_bytes,\n"
 "\n"
+,
+#line 229 "zjit.rb"
 "      :side_exit_count,\n"
 "      :total_insn_count,\n"
 "      :vm_insn_count,\n"
@@ -10436,14 +10459,14 @@ static const struct {
 "  end\n"
 "\n"
 "\n"/* Run ZJIT hooks registered by `#with_jit` */
-,
-#line 244 "zjit.rb"
 "  def call_jit_hooks\n"
 "    @jit_hooks.each(&:call)\n"
 "    @jit_hooks.clear\n"
 "  end\n"
 "\n"
 "  def print_counters(keys, buf:, stats:, right_align: false, base: nil)\n"
+,
+#line 259 "zjit.rb"
 "    key_pad = keys.map { |key| key.to_s.sub(/_time_ns\\z/, '_time').size }.max + 1\n"
 "    key_align = '-' unless right_align\n"
 "    value_pad = keys.filter_map { |key| stats[key] }.map { |value| number_with_delimiter(value).size }.max\n"
@@ -10453,8 +10476,6 @@ static const struct {
 "      next unless stats.key?(key)\n"
 "      value = stats[key]\n"
 "      if base && key != base\n"
-,
-#line 259 "zjit.rb"
 "        total = stats[base]\n"
 "        if total.nonzero?\n"
 "          ratio = \" (%4.1f%%)\" % (100.0 * value / total)\n"
@@ -10462,6 +10483,8 @@ static const struct {
 "      end\n"
 "\n"
 "      case key\n"
+,
+#line 275 "zjit.rb"
 "      when :ratio_in_zjit\n"
 "        value = '%0.1f%%' % value\n"
 "      when :guard_type_exit_ratio, :guard_shape_exit_ratio, :side_exit_size_ratio, :compile_side_exit_time_ratio\n"
@@ -10470,13 +10493,13 @@ static const struct {
 "        key = key.to_s.sub(/_time_ns\\z/, '_time')\n"
 "        value = \"#{number_with_delimiter(value / 10**6)}ms\"\n"
 "      else\n"
-,
-#line 274 "zjit.rb"
 "        value = number_with_delimiter(value)\n"
 "      end\n"
 "\n"
 "      buf << \"%#{key_align}*s %*s%s\\n\" % [key_pad, \"#{key}:\", value_pad, value, ratio]\n"
 "    end\n"
+,
+#line 288 "zjit.rb"
 "  end\n"
 "\n"
 "  def print_counters_with_prefix(buf:, stats:, prefix:, prompt:, limit: nil)\n"
@@ -10487,12 +10510,12 @@ static const struct {
 "    total = counters.values.sum\n"
 "\n"
 "    counters = counters.to_a\n"
-,
-#line 289 "zjit.rb"
 "    counters.sort_by! { |_, value| -value }\n"
 "    counters = counters.first(limit) if limit\n"
 "\n"
 "    key_pad = counters.map { |key, _| key.size }.max\n"
+,
+#line 302 "zjit.rb"
 "    value_pad = counters.map { |_, value| number_with_delimiter(value).size }.max\n"
 "\n"
 "    buf << \"Top-#{counters.size} \" if limit\n"
@@ -10500,13 +10523,13 @@ static const struct {
 "    buf << \" (%.1f%% of total #{number_with_delimiter(total)})\" % (100.0 * counters.map(&:last).sum / total) if limit\n"
 "    buf << \":\\n\"\n"
 "    counters.each do |key, value|\n"
-,
-#line 300 "zjit.rb"
 "      buf << \"  %*s: %*s (%4.1f%%)\\n\" % [key_pad, key, value_pad, number_with_delimiter(value), (100.0 * value / total)]\n"
 "    end\n"
 "  end\n"
 "\n"
 "  def number_with_delimiter(number)\n"
+,
+#line 314 "zjit.rb"
 "    s = number.to_s\n"
 "    i = s.index('.') || s.size\n"
 "    s.insert(i -= 3, ',') while i > 3\n"
@@ -10523,8 +10546,6 @@ static const struct {
 "    filename = Primitive.rb_zjit_get_stats_file_path_p\n"
 "    File.open(filename, \"wb\") do |file|\n"
 "      if filename.end_with?(\".json\")\n"
-,
-#line 321 "zjit.rb"
 "        require \"json\"\n"
 "        file.write(JSON.pretty_generate(stats))\n"
 "      else\n"
@@ -10534,7 +10555,7 @@ static const struct {
 "  end\n"
 "\n"
 "end\n"
-#line 10538 "miniprelude.c"
+#line 10559 "miniprelude.c"
 };
 
 COMPILER_WARNING_POP
@@ -10569,7 +10590,7 @@ rb_builtin_find(const char *feature_name, VALUE *name_str, int *start_line)
     if (PRELUDE_MATCH(11)) return PRELUDE_FOUND(11, 1);
     if (PRELUDE_MATCH(12)) return PRELUDE_FOUND(12, 1);
     if (PRELUDE_MATCH(13)) return PRELUDE_FOUND(13, 359);
-    if (PRELUDE_MATCH(14)) return PRELUDE_FOUND(14, 195);
+    if (PRELUDE_MATCH(14)) return PRELUDE_FOUND(14, 199);
     if (PRELUDE_MATCH(15)) return PRELUDE_FOUND(15, 1);
     if (PRELUDE_MATCH(16)) return PRELUDE_FOUND(16, 1);
     if (PRELUDE_MATCH(17)) return PRELUDE_FOUND(17, 423);

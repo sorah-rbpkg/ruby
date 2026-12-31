@@ -114,6 +114,51 @@ class TestGc < Test::Unit::TestCase
     GC.start
   end
 
+  def test_gc_config_disable_major_gc_start_minor_does_not_age
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+
+    assert_separately(%w[-robjspace], __FILE__, __LINE__, <<~RUBY)
+      GC.config(rgengc_allow_full_mark: false)
+      major_count = GC.stat(:major_gc_count)
+
+      obj = Object.new
+      4.times { GC.start(full_mark: false) }
+
+      assert_equal major_count, GC.stat(:major_gc_count)
+      assert_not_include ObjectSpace.dump(obj), '"old":true'
+    RUBY
+  end
+
+  def test_gc_config_disable_major_keeps_need_major_by
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+
+    assert_separately([], __FILE__, __LINE__, <<~RUBY)
+      GC.start
+      GC.config(rgengc_allow_full_mark: false)
+      major_count = GC.stat(:major_gc_count)
+
+      # Grow malloc memory until a major GC is requested (by oldmalloc).
+      keep = []
+      until GC.latest_gc_info(:need_major_by)
+        keep << "x" * (1 << 20)
+        flunk "a major GC was never requested" if keep.size > 512
+        GC.start(full_mark: false)
+      end
+
+      # The request must survive minor GCs: it is how the application learns it has
+      # to run a major GC itself.
+      20.times do
+        GC.start(full_mark: false)
+        assert_not_nil GC.latest_gc_info(:need_major_by)
+        assert_nil GC.latest_gc_info(:major_by)
+      end
+      assert_equal major_count, GC.stat(:major_gc_count)
+
+      GC.start
+      assert_nil GC.latest_gc_info(:need_major_by)
+    RUBY
+  end
+
   def test_gc_config_implementation
     omit unless /darwin|linux/.match(RUBY_PLATFORM)
 
@@ -221,62 +266,6 @@ class TestGc < Test::Unit::TestCase
     end
   end
 
-  def test_transient_malloc_does_not_trigger_oldmalloc_major_gc
-    omit 'default GC only' unless GC.config[:implementation] == 'default'
-    omit 'stress' if GC.stress
-
-    env = {
-      "RUBY_GC_MALLOC_LIMIT" => "4194304",
-      "RUBY_GC_MALLOC_LIMIT_MAX" => "4194304",
-      "RUBY_GC_OLDMALLOC_LIMIT" => "1048576",
-      "RUBY_GC_OLDMALLOC_LIMIT_MAX" => "1048576",
-      "RUBY_GC_HEAP_OLDOBJECT_LIMIT_FACTOR" => "1000",
-    }
-    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
-      GC.start
-      GC::Profiler.enable
-      40.times do
-        500.times { "x" * 4096 }
-        GC.start(full_mark: false)
-      end
-      profile = GC::Profiler.raw_data
-      GC::Profiler.disable
-
-      oldmalloc_majors = profile.count { |row| row[:GC_FLAGS][:major_by] == :oldmalloc }
-      assert_equal 0, oldmalloc_majors
-    RUBY
-  end
-
-  def test_lazy_sweep_malloc_does_not_trigger_oldmalloc_major_gc
-    omit 'default GC only' unless GC.config[:implementation] == 'default'
-    omit 'stress' if GC.stress
-
-    env = {
-      "RUBY_GC_MALLOC_LIMIT" => "4194304",
-      "RUBY_GC_MALLOC_LIMIT_MAX" => "4194304",
-      "RUBY_GC_OLDMALLOC_LIMIT" => "4194304",
-      "RUBY_GC_OLDMALLOC_LIMIT_MAX" => "4194304",
-      "RUBY_GC_HEAP_OLDOBJECT_LIMIT_FACTOR" => "1000",
-    }
-    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
-      sparse = Array.new(100_000) { "y" * 10 }
-      sparse.each_index { |index| sparse[index] = nil if index.odd? }
-      GC.start
-      GC::Profiler.enable
-      20.times do
-        GC.start(full_mark: false, immediate_sweep: false)
-        10.times { "x" * (512 * 1024) }
-      end
-      GC.start(full_mark: false)
-      profile = GC::Profiler.raw_data
-      GC::Profiler.disable
-
-      oldmalloc_majors = profile.count { |row| row[:GC_FLAGS][:major_by] == :oldmalloc }
-      assert_equal 100_000, sparse.length
-      assert_equal 0, oldmalloc_majors
-    RUBY
-  end
-
   def test_retained_malloc_triggers_oldmalloc_major_gc
     omit 'default GC only' unless GC.config[:implementation] == 'default'
     omit 'stress' if GC.stress
@@ -367,6 +356,101 @@ class TestGc < Test::Unit::TestCase
 
       assert_equal [:oldmalloc] * intervals.length, reasons
       assert_operator intervals.drop(1).max, :<=, 4 * 1024 * 1024, intervals.inspect
+    RUBY
+  end
+
+  def test_frees_do_not_delay_the_next_malloc_gc
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    omit 'stress' if GC.stress
+
+    env = {
+      "RUBY_GC_MALLOC_LIMIT" => "16777216",
+      "RUBY_GC_MALLOC_LIMIT_MAX" => "16777216",
+    }
+    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
+      buffers = Array.new(64) { "x" * (1 << 20) }
+      GC.start
+      buffers.each(&:clear)
+      count = GC.count
+      64.times { "y" * (1 << 20) }
+      assert_operator GC.count - count, :>=, 2
+    RUBY
+  end
+
+  def test_unfinished_lazy_sweep_does_not_delay_the_next_malloc_gc
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    omit 'stress' if GC.stress
+    omit 'needs lazy sweep' unless GC::OPTS.include?('GC_ENABLE_LAZY_SWEEP')
+
+    env = {
+      "RUBY_GC_MALLOC_LIMIT" => "16777216",
+      "RUBY_GC_MALLOC_LIMIT_MAX" => "16777216",
+    }
+    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
+      strings = Array.new(20_000) { String.new(capacity: 4096) }
+      kept = strings.each_slice(2).map(&:first)
+      strings = nil
+      GC.start
+      count = GC.count
+      256.times { String.new(capacity: 1 << 20) << "x" }
+      assert_operator GC.count - count, :>=, 12
+      assert_equal 10_000, kept.length
+    RUBY
+  end
+
+  def test_freed_buffers_do_not_count_as_malloc_increase
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    omit 'stress' if GC.stress
+    omit 'needs lazy sweep' unless GC::OPTS.include?('GC_ENABLE_LAZY_SWEEP')
+
+    env = {
+      "RUBY_GC_MALLOC_LIMIT" => "16777216",
+      "RUBY_GC_MALLOC_LIMIT_MAX" => "16777216",
+    }
+    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
+      objects = Array.new(400_000) { Object.new }
+      kept = objects.each_slice(2).map(&:first)
+      objects = nil
+      GC.start
+      GC::Profiler.enable
+      10_000.times do |i|
+        String.new(capacity: 1 << 20).clear
+        50.times { [i] }
+      end
+      malloc_gcs = GC::Profiler.raw_data.count { |row| row[:GC_FLAGS][:gc_by] == :malloc }
+      GC::Profiler.disable
+      assert_equal 0, malloc_gcs
+      assert_equal 200_000, kept.length
+    RUBY
+  end
+
+  def test_frees_during_lazy_sweep_do_not_cancel_later_allocations
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    omit 'stress' if GC.stress
+    omit 'needs lazy sweep' unless GC::OPTS.include?('GC_ENABLE_LAZY_SWEEP')
+
+    env = {
+      "RUBY_GC_MALLOC_LIMIT" => "16777216",
+      "RUBY_GC_MALLOC_LIMIT_MAX" => "16777216",
+    }
+    assert_separately([env, "-W0"], __FILE__, __LINE__, <<~'RUBY', timeout: 60)
+      buffers = Array.new(64) { "x" * (1 << 20) }
+      GC.start
+      kept = []
+      200_000.times { |i| object = Object.new; kept << object if i.even? }
+      count = GC.count
+      1_000_000.times do
+        Object.new
+        break if GC.count != count && GC.latest_gc_info(:state) == :sweeping
+      end
+      assert_equal :sweeping, GC.latest_gc_info(:state)
+
+      buffers.each(&:clear)
+      count = GC.count
+      big = "y" * (48 << 20)
+      assert_operator GC.count - count, :>=, 1
+      assert_equal 48 << 20, big.bytesize
+      assert_equal 100_000, kept.length
     RUBY
   end
 
@@ -495,7 +579,6 @@ class TestGc < Test::Unit::TestCase
       GC.stat(before, process: true)
       GC.enable
 
-      # Only one: it sets need_major_by, and an explicit GC.start re-allows majors.
       GC.start(full_mark: false, immediate_sweep: true)
       after = GC.stat(process: true)
 
@@ -1112,6 +1195,16 @@ class TestGc < Test::Unit::TestCase
 
   def test_gc_stress_at_startup
     assert_in_out_err([{"RUBY_DEBUG"=>"gc_stress"}], '', [], [], '[Bug #15784]', success: true, timeout: 120)
+  end
+
+  def test_gc_stress_with_integer_larger_than_int
+    assert_separately([], <<~RUBY)
+      [1 << 40, -(1 << 40)].each do |flag|
+        GC.stress = flag
+        GC.start
+        GC.stress = false
+      end
+    RUBY
   end
 
   def test_gc_stress_converts_objects_to_true
@@ -1820,6 +1913,29 @@ class TestGc < Test::Unit::TestCase
     RUBY
   end
 
+  def test_global_gc_settling_lazy_sweep_frees_generic_ivars
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    assert_ractor(<<~'RUBY', timeout: 120)
+      port = Ractor::Port.new
+      r = Ractor.new(port) do |port|
+        loop do
+          Array.new(200_000) { |i| s = "str#{i}"; s.instance_variable_set(:@a, i); s }.clear
+          GC.start(immediate_sweep: false, global: false)
+          port << :swept_lazily
+          break if Ractor.receive == :stop
+        end
+      end
+      20.times do |i|
+        port.receive
+        # Settles r's lazy sweep, which frees the strings and empties their pages
+        GC.start
+        GC.start
+        r << (i == 19 ? :stop : :go)
+      end
+      r.join
+    RUBY
+  end
+
   def test_stat_global_gc_counts_in_driver
     omit 'default GC only' unless GC.config[:implementation] == 'default'
     assert_ractor(<<~'RUBY')
@@ -1929,6 +2045,24 @@ class TestGc < Test::Unit::TestCase
       worker << :go
       worker_marked, retained = worker.value
       assert_operator worker_marked, :>=, retained
+    RUBY
+  end
+
+  def test_small_ractor_heap_grows_when_mostly_live
+    omit 'default GC only' unless GC.config[:implementation] == 'default'
+    omit 'stress' if GC.stress
+    assert_ractor(<<~'RUBY')
+      gc_count = Ractor.new do
+        # Fill most of a page, so that few slots are left for the garbage
+        live = Array.new(200) { "a" * 200 }
+        before = GC.count
+        100_000.times { "b" * 200 }
+        live.clear
+        GC.count - before
+      end.value
+
+      # Would be about 2,000 if the heap stayed at one page
+      assert_operator gc_count, :<, 800
     RUBY
   end
 end

@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: weakref 0.1.4 ruby lib
-# default: ./lib/weakref.gemspec 1796694149.000000000
+# default: ./lib/weakref.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "weakref".freeze

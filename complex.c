@@ -26,6 +26,7 @@
 #include "internal/object.h"
 #include "internal/rational.h"
 #include "internal/string.h"
+#include "ruby/ractor.h"
 #include "ruby_assert.h"
 
 #define ZERO INT2FIX(0)
@@ -705,7 +706,7 @@ rb_dbl_complex_new_polar_pi(double abs, double ang)
  * Argument +arg+ is given in radians;
  * see {Polar Coordinates}[rdoc-ref:Complex@Polar+Coordinates]:
  *
- *   Complex.polar(3)        # => (3+0i)
+ *   Complex.polar(3)        # => (3+0.0i)
  *   Complex.polar(3, 2.0)   # => (-1.2484405096414273+2.727892280477045i)
  *   Complex.polar(-3, -2.0) # => (1.2484405096414273+2.727892280477045i)
  *
@@ -1367,7 +1368,7 @@ nucomp_abs2(VALUE self)
  * Returns the argument (angle) for +self+ in radians;
  * see {polar coordinates}[rdoc-ref:Complex@Polar+Coordinates]:
  *
- *   Complex.polar(3, Math::PI/2).arg  # => 1.57079632679489660
+ *   Complex.polar(3, Math::PI/2).arg  # => 1.5707963267948966
  *
  * If +self+ was created with
  * {rectangular coordinates}[rdoc-ref:Complex@Rectangular+Coordinates], the returned value
@@ -2348,13 +2349,13 @@ string_to_c_strict(VALUE self, int raise)
  *   '2@'.to_c.polar  # => [2, 0.0]    # Value before '@': magnitude only.
  *    # Values before and after '@': magnitude and angle.
  *   '2@1'.to_c.polar # => [2.0, 1.0]
- *   "1.0@#{Math::PI/2}".to_c # => (0.0+1i)
- *   "1.0@#{Math::PI}".to_c   # => (-1+0.0i)
+ *   "1.0@#{Math::PI/2}".to_c # => (0.0+1.0i)
+ *   "1.0@#{Math::PI}".to_c   # => (-1.0+0.0i)
  *   # Magnitude not given: defaults to zero.
  *   '@'.to_c.polar   # => [0, 0.0]
  *   '@1'.to_c.polar  # => [0, 0.0]
  *
- *   '1.0@0'.to_c             # => (1+0.0i)
+ *   '1.0@0'.to_c             # => (1.0+0.0i)
  *
  * Note that in all cases, the suffixed character <tt>'i'</tt>
  * may instead be one of <tt>'I'</tt>, <tt>'j'</tt>, <tt>'J'</tt>,
@@ -2815,7 +2816,7 @@ Init_Complex(void)
                     f_complex_new_bang2(rb_cComplex, ZERO, ONE));
 
 #if !USE_FLONUM
-    rb_vm_register_global_object(RFLOAT_0 = DBL2NUM(0.0));
+    rb_vm_register_global_object(RFLOAT_0 = RB_OBJ_SET_SHAREABLE(DBL2NUM(0.0)));
 #endif
 
     rb_provide("complex.so");	/* for backward compatibility */

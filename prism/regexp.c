@@ -1118,8 +1118,8 @@ pm_regexp_parse_hex_escape(pm_regexp_parser_t *parser) {
 }
 
 /**
- * A reference to a group, by its number or its name, as in \k<1>, \k<n>, \g<n>,
- * or the condition of (?(1)a|b).
+ * A reference to a group, by its number or its name, as in `\k<1>`, `\k<n>`,
+ * `\g<n>`, or the condition of (?(1)a|b).
  */
 typedef struct {
     /** The start of the number or name as it is written. */
@@ -1130,7 +1130,7 @@ typedef struct {
 
     /**
      * The number of the group, which is negative when it counts back from the
-     * reference, as in \k<-1>, or 0 when the group is named.
+     * reference, as in `\k<-1>`, or 0 when the group is named.
      */
     int32_t number;
 } pm_regexp_reference_t;
@@ -1982,7 +1982,7 @@ typedef struct {
     /** Where the class is in reading its values and ranges. */
     pm_regexp_class_state_t state;
 
-    /** Whether the last value is a set of characters, like \d. */
+    /** Whether the last value is a set of characters, like `\d`. */
     bool set;
 
     /** The last value, if it is a character. */
@@ -3049,8 +3049,8 @@ static const bool pm_regexp_preprocess_stops[128] = {
  * Read the content from the cursor, checking its escapes and finding the
  * encoding that its characters fix it to. Comments are skipped, both (?#...)
  * and, in extended mode, those from # to the end of the line, except that a
- * character that is not ASCII in a comment fixes a regular expression read in
- * UTF-8 to UTF-8. An invalid character that was lexed is an error of its own,
+ * character that is not ASCII in a comment still fixes the encoding. An invalid
+ * character that was lexed is an error of its own,
  * reported where it was lexed, so it is skipped a byte at a time; one in
  * content that was not lexed is an error here.
  *
@@ -3175,8 +3175,9 @@ pm_regexp_preprocess_scan(pm_regexp_preprocessor_t *preprocessor, const uint8_t 
                     pm_regexp_preprocess_replace(preprocessor, cursor - 1);
 
                     while (cursor < end && *cursor != '\n') {
-                        if (*cursor >= 0x80 && preprocessor->fixed_encoding == NULL && encoding == PM_ENCODING_UTF_8_ENTRY) {
-                            preprocessor->fixed_encoding = encoding;
+                        if (*cursor >= 0x80 && !pm_regexp_preprocess_fix_encoding(preprocessor, encoding)) {
+                            PM_REGEXP_PREPROCESS_ERROR(preprocessor->regexp, "non ASCII character in UTF-8 regexp");
+                            return false;
                         }
                         cursor++;
                     }
@@ -3210,12 +3211,7 @@ pm_regexp_preprocess_scan(pm_regexp_preprocessor_t *preprocessor, const uint8_t 
                         if (byte == ')') {
                             closed = true;
                         } else if (byte == '\\' || byte >= 0x80) {
-                            if (byte >= 0x80) {
-                                if (preprocessor->fixed_encoding == NULL && encoding == PM_ENCODING_UTF_8_ENTRY) {
-                                    preprocessor->fixed_encoding = encoding;
-                                }
-                                cursor--;
-                            }
+                            if (byte >= 0x80) cursor--;
 
                             /* A backslash skips the character after it, so
                              * that it does not close the comment. */
@@ -3223,6 +3219,11 @@ pm_regexp_preprocess_scan(pm_regexp_preprocessor_t *preprocessor, const uint8_t 
                                 size_t width = pm_encoding_char_width(encoding, cursor, end - cursor);
                                 if (width == 0 && preprocessor->regexp->unlexed) {
                                     PM_REGEXP_PREPROCESS_ERROR(preprocessor->regexp, "invalid multibyte character");
+                                    return false;
+                                }
+
+                                if (*cursor >= 0x80 && !pm_regexp_preprocess_fix_encoding(preprocessor, encoding)) {
+                                    PM_REGEXP_PREPROCESS_ERROR(preprocessor->regexp, "non ASCII character in UTF-8 regexp");
                                     return false;
                                 }
 
@@ -3812,7 +3813,7 @@ pm_regexp_parse_interpolated(pm_parser_t *parser, pm_interpolated_regular_expres
 
     /* A heredoc can split a regexp into several literal tokens. Those can
      * still introduce locals, unlike a regexp with actual interpolation. */
-    bool match_receiver = true;
+    const pm_node_t *match_receiver = PM_NODE_FLAG_P(node, PM_REGULAR_EXPRESSION_FLAGS_CONTAINS_INTERPOLATION) ? NULL : (const pm_node_t *) node;
 
     /* Each part that does not match the option is its own error, so the
      * option is checked against every part, even after an error. */
@@ -3827,8 +3828,6 @@ pm_regexp_parse_interpolated(pm_parser_t *parser, pm_interpolated_regular_expres
         uint32_t first = index;
         if (PM_NODE_TYPE_P(parts->nodes[first], PM_STRING_NODE)) {
             while (index + 1 < parts->size && PM_NODE_TYPE_P(parts->nodes[index + 1], PM_STRING_NODE)) index++;
-        } else {
-            match_receiver = false;
         }
 
         pm_regexp_part_t part;
@@ -3866,7 +3865,7 @@ pm_regexp_parse_interpolated(pm_parser_t *parser, pm_interpolated_regular_expres
              * as a whole with its options. */
             part.regexp.flags = flags;
             part.regexp.location = node->base.location;
-            pm_regexp_validate(&part.regexp, NULL, 0, match_receiver ? (const pm_node_t *) node : NULL);
+            pm_regexp_validate(&part.regexp, NULL, 0, match_receiver);
             pm_regexp_part_cleanup(&part);
             return;
         } else {
@@ -3901,7 +3900,7 @@ pm_regexp_parse_interpolated(pm_parser_t *parser, pm_interpolated_regular_expres
                 .unlexed = false
             };
 
-            pm_regexp_validate(&regexp, NULL, 0, match_receiver ? (const pm_node_t *) node : NULL);
+            pm_regexp_validate(&regexp, NULL, 0, match_receiver);
         }
     }
 

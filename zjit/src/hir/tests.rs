@@ -113,7 +113,7 @@ mod snapshot_tests {
     }
 
     #[test]
-    fn test_remove_redundant_patch_points() {
+    fn test_optimize_patch_points() {
         eval("
             def test = 1 + 2 + 3
             test
@@ -134,14 +134,61 @@ mod snapshot_tests {
         bb3(v6:BasicObject):
           v8:Any = Snapshot FrameState { pc: 0x1000, stack: [], locals: [] }
           PatchPoint NoTracePoint, v8
-          v10:Fixnum[1] = Const Value(1)
-          v12:Fixnum[2] = Const Value(2)
-          v13:Any = Snapshot FrameState { pc: 0x1008, stack: [v10, v12], locals: [] }
-          PatchPoint MethodRedefined(Integer@0x1010, +@0x1018, cme:0x1020), v13
+          PatchPoint MethodRedefined(Integer@0x1008, +@0x1010, cme:0x1018), v8
           v35:Fixnum[6] = Const Value(6)
-          v21:Any = Snapshot FrameState { pc: 0x1048, stack: [v35], locals: [] }
+          v21:Any = Snapshot FrameState { pc: 0x1040, stack: [v35], locals: [] }
           CheckInterrupts
           Return v35
+        ");
+    }
+
+    #[test]
+    fn test_keep_patch_point_after_allocation() {
+        eval("
+            def test(a) = [a.length, [a].length]
+            test([1])
+            test([1])
+        ");
+        assert_snapshot!(optimized_hir_string("test"), @"
+        fn test@<compiled>:2:
+        bb0():
+          Entries bb1, bb2
+        bb1():
+          EntryPoint interpreter
+          v1:BasicObject = LoadSelf
+          v2:CPtr = LoadSP
+          v3:BasicObject = LoadField v2, :a@0x1000
+          Jump bb3(v1, v3)
+        bb2():
+          EntryPoint JIT(0)
+          v6:BasicObject = LoadArg :self@0
+          v7:BasicObject = LoadArg :a@1
+          Jump bb3(v6, v7)
+        bb3(v9:BasicObject, v10:BasicObject):
+          v12:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [a=v10] }
+          PatchPoint NoTracePoint, v12
+          PatchPoint NoSingletonClass(Array@0x1010), v12
+          PatchPoint MethodRedefined(Array@0x1010, length@0x1018, cme:0x1020), v12
+          PatchPoint NoEPEscape(test), v12
+          v14:Any = Snapshot FrameState { pc: 0x1048, stack: [v10], locals: [a=v10] }
+          v37:ArrayExact = GuardType v10, ArrayExact recompile
+          v38:CInt64 = ArrayLength v37
+          v39:Fixnum = BoxFixnum v38
+          v20:Any = Snapshot FrameState { pc: 0x1050, stack: [v39, v37], locals: [a=v37] }
+          v21:ArrayExact = NewArray v37
+          v22:Any = Snapshot FrameState { pc: 0x1058, stack: [v39, v21], locals: [a=v37] }
+          PatchPoint NoTracePoint, v22
+          PatchPoint NoSingletonClass(Array@0x1010), v22
+          PatchPoint MethodRedefined(Array@0x1010, length@0x1018, cme:0x1020), v22
+          PatchPoint NoEPEscape(test), v22
+          v44:CInt64 = ArrayLength v21
+          v45:Fixnum = BoxFixnum v44
+          v27:Any = Snapshot FrameState { pc: 0x1060, stack: [v39, v45], locals: [a=v37] }
+          v28:ArrayExact = NewArray v39, v45
+          v29:Any = Snapshot FrameState { pc: 0x1068, stack: [v28], locals: [a=v37] }
+          PatchPoint NoTracePoint, v29
+          CheckInterrupts
+          Return v28
         ");
     }
 
@@ -202,20 +249,22 @@ mod snapshot_tests {
         bb3(v6:BasicObject):
           v8:Any = Snapshot FrameState { pc: 0x1000, stack: [], locals: [] }
           PatchPoint NoTracePoint, v8
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1008, foo@0x1010, cme:0x1018), v8
           v11:Fixnum[3] = Const Value(3)
           v13:Fixnum[1] = Const Value(1)
           v15:Fixnum[2] = Const Value(2)
-          v16:Any = Snapshot FrameState { pc: 0x1008, stack: [v6, v11, v13, v15], locals: [] }
-          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, foo@0x1018, cme:0x1020), v16
+          v16:Any = Snapshot FrameState { pc: 0x1040, stack: [v6, v11, v13, v15], locals: [] }
           v24:ObjectSubclass[class_exact:#<Class:#<Object>>] = GuardType v6, ObjectSubclass[class_exact:#<Class:#<Object>>] recompile
           v25:Fixnum[0] = Const Value(0)
-          v26:Any = Snapshot FrameState { pc: 0x1008, stack: [v24, v13, v15, v11, v25], locals: [] }
-          v28:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [] }
+          v26:Any = Snapshot FrameState { pc: 0x1040, stack: [v24, v13, v15, v11, v25], locals: [] }
+          v28:Any = Snapshot FrameState { pc: 0x1040, stack: [], locals: [] }
           PushInlineFrame :foo, v24 (0x1048), num_args=4
           v39:Any = Snapshot FrameState { pc: 0x1068, stack: [v13, v15, v11], locals: [a=v13, b=v15, c=v11, ID(0)=v25], caller: v28 }
           v40:ArrayExact = NewArray v13, v15, v11
+          v41:Any = Snapshot FrameState { pc: 0x1070, stack: [v40], locals: [a=v13, b=v15, c=v11, ID(0)=v25], caller: v28 }
+          PatchPoint NoTracePoint, v41
           PopInlineFrame
-          v18:Any = Snapshot FrameState { pc: 0x1070, stack: [v40], locals: [] }
+          v18:Any = Snapshot FrameState { pc: 0x1078, stack: [v40], locals: [] }
           CheckInterrupts
           Return v40
         ");
@@ -244,19 +293,21 @@ mod snapshot_tests {
         bb3(v6:BasicObject):
           v8:Any = Snapshot FrameState { pc: 0x1000, stack: [], locals: [] }
           PatchPoint NoTracePoint, v8
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1008, foo@0x1010, cme:0x1018), v8
           v11:Fixnum[1] = Const Value(1)
           v13:Fixnum[2] = Const Value(2)
-          v14:Any = Snapshot FrameState { pc: 0x1008, stack: [v6, v11, v13], locals: [] }
-          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, foo@0x1018, cme:0x1020), v14
+          v14:Any = Snapshot FrameState { pc: 0x1040, stack: [v6, v11, v13], locals: [] }
           v22:ObjectSubclass[class_exact:#<Class:#<Object>>] = GuardType v6, ObjectSubclass[class_exact:#<Class:#<Object>>] recompile
           v23:Fixnum[0] = Const Value(0)
-          v24:Any = Snapshot FrameState { pc: 0x1008, stack: [v22, v11, v13, v23], locals: [] }
-          v26:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [] }
+          v24:Any = Snapshot FrameState { pc: 0x1040, stack: [v22, v11, v13, v23], locals: [] }
+          v26:Any = Snapshot FrameState { pc: 0x1040, stack: [], locals: [] }
           PushInlineFrame :foo, v22 (0x1048), num_args=3
           v35:Any = Snapshot FrameState { pc: 0x1068, stack: [v11, v13], locals: [a=v11, b=v13, ID(0)=v23], caller: v26 }
           v36:ArrayExact = NewArray v11, v13
+          v37:Any = Snapshot FrameState { pc: 0x1070, stack: [v36], locals: [a=v11, b=v13, ID(0)=v23], caller: v26 }
+          PatchPoint NoTracePoint, v37
           PopInlineFrame
-          v16:Any = Snapshot FrameState { pc: 0x1070, stack: [v36], locals: [] }
+          v16:Any = Snapshot FrameState { pc: 0x1078, stack: [v36], locals: [] }
           CheckInterrupts
           Return v36
         ");
@@ -285,6 +336,7 @@ mod snapshot_tests {
         bb3(v6:BasicObject):
           v8:Any = Snapshot FrameState { pc: 0x1000, stack: [], locals: [] }
           PatchPoint NoTracePoint, v8
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1008, foo@0x1010, cme:0x1018), v8
           v11:Fixnum[5] = Const Value(5)
           v13:Fixnum[6] = Const Value(6)
           v15:Fixnum[4] = Const Value(4)
@@ -293,17 +345,18 @@ mod snapshot_tests {
           v21:Fixnum[2] = Const Value(2)
           v23:Fixnum[7] = Const Value(7)
           v25:Fixnum[8] = Const Value(8)
-          v26:Any = Snapshot FrameState { pc: 0x1008, stack: [v6, v11, v13, v15, v17, v19, v21, v23, v25], locals: [] }
-          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, foo@0x1018, cme:0x1020), v26
+          v26:Any = Snapshot FrameState { pc: 0x1040, stack: [v6, v11, v13, v15, v17, v19, v21, v23, v25], locals: [] }
           v34:ObjectSubclass[class_exact:#<Class:#<Object>>] = GuardType v6, ObjectSubclass[class_exact:#<Class:#<Object>>] recompile
           v35:Fixnum[0] = Const Value(0)
-          v36:Any = Snapshot FrameState { pc: 0x1008, stack: [v34, v11, v13, v19, v21, v17, v15, v23, v25, v35], locals: [] }
-          v38:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [] }
+          v36:Any = Snapshot FrameState { pc: 0x1040, stack: [v34, v11, v13, v19, v21, v17, v15, v23, v25, v35], locals: [] }
+          v38:Any = Snapshot FrameState { pc: 0x1040, stack: [], locals: [] }
           PushInlineFrame :foo, v34 (0x1048), num_args=9
           v59:Any = Snapshot FrameState { pc: 0x1068, stack: [v19, v21, v17, v15, v11, v13, v23, v25], locals: [five=v11, six=v13, a=v19, b=v21, c=v17, d=v15, e=v23, f=v25, ID(0)=v35], caller: v38 }
           v60:ArrayExact = NewArray v19, v21, v17, v15, v11, v13, v23, v25
+          v61:Any = Snapshot FrameState { pc: 0x1070, stack: [v60], locals: [five=v11, six=v13, a=v19, b=v21, c=v17, d=v15, e=v23, f=v25, ID(0)=v35], caller: v38 }
+          PatchPoint NoTracePoint, v61
           PopInlineFrame
-          v28:Any = Snapshot FrameState { pc: 0x1070, stack: [v60], locals: [] }
+          v28:Any = Snapshot FrameState { pc: 0x1078, stack: [v60], locals: [] }
           CheckInterrupts
           Return v60
         ");
@@ -356,6 +409,145 @@ mod snapshot_tests {
           PatchPoint NoTracePoint, v28
           CheckInterrupts
           Return v17
+        ");
+    }
+
+    #[test]
+    fn test_hoisted_patch_point_adopts_inline_frame_exit_state() {
+        eval("
+            def inner_reply(h) = h
+            def leaf(h) = inner_reply(h)
+            def test(x, y) = [:prefix, leaf(a: x, b: y)]
+            test(1, 2); test(1, 2)
+        ");
+        // Building the keyword hash ends the PatchPoint span, so `leaf`'s PushInlineFrame starts
+        // the next one. The PatchPoints hoisted out of the inlined frames adopt the inline frame's
+        // `exit_state` (i.e., the Snapshot of the original inline caller). Any later Snapshot would
+        // be wrong because the interpreter has to redo the send with its original arguments.
+        assert_snapshot!(optimized_hir_string("test"), @"
+        fn test@<compiled>:4:
+        bb0():
+          Entries bb1, bb2
+        bb1():
+          EntryPoint interpreter
+          v1:BasicObject = LoadSelf
+          v2:CPtr = LoadSP
+          v3:BasicObject = LoadField v2, :x@0x1000
+          v4:BasicObject = LoadField v2, :y@0x1001
+          Jump bb3(v1, v3, v4)
+        bb2():
+          EntryPoint JIT(0)
+          v7:BasicObject = LoadArg :self@0
+          v8:BasicObject = LoadArg :x@1
+          v9:BasicObject = LoadArg :y@2
+          Jump bb3(v7, v8, v9)
+        bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
+          v15:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [x=v12, y=v13] }
+          PatchPoint NoTracePoint, v15
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, leaf@0x1018, cme:0x1020), v15
+          v17:StaticSymbol[:prefix] = Const Value(VALUE(0x1048))
+          v21:Any = Snapshot FrameState { pc: 0x1050, stack: [v17, v11, v12, v13], locals: [x=v12, y=v13] }
+          v33:ObjectSubclass[class_exact:#<Class:#<Object>>] = GuardType v11, ObjectSubclass[class_exact:#<Class:#<Object>>] recompile
+          v34:StaticSymbol[:a] = Const Value(VALUE(0x1058))
+          v35:StaticSymbol[:b] = Const Value(VALUE(0x1060))
+          v36:HashExact = NewHash v34: v12, v35: v13
+          PatchPoint NoTracePoint, v21
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, inner_reply@0x1068, cme:0x1070), v21
+          PatchPoint NoEPEscape(leaf), v21
+          PatchPoint NoEPEscape(test), v21
+          v25:Any = Snapshot FrameState { pc: 0x1098, stack: [v17, v36], locals: [x=v12, y=v13] }
+          v26:ArrayExact = NewArray v17, v36
+          v27:Any = Snapshot FrameState { pc: 0x10a0, stack: [v26], locals: [x=v12, y=v13] }
+          PatchPoint NoTracePoint, v27
+          CheckInterrupts
+          Return v26
+        ");
+    }
+
+    #[test]
+    fn test_hoisted_patch_point_moves_above_skipped_code() {
+        eval("
+            FLAG = :old
+            @increments = 0
+
+            def set_flag(value)
+              Object.send(:remove_const, :FLAG)
+              Object.const_set(:FLAG, value)
+            end
+
+            def test(value)
+              set_flag(value)
+              @increments += 1
+              FLAG
+            end
+
+            test(:old); test(:old)
+        ");
+        // `set_flag` is inlined, and its call to `const_set` ends the PatchPoint span, so the next
+        // one starts right after that call. `FLAG`'s PatchPoint is hoisted there from just before
+        // the read of `FLAG`, which puts it ahead of the StoreField for `@increments += 1`. The
+        // codegen test `test_hoisted_patch_point_exit_runs_skipped_code_once` runs a method of
+        // this shape and only exercises an exit that skips over compiled code if the PatchPoint
+        // is placed this way.
+        assert_snapshot!(optimized_hir_string("test"), @"
+        fn test@<compiled>:11:
+        bb0():
+          Entries bb1, bb2
+        bb1():
+          EntryPoint interpreter
+          v1:BasicObject = LoadSelf
+          v2:CPtr = LoadSP
+          v3:BasicObject = LoadField v2, :value@0x1000
+          Jump bb3(v1, v3)
+        bb2():
+          EntryPoint JIT(0)
+          v6:BasicObject = LoadArg :self@0
+          v7:BasicObject = LoadArg :value@1
+          Jump bb3(v6, v7)
+        bb3(v9:BasicObject, v10:BasicObject):
+          v12:Any = Snapshot FrameState { pc: 0x1008, stack: [], locals: [value=v10] }
+          PatchPoint NoTracePoint, v12
+          PatchPoint MethodRedefined(#<Class:#<Object>>@0x1010, set_flag@0x1018, cme:0x1020), v12
+          PatchPoint StableConstantNames(0x1048, Object), v12
+          PatchPoint NoEPEscape(set_flag), v12
+          v15:Any = Snapshot FrameState { pc: 0x1050, stack: [v9, v10], locals: [value=v10] }
+          v56:ObjectSubclass[class_exact:#<Class:#<Object>>] = GuardType v9, ObjectSubclass[class_exact:#<Class:#<Object>>] recompile
+          v62:Any = Snapshot FrameState { pc: 0x1050, stack: [], locals: [value=v10] }
+          PushInlineFrame :set_flag, v56 (0x1058), num_args=1
+          v69:ClassSubclass[Object@0x1078] = Const Value(VALUE(0x1078))
+          v73:StaticSymbol[:remove_const] = Const Value(VALUE(0x1080))
+          v75:StaticSymbol[:FLAG] = Const Value(VALUE(0x1088))
+          v76:Any = Snapshot FrameState { pc: 0x1090, stack: [v69, v73, v75], locals: [value=v10], caller: v62 }
+          v77:BasicObject = Send v69, :send, v73, v75 # SendFallbackReason: Send: unsupported optimized method type Send
+          v78:Any = Snapshot FrameState { pc: 0x1098, stack: [v77], locals: [value=v10], caller: v62 }
+          PatchPoint NoEPEscape(set_flag), v78
+          PatchPoint NoTracePoint, v78
+          PatchPoint StableConstantNames(0x1048, Object), v78
+          PatchPoint MethodRedefined(#<Class:Object>@0x10a0, const_set@0x10a8, cme:0x10b0), v78
+          v84:ClassSubclass[Object@0x1078] = Const Value(VALUE(0x1078))
+          v88:StaticSymbol[:FLAG] = Const Value(VALUE(0x1088))
+          v90:Any = Snapshot FrameState { pc: 0x10d8, stack: [v84, v88, v10], locals: [value=v10], caller: v62 }
+          v104:BasicObject = CCallWithFrame v84, :Module#const_set@0x10e0, v88, v10
+          v92:Any = Snapshot FrameState { pc: 0x10e8, stack: [v104], locals: [value=v10], caller: v62 }
+          PatchPoint NoEPEscape(set_flag), v92
+          PatchPoint NoTracePoint, v92
+          PatchPoint NoEPEscape(test), v92
+          PatchPoint MethodRedefined(Integer@0x10f0, +@0x10f8, cme:0x1100), v92
+          PatchPoint StableConstantNames(0x1128, FLAG), v92
+          PopInlineFrame
+          v20:Any = Snapshot FrameState { pc: 0x1130, stack: [], locals: [value=v10] }
+          v23:CShape = LoadField v56, :shape_id@0x1138
+          v24:CShape[0x1139] = GuardBitEquals v23, CShape(0x1139) recompile
+          v25:BasicObject = LoadField v56, :@increments@0x113a
+          v29:Fixnum[1] = Const Value(1)
+          v30:Any = Snapshot FrameState { pc: 0x1140, stack: [v25, v29], locals: [value=v10] }
+          v60:Fixnum = GuardType v25, Fixnum recompile
+          v61:Fixnum = FixnumAdd v60, v29
+          StoreField v56, :@increments@0x113a, v61
+          v47:StaticSymbol[:old] = Const Value(VALUE(0x1148))
+          v50:Any = Snapshot FrameState { pc: 0x1150, stack: [v47], locals: [value=v10] }
+          CheckInterrupts
+          Return v47
         ");
     }
 }
@@ -539,18 +731,17 @@ pub(crate) mod hir_build_tests {
           PatchPoint NoEPEscape(test)
           v23:BasicObject = CheckMatch v10, v19, CASE
           PatchPoint NoEPEscape(test)
-          v27:CBool = Test v23
-          v28:Truthy = RefineType v23, Truthy
-          CondBranch v27, bb4(v9, v10, v14, v10), bb5()
-        bb4(v40:BasicObject, v41:BasicObject, v42:NilClass, v43:BasicObject):
-          v48:Fixnum[1] = Const Value(1)
+          v27:Truthy = RefineType v23, Truthy
+          CondBranchTest v23, bb4(v9, v10, v14, v10), bb5()
+        bb4(v39:BasicObject, v40:BasicObject, v41:NilClass, v42:BasicObject):
+          v47:Fixnum[1] = Const Value(1)
           CheckInterrupts
-          Return v48
+          Return v47
         bb5():
-          v30:Falsy = RefineType v23, Falsy
-          v35:Fixnum[2] = Const Value(2)
+          v29:Falsy = RefineType v23, Falsy
+          v34:Fixnum[2] = Const Value(2)
           CheckInterrupts
-          Return v35
+          Return v34
         ");
     }
 
@@ -586,18 +777,17 @@ pub(crate) mod hir_build_tests {
           v17:ArrayExact = ArrayDup v16
           v19:BasicObject = CheckMatch v10, v17, CASE|ARRAY
           PatchPoint NoEPEscape(test)
-          v23:CBool = Test v19
-          v24:Truthy = RefineType v19, Truthy
-          CondBranch v23, bb4(v9, v10, v10), bb5()
-        bb4(v35:BasicObject, v36:BasicObject, v37:BasicObject):
-          v42:Fixnum[1] = Const Value(1)
+          v23:Truthy = RefineType v19, Truthy
+          CondBranchTest v19, bb4(v9, v10, v10), bb5()
+        bb4(v34:BasicObject, v35:BasicObject, v36:BasicObject):
+          v41:Fixnum[1] = Const Value(1)
           CheckInterrupts
-          Return v42
+          Return v41
         bb5():
-          v26:Falsy = RefineType v19, Falsy
-          v30:Fixnum[2] = Const Value(2)
+          v25:Falsy = RefineType v19, Falsy
+          v29:Fixnum[2] = Const Value(2)
           CheckInterrupts
-          Return v30
+          Return v29
         ");
     }
 
@@ -630,18 +820,17 @@ pub(crate) mod hir_build_tests {
           v12:ArrayExact[VALUE(0x1000)] = Const Value(VALUE(0x1000))
           v13:ArrayExact = ArrayDup v12
           v15:BasicObject = CheckMatch v10, v13, WHEN|ARRAY
-          v17:CBool = Test v15
-          v18:Truthy = RefineType v15, Truthy
-          CondBranch v17, bb4(v6), bb5()
-        bb4(v28:BasicObject):
-          v32:Fixnum[1] = Const Value(1)
+          v17:Truthy = RefineType v15, Truthy
+          CondBranchTest v15, bb4(v6), bb5()
+        bb4(v27:BasicObject):
+          v31:Fixnum[1] = Const Value(1)
           CheckInterrupts
-          Return v32
+          Return v31
         bb5():
-          v20:Falsy = RefineType v15, Falsy
-          v23:Fixnum[2] = Const Value(2)
+          v19:Falsy = RefineType v15, Falsy
+          v22:Fixnum[2] = Const Value(2)
           CheckInterrupts
-          Return v23
+          Return v22
         ");
     }
 
@@ -1547,18 +1736,17 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v4)
         bb3(v6:BasicObject):
           v10:TrueClass|NilClass = DefinedIvar v6, :@foo
-          v12:CBool = Test v10
-          v13:NilClass = RefineType v10, Falsy
-          CondBranch v12, bb5(), bb4(v6)
+          v12:NilClass = RefineType v10, Falsy
+          CondBranchTest v10, bb5(), bb4(v6)
         bb5():
-          v15:TrueClass = RefineType v10, Truthy
-          v18:Fixnum[3] = Const Value(3)
+          v14:TrueClass = RefineType v10, Truthy
+          v17:Fixnum[3] = Const Value(3)
           CheckInterrupts
-          Return v18
-        bb4(v23:BasicObject):
-          v27:Fixnum[4] = Const Value(4)
+          Return v17
+        bb4(v22:BasicObject):
+          v26:Fixnum[4] = Const Value(4)
           CheckInterrupts
-          Return v27
+          Return v26
         ");
     }
 
@@ -1664,18 +1852,17 @@ pub(crate) mod hir_build_tests {
           v7:BasicObject = LoadArg :cond@1
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
-          v15:CBool = Test v10
-          v16:Falsy = RefineType v10, Falsy
-          CondBranch v15, bb5(), bb4(v9, v16)
+          v15:Falsy = RefineType v10, Falsy
+          CondBranchTest v10, bb5(), bb4(v9, v15)
         bb5():
-          v18:Truthy = RefineType v10, Truthy
-          v21:Fixnum[3] = Const Value(3)
+          v17:Truthy = RefineType v10, Truthy
+          v20:Fixnum[3] = Const Value(3)
           CheckInterrupts
-          Return v21
-        bb4(v26:BasicObject, v27:Falsy):
-          v31:Fixnum[4] = Const Value(4)
+          Return v20
+        bb4(v25:BasicObject, v26:Falsy):
+          v30:Fixnum[4] = Const Value(4)
           CheckInterrupts
-          Return v31
+          Return v30
         ");
     }
 
@@ -1707,19 +1894,18 @@ pub(crate) mod hir_build_tests {
           v9:NilClass = Const Value(nil)
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:NilClass):
-          v18:CBool = Test v12
-          v19:Falsy = RefineType v12, Falsy
-          CondBranch v18, bb6(), bb4(v11, v19, v13)
+          v18:Falsy = RefineType v12, Falsy
+          CondBranchTest v12, bb6(), bb4(v11, v18, v13)
         bb6():
-          v21:Truthy = RefineType v12, Truthy
-          v24:Fixnum[3] = Const Value(3)
-          Jump bb5(v11, v21, v24)
-        bb4(v28:BasicObject, v29:Falsy, v30:NilClass):
-          v34:Fixnum[4] = Const Value(4)
-          Jump bb5(v28, v29, v34)
-        bb5(v37:BasicObject, v38:BasicObject, v39:Fixnum):
+          v20:Truthy = RefineType v12, Truthy
+          v23:Fixnum[3] = Const Value(3)
+          Jump bb5(v11, v20, v23)
+        bb4(v27:BasicObject, v28:Falsy, v29:NilClass):
+          v33:Fixnum[4] = Const Value(4)
+          Jump bb5(v27, v28, v33)
+        bb5(v36:BasicObject, v37:BasicObject, v38:Fixnum):
           CheckInterrupts
-          Return v39
+          Return v38
         ");
     }
 
@@ -1747,6 +1933,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :+, v13 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1776,6 +1963,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :-, v13 # SendFallbackReason: Uncategorized(opt_minus)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1805,6 +1993,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :*, v13 # SendFallbackReason: Uncategorized(opt_mult)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1894,6 +2083,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :==, v13 # SendFallbackReason: Uncategorized(opt_eq)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1923,6 +2113,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :!=, v13 # SendFallbackReason: Uncategorized(opt_neq)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1952,6 +2143,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :<, v13 # SendFallbackReason: Uncategorized(opt_lt)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -1981,6 +2173,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :<=, v13 # SendFallbackReason: Uncategorized(opt_le)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -2010,6 +2203,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :>, v13 # SendFallbackReason: Uncategorized(opt_gt)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -2041,20 +2235,19 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:NilClass):
           v17:Fixnum[1] = Const Value(1)
-          v22:CBool = Test v12
-          v23:Falsy = RefineType v12, Falsy
-          CondBranch v22, bb5(), bb4(v11, v23, v17)
+          v22:Falsy = RefineType v12, Falsy
+          CondBranchTest v12, bb5(), bb4(v11, v22, v17)
         bb5():
-          v25:Truthy = RefineType v12, Truthy
-          v28:BasicObject = Send v11, :binding # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v24:Truthy = RefineType v12, Truthy
+          v27:BasicObject = Send v11, :binding # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          v32:StaticSymbol[:y] = Const Value(VALUE(0x1008))
-          v35:BasicObject = Send v28, :local_variable_set, v32, v25 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v31:StaticSymbol[:y] = Const Value(VALUE(0x1008))
+          v34:BasicObject = Send v27, :local_variable_set, v31, v24 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          Jump bb4(v11, v25, v17)
-        bb4(v40:BasicObject, v41:BasicObject, v42:Fixnum[1]):
+          Jump bb4(v11, v24, v17)
+        bb4(v39:BasicObject, v40:BasicObject, v41:Fixnum[1]):
           CheckInterrupts
-          Return v42
+          Return v41
         ");
     }
 
@@ -2084,17 +2277,16 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:NilClass):
           v17:Fixnum[1] = Const Value(1)
-          v22:CBool = Test v12
-          v23:Falsy = RefineType v12, Falsy
-          CondBranch v22, bb5(), bb4(v11, v23, v17)
+          v22:Falsy = RefineType v12, Falsy
+          CondBranchTest v12, bb5(), bb4(v11, v22, v17)
         bb5():
-          v25:Truthy = RefineType v12, Truthy
-          v29:BasicObject = Send v11, :eval, v25 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v24:Truthy = RefineType v12, Truthy
+          v28:BasicObject = Send v11, :eval, v24 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          Jump bb4(v11, v25, v17)
-        bb4(v34:BasicObject, v35:BasicObject, v36:Fixnum[1]):
+          Jump bb4(v11, v24, v17)
+        bb4(v33:BasicObject, v34:BasicObject, v35:Fixnum[1]):
           CheckInterrupts
-          Return v36
+          Return v35
         ");
     }
 
@@ -2128,23 +2320,22 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:NilClass):
           v17:Fixnum[1] = Const Value(1)
-          v22:CBool = Test v12
-          v23:Falsy = RefineType v12, Falsy
-          CondBranch v22, bb6(), bb4(v11, v23, v17)
+          v22:Falsy = RefineType v12, Falsy
+          CondBranchTest v12, bb6(), bb4(v11, v22, v17)
         bb6():
-          v25:Truthy = RefineType v12, Truthy
-          v30:BasicObject = Send v11, :eval, v25 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v24:Truthy = RefineType v12, Truthy
+          v29:BasicObject = Send v11, :eval, v24 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          Jump bb5(v11, v25, v17)
-        bb4(v36:BasicObject, v37:Falsy, v38:Fixnum[1]):
-          v43:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v44:StringExact = StringCopy v43
-          v46:BasicObject = Send v36, :eval, v44 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          Jump bb5(v11, v24, v17)
+        bb4(v35:BasicObject, v36:Falsy, v37:Fixnum[1]):
+          v42:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v43:StringExact = StringCopy v42
+          v45:BasicObject = Send v35, :eval, v43 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          Jump bb5(v36, v37, v38)
-        bb5(v51:BasicObject, v52:BasicObject, v53:Fixnum[1]):
+          Jump bb5(v35, v36, v37)
+        bb5(v50:BasicObject, v51:BasicObject, v52:Fixnum[1]):
           CheckInterrupts
-          Return v53
+          Return v52
         ");
     }
 
@@ -2183,19 +2374,21 @@ pub(crate) mod hir_build_tests {
         bb5(v25:BasicObject, v26:BasicObject, v27:BasicObject):
           v31:Fixnum[0] = Const Value(0)
           v34:BasicObject = Send v27, :>, v31 # SendFallbackReason: Uncategorized(opt_gt)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
-          v37:CBool = Test v34
-          v38:Truthy = RefineType v34, Truthy
-          CondBranch v37, bb4(v25, v26, v27), bb6()
-        bb4(v50:BasicObject, v51:BasicObject, v52:BasicObject):
-          v57:Fixnum[1] = Const Value(1)
-          v60:BasicObject = Send v51, :+, v57 # SendFallbackReason: Uncategorized(opt_plus)
-          v65:Fixnum[1] = Const Value(1)
-          v68:BasicObject = Send v52, :-, v65 # SendFallbackReason: Uncategorized(opt_minus)
-          Jump bb5(v50, v60, v68)
+          v39:Truthy = RefineType v34, Truthy
+          CondBranchTest v34, bb4(v25, v26, v27), bb6()
+        bb4(v51:BasicObject, v52:BasicObject, v53:BasicObject):
+          v58:Fixnum[1] = Const Value(1)
+          v61:BasicObject = Send v52, :+, v58 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
+          v68:Fixnum[1] = Const Value(1)
+          v71:BasicObject = Send v53, :-, v68 # SendFallbackReason: Uncategorized(opt_minus)
+          PatchPoint NoEPEscape(test)
+          Jump bb5(v51, v61, v71)
         bb6():
-          v40:Falsy = RefineType v34, Falsy
-          v42:NilClass = Const Value(nil)
+          v41:Falsy = RefineType v34, Falsy
+          v43:NilClass = Const Value(nil)
           CheckInterrupts
           Return v26
         ");
@@ -2225,6 +2418,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :>=, v13 # SendFallbackReason: Uncategorized(opt_ge)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -2256,18 +2450,17 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v5, v6)
         bb3(v8:BasicObject, v9:NilClass):
           v13:TrueClass = Const Value(true)
-          v18:CBool[true] = Test v13
-          v19 = RefineType v13, Falsy
-          CondBranch v18, bb5(), bb4(v8, v19)
+          v18 = RefineType v13, Falsy
+          CondBranchTest v13, bb5(), bb4(v8, v18)
         bb5():
-          v21:TrueClass = RefineType v13, Truthy
-          v24:Fixnum[3] = Const Value(3)
+          v20:TrueClass = RefineType v13, Truthy
+          v23:Fixnum[3] = Const Value(3)
           CheckInterrupts
-          Return v24
-        bb4(v29, v30):
-          v34 = Const Value(4)
+          Return v23
+        bb4(v28, v29):
+          v33 = Const Value(4)
           CheckInterrupts
-          Return v34
+          Return v33
         ");
     }
 
@@ -2371,6 +2564,7 @@ pub(crate) mod hir_build_tests {
           v30:BasicObject = LoadField v29, :a@0x1000
           PatchPoint NoEPEscape(test)
           v39:BasicObject = Send v30, :+, v20 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v39
         ");
@@ -2592,8 +2786,8 @@ pub(crate) mod hir_build_tests {
         ");
         assert_contains_opcode("test", YARVINSN_send);
         // `a` is assigned only from a block nested inside the block argument, but the
-        // outer block's outer_variables table still records that write (the compiler
-        // aggregates writes up the nesting chain), so `a` is reloaded while the
+        // outer block's outer variables still include that write (the scan
+        // looks into nested blocks), so `a` is reloaded while the
         // untouched `b` keeps its SSA value.
         assert_snapshot!(hir_string("test"), @"
         fn test@<compiled>:4:
@@ -2619,6 +2813,7 @@ pub(crate) mod hir_build_tests {
           v30:BasicObject = LoadField v29, :a@0x1000
           PatchPoint NoEPEscape(test)
           v39:BasicObject = Send v30, :+, v20 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v39
         ");
@@ -2983,6 +3178,7 @@ pub(crate) mod hir_build_tests {
           PatchPoint NoEPEscape(test)
           v20:Fixnum[1] = Const Value(1)
           v23:BasicObject = Send v16, :+, v20 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v23
         ");
@@ -3465,15 +3661,16 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_HASH)
-          v33:Fixnum = ArrayHash v16, v17
           PatchPoint NoEPEscape(test)
-          v40:ArrayExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v41:ArrayExact = ArrayDup v40
-          v43:BasicObject = Send v15, :puts, v41 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_HASH)
+          v35:Fixnum = ArrayHash v16, v17
+          PatchPoint NoEPEscape(test)
+          v42:ArrayExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v43:ArrayExact = ArrayDup v42
+          v45:BasicObject = Send v15, :puts, v43 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v33
+          Return v35
         ");
     }
 
@@ -3511,6 +3708,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           SideExit PatchPoint(BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_HASH))
         ");
     }
@@ -3547,17 +3745,18 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          v32:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v33:StringExact = StringCopy v32
-          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_PACK)
-          v36:String = ArrayPackBuffer v16, v17, fmt: v33
           PatchPoint NoEPEscape(test)
-          v43:ArrayExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
-          v44:ArrayExact = ArrayDup v43
-          v46:BasicObject = Send v15, :puts, v44 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v34:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v35:StringExact = StringCopy v34
+          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_PACK)
+          v38:String = ArrayPackBuffer v16, v17, fmt: v35
+          PatchPoint NoEPEscape(test)
+          v45:ArrayExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
+          v46:ArrayExact = ArrayDup v45
+          v48:BasicObject = Send v15, :puts, v46 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v36
+          Return v38
         ");
     }
 
@@ -3596,8 +3795,9 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          v32:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v33:StringExact = StringCopy v32
+          PatchPoint NoEPEscape(test)
+          v34:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v35:StringExact = StringCopy v34
           SideExit PatchPoint(BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_PACK))
         ");
     }
@@ -3634,15 +3834,16 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          v30:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v31:StringExact = StringCopy v30
-          v37:StringExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
-          v38:StringExact = StringCopy v37
+          PatchPoint NoEPEscape(test)
+          v32:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v33:StringExact = StringCopy v32
+          v39:StringExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
+          v40:StringExact = StringCopy v39
           PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_PACK)
-          v42:String = ArrayPackBuffer v16, v17, fmt: v38, buf: v31
+          v44:String = ArrayPackBuffer v16, v17, fmt: v40, buf: v33
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v31
+          Return v33
         ");
     }
 
@@ -3681,10 +3882,11 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          v30:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v31:StringExact = StringCopy v30
-          v37:StringExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
-          v38:StringExact = StringCopy v37
+          PatchPoint NoEPEscape(test)
+          v32:StringExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v33:StringExact = StringCopy v32
+          v39:StringExact[VALUE(0x1010)] = Const Value(VALUE(0x1010))
+          v40:StringExact = StringCopy v39
           SideExit PatchPoint(BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_PACK))
         ");
     }
@@ -3721,15 +3923,16 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
-          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_INCLUDE_P)
-          v34:BoolExact = ArrayInclude v16, v17 | v17
           PatchPoint NoEPEscape(test)
-          v41:ArrayExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
-          v42:ArrayExact = ArrayDup v41
-          v44:BasicObject = Send v15, :puts, v42 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          PatchPoint BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_INCLUDE_P)
+          v36:BoolExact = ArrayInclude v16, v17 | v17
+          PatchPoint NoEPEscape(test)
+          v43:ArrayExact[VALUE(0x1008)] = Const Value(VALUE(0x1008))
+          v44:ArrayExact = ArrayDup v43
+          v46:BasicObject = Send v15, :puts, v44 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v34
+          Return v36
         ");
     }
 
@@ -3772,6 +3975,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v9, v10, v11, v12, v13)
         bb3(v15:BasicObject, v16:BasicObject, v17:BasicObject, v18:NilClass, v19:NilClass):
           v26:BasicObject = Send v16, :+, v17 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
           SideExit PatchPoint(BOPRedefined(ARRAY_REDEFINED_OP_FLAG, BOP_INCLUDE_P))
         ");
     }
@@ -3862,6 +4066,7 @@ pub(crate) mod hir_build_tests {
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v19:ArrayExact = NewArray v12, v13
           v22:BasicObject = Send v19, :length # SendFallbackReason: Uncategorized(opt_length)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v22
         ");
@@ -3891,6 +4096,7 @@ pub(crate) mod hir_build_tests {
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v19:ArrayExact = NewArray v12, v13
           v22:BasicObject = Send v19, :size # SendFallbackReason: Uncategorized(opt_size)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v22
         ");
@@ -5009,6 +5215,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
           v16:BasicObject = Send v10, :empty? # SendFallbackReason: Uncategorized(opt_empty_p)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v16
         ");
@@ -5035,6 +5242,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
           v16:BasicObject = Send v10, :succ # SendFallbackReason: Uncategorized(opt_succ)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v16
         ");
@@ -5063,6 +5271,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :&, v13 # SendFallbackReason: Uncategorized(opt_and)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -5091,6 +5300,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v20:BasicObject = Send v12, :|, v13 # SendFallbackReason: Uncategorized(opt_or)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v20
         ");
@@ -5117,6 +5327,7 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
           v16:BasicObject = Send v10, :! # SendFallbackReason: Uncategorized(opt_not)
+          PatchPoint NoEPEscape(test)
           CheckInterrupts
           Return v16
         ");
@@ -5300,25 +5511,24 @@ pub(crate) mod hir_build_tests {
           v7:BasicObject = LoadArg :x@1
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
-          v15:CBool = Test v10
-          v16:Falsy = RefineType v10, Falsy
-          CondBranch v15, bb6(), bb4(v9, v16)
+          v15:Falsy = RefineType v10, Falsy
+          CondBranchTest v10, bb6(), bb4(v9, v15)
         bb6():
-          v18:Truthy = RefineType v10, Truthy
-          v23:NilClass = Const Value(nil)
-          CondBranchHasType v18, NilClass, bb5(v9, v23, v23), bb7()
+          v17:Truthy = RefineType v10, Truthy
+          v22:NilClass = Const Value(nil)
+          CondBranchHasType v17, NilClass, bb5(v9, v22, v22), bb7()
         bb7():
-          v25:Truthy = RefineType v18, NotNil
-          v27:BasicObject = Send v25, :itself # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v24:Truthy = RefineType v17, NotNil
+          v26:BasicObject = Send v24, :itself # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v27
-        bb4(v34:BasicObject, v35:Falsy):
-          v39:Fixnum[4] = Const Value(4)
-          Jump bb5(v34, v35, v39)
-        bb5(v41:BasicObject, v42:Falsy, v43:Fixnum[4]):
+          Return v26
+        bb4(v33:BasicObject, v34:Falsy):
+          v38:Fixnum[4] = Const Value(4)
+          Jump bb5(v33, v34, v38)
+        bb5(v40:BasicObject, v41:Falsy, v42:Fixnum[4]):
           CheckInterrupts
-          Return v43
+          Return v42
         ");
     }
 
@@ -5355,36 +5565,33 @@ pub(crate) mod hir_build_tests {
           v7:BasicObject = LoadArg :x@1
           Jump bb3(v6, v7)
         bb3(v9:BasicObject, v10:BasicObject):
-          v15:CBool = Test v10
-          v16:Falsy = RefineType v10, Falsy
-          CondBranch v15, bb7(), bb6(v9, v16)
+          v15:Falsy = RefineType v10, Falsy
+          CondBranchTest v10, bb7(), bb6(v9, v15)
         bb7():
-          v18:Truthy = RefineType v10, Truthy
-          v22:CBool[true] = Test v18
-          v23 = RefineType v18, Falsy
-          CondBranch v22, bb8(), bb5(v9, v23)
+          v17:Truthy = RefineType v10, Truthy
+          v21 = RefineType v17, Falsy
+          CondBranchTest v17, bb8(), bb5(v9, v21)
         bb8():
-          v25:Truthy = RefineType v18, Truthy
-          v29:CBool[true] = Test v25
-          v30 = RefineType v25, Falsy
-          CondBranch v29, bb9(), bb4(v9, v30)
+          v23:Truthy = RefineType v17, Truthy
+          v27 = RefineType v23, Falsy
+          CondBranchTest v23, bb9(), bb4(v9, v27)
         bb9():
-          v32:Truthy = RefineType v25, Truthy
-          v35:Fixnum[3] = Const Value(3)
+          v29:Truthy = RefineType v23, Truthy
+          v32:Fixnum[3] = Const Value(3)
           CheckInterrupts
-          Return v35
-        bb4(v60, v61):
-          v65 = Const Value(4)
+          Return v32
+        bb4(v57, v58):
+          v62 = Const Value(4)
           CheckInterrupts
-          Return v65
-        bb5(v50, v51):
-          v55 = Const Value(5)
+          Return v62
+        bb5(v47, v48):
+          v52 = Const Value(5)
           CheckInterrupts
-          Return v55
-        bb6(v40:BasicObject, v41:Falsy):
-          v45:Fixnum[6] = Const Value(6)
+          Return v52
+        bb6(v37:BasicObject, v38:Falsy):
+          v42:Fixnum[6] = Const Value(6)
           CheckInterrupts
-          Return v45
+          Return v42
         ");
     }
 
@@ -5525,90 +5732,100 @@ pub(crate) mod hir_build_tests {
           v15:NilClass = Const Value(nil)
           Jump bb3(v10, v11, v12, v13, v14, v15)
         bb3(v17:BasicObject, v18:BasicObject, v19:BasicObject, v20:BasicObject, v21:BasicObject, v22:NilClass):
-          v26:CPtr = LoadSP
-          StoreField v26, :name@0x1000, v18
-          StoreField v26, :encoding@0x1001, v19
-          StoreField v26, :<empty>@0x1002, v20
-          StoreField v26, :block@0x1003, v21
-          StoreField v26, :dir@0x1004, v22
-          v33:BasicObject = InvokeBuiltin dir_s_open, v17, v18, v19
-          PatchPoint NoEPEscape(open)
-          v41:CPtr = GetEP 0
-          v42:CUInt64 = LoadField v41, :VM_ENV_DATA_INDEX_FLAGS@0x1005
-          v43:CBool = IsBlockParamModified v42
-          CondBranch v43, bb6(), bb7()
+          v29:CPtr = GetEP 0
+          v30:CUInt64 = LoadField v29, :VM_ENV_DATA_INDEX_FLAGS@0x1004
+          v31:CBool = IsBlockParamModified v30
+          CondBranch v31, bb5(), bb6()
+        bb5():
+          v33:BasicObject = LoadField v29, :block@0x1005
+          Jump bb7(v33)
         bb6():
-          v45:BasicObject = LoadField v41, :block@0x1004
-          Jump bb8(v45, v45)
-        bb7():
-          v47:CInt64 = LoadField v41, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
-          v48:CInt64[1] = Const CInt64(1)
-          v49:CInt64 = IntAnd v47, v48
-          v50:CBool = IsBitEqual v49, v48
-          CondBranch v50, bb9(), bb10()
+          v35:BasicObject = GetBlockParam :block, l0, EP@4
+          Jump bb7(v35)
+        bb7(v28:BasicObject):
+          v38:CPtr = LoadSP
+          StoreField v38, :name@0x1000, v18
+          StoreField v38, :encoding@0x1001, v19
+          StoreField v38, :<empty>@0x1002, v20
+          StoreField v38, :block@0x1003, v28
+          StoreField v38, :dir@0x1005, v22
+          v45:BasicObject = InvokeBuiltin dir_s_open, v17, v18, v19, v28
+          PatchPoint NoEPEscape(open)
+          v53:CPtr = GetEP 0
+          v54:CUInt64 = LoadField v53, :VM_ENV_DATA_INDEX_FLAGS@0x1004
+          v55:CBool = IsBlockParamModified v54
+          CondBranch v55, bb9(), bb10()
         bb9():
-          v52:ObjectSubclass[BlockParamProxy] = Const Value(VALUE(0x1008))
-          Jump bb8(v52, v21)
+          v57:BasicObject = LoadField v53, :block@0x1005
+          Jump bb11(v57, v57)
         bb10():
-          v54:CInt64[0] = Const CInt64(0)
-          v55:CBool = IsBitEqual v47, v54
-          CondBranch v55, bb11(), bb12()
-        bb11():
-          v57:NilClass = Const Value(nil)
-          Jump bb8(v57, v21)
+          v59:CInt64 = LoadField v53, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
+          v60:CInt64[1] = Const CInt64(1)
+          v61:CInt64 = IntAnd v59, v60
+          v62:CBool = IsBitEqual v61, v60
+          CondBranch v62, bb12(), bb13()
         bb12():
-          v59:CInt64[255] = Const CInt64(255)
-          v60:CInt64 = IntAnd v47, v59
-          v61:CInt64[12] = Const CInt64(12)
-          v62:CBool = IsBitEqual v60, v61
-          CondBranch v62, bb13(), bb14()
-        bb14():
-          v64:CUInt64 = LoadField v47, :RBASIC_FLAGS@0x1005
-          v65:CUInt64[31] = Const CUInt64(31)
-          v66:CInt64 = IntAnd v64, v65
-          v67:CUInt64[20] = Const CUInt64(20)
-          v68:CBool = IsBitEqual v66, v67
-          CondBranch v68, bb13(), bb15()
+          v64:ObjectSubclass[BlockParamProxy] = Const Value(VALUE(0x1008))
+          Jump bb11(v64, v28)
         bb13():
-          v70:BasicObject = SymToProc :block, l0, EP@4
-          Jump bb8(v70, v70)
+          v66:CInt64[0] = Const CInt64(0)
+          v67:CBool = IsBitEqual v59, v66
+          CondBranch v67, bb14(), bb15()
+        bb14():
+          v69:NilClass = Const Value(nil)
+          Jump bb11(v69, v28)
         bb15():
-          v72:BasicObject = LoadField v41, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
-          Jump bb8(v72, v21)
-        bb8(v39:BasicObject, v40:BasicObject):
-          v75:CBool = Test v39
-          v76:Falsy = RefineType v39, Falsy
-          CondBranch v75, bb16(), bb4(v17, v18, v19, v20, v40, v33)
+          v71:CInt64[255] = Const CInt64(255)
+          v72:CInt64 = IntAnd v59, v71
+          v73:CInt64[12] = Const CInt64(12)
+          v74:CBool = IsBitEqual v72, v73
+          CondBranch v74, bb16(), bb17()
+        bb17():
+          v76:CUInt64 = LoadField v59, :RBASIC_FLAGS@0x1004
+          v77:CUInt64[31] = Const CUInt64(31)
+          v78:CInt64 = IntAnd v76, v77
+          v79:CUInt64[20] = Const CUInt64(20)
+          v80:CBool = IsBitEqual v78, v79
+          CondBranch v80, bb16(), bb18()
         bb16():
-          v78:Truthy = RefineType v39, Truthy
-          v82:CPtr = GetEP 0
-          v83:CInt64 = LoadField v82, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
-          v84:CInt64[3] = Const CInt64(3)
-          v85:CInt64 = IntAnd v83, v84
-          v86:CInt64[3] = Const CInt64(3)
-          v87:CBool = IsBitEqual v85, v86
-          CondBranch v87, bb18(), bb19()
+          v82:BasicObject = SymToProc :block, l0, EP@4
+          Jump bb11(v82, v82)
         bb18():
-          v90:BasicObject = InvokeBlockIfunc v83, v33
-          Jump bb17(v90)
+          v84:BasicObject = LoadField v53, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
+          Jump bb11(v84, v28)
+        bb11(v51:BasicObject, v52:BasicObject):
+          v87:Falsy = RefineType v51, Falsy
+          CondBranchTest v51, bb19(), bb4(v17, v18, v19, v20, v52, v45)
         bb19():
-          v92:BasicObject = InvokeBlock v33 # SendFallbackReason: InvokeBlock: not yet specialized
-          Jump bb17(v92)
-        bb17(v88:BasicObject):
+          v89:Truthy = RefineType v51, Truthy
+          v93:CPtr = GetEP 0
+          v94:CInt64 = LoadField v93, :VM_ENV_DATA_INDEX_SPECVAL@0x1006
+          v95:CInt64[3] = Const CInt64(3)
+          v96:CInt64 = IntAnd v94, v95
+          v97:CInt64[3] = Const CInt64(3)
+          v98:CBool = IsBitEqual v96, v97
+          CondBranch v98, bb21(), bb22()
+        bb21():
+          v101:BasicObject = InvokeBlockIfunc v94, v45
+          Jump bb20(v101)
+        bb22():
+          v103:BasicObject = InvokeBlock v45 # SendFallbackReason: InvokeBlock: not yet specialized
+          Jump bb20(v103)
+        bb20(v99:BasicObject):
           PatchPoint NoEPEscape(open)
-          v98:CPtr = LoadSP
-          StoreField v98, :name@0x1000, v18
-          StoreField v98, :encoding@0x1001, v19
-          StoreField v98, :<empty>@0x1002, v20
-          StoreField v98, :block@0x1003, v40
-          StoreField v98, :dir@0x1004, v33
-          v105:BasicObject = InvokeBuiltin dir_s_close, v17, v33
+          v109:CPtr = LoadSP
+          StoreField v109, :name@0x1000, v18
+          StoreField v109, :encoding@0x1001, v19
+          StoreField v109, :<empty>@0x1002, v20
+          StoreField v109, :block@0x1003, v52
+          StoreField v109, :dir@0x1005, v45
+          v116:BasicObject = InvokeBuiltin dir_s_close, v17, v45
           PatchPoint NoEPEscape(open)
           CheckInterrupts
-          Return v88
-        bb4(v113:BasicObject, v114:BasicObject, v115:BasicObject, v116:BasicObject, v117:BasicObject, v118:BasicObject):
+          Return v99
+        bb4(v124:BasicObject, v125:BasicObject, v126:BasicObject, v127:BasicObject, v128:BasicObject, v129:BasicObject):
           CheckInterrupts
-          Return v118
+          Return v129
         ");
     }
 
@@ -5748,19 +5965,18 @@ pub(crate) mod hir_build_tests {
           v19:Fixnum[1] = Const Value(1)
           v22:BasicObject = Send v10, :[], v17, v19 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          v27:CBool = Test v22
-          v28:Truthy = RefineType v22, Truthy
-          CondBranch v27, bb4(v9, v10, v14, v10, v17, v19, v28), bb5()
-        bb4(v44:BasicObject, v45:BasicObject, v46:NilClass, v47:BasicObject, v48:Fixnum[0], v49:Fixnum[1], v50:Truthy):
+          v27:Truthy = RefineType v22, Truthy
+          CondBranchTest v22, bb4(v9, v10, v14, v10, v17, v19, v27), bb5()
+        bb4(v43:BasicObject, v44:BasicObject, v45:NilClass, v46:BasicObject, v47:Fixnum[0], v48:Fixnum[1], v49:Truthy):
           CheckInterrupts
-          Return v50
+          Return v49
         bb5():
-          v30:Falsy = RefineType v22, Falsy
-          v33:Fixnum[2] = Const Value(2)
-          v36:BasicObject = Send v10, :[]=, v17, v19, v33 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v29:Falsy = RefineType v22, Falsy
+          v32:Fixnum[2] = Const Value(2)
+          v35:BasicObject = Send v10, :[]=, v17, v19, v32 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
           CheckInterrupts
-          Return v33
+          Return v32
         ");
     }
 
@@ -6096,6 +6312,35 @@ pub(crate) mod hir_build_tests {
         bb3(v6:BasicObject):
           v12:Fixnum[2] = Const Value(2)
           Throw TAG_BREAK, v12
+        ");
+    }
+
+    #[test]
+    fn throw_return_in_method_rescue() {
+        eval("
+            def test(x)
+              return x
+            rescue StandardError
+              :rescued
+            end
+        ");
+        assert_contains_opcode("test", YARVINSN_throw);
+        assert_snapshot!(hir_string("test"), @"
+        fn test@<compiled>:3:
+        bb1():
+          EntryPoint interpreter
+          v1:BasicObject = LoadSelf
+          v2:CPtr = LoadSP
+          v3:BasicObject = LoadField v2, :x@0x1000
+          Jump bb3(v1, v3)
+        bb2():
+          EntryPoint JIT(0)
+          v6:BasicObject = LoadArg :self@0
+          v7:BasicObject = LoadArg :x@1
+          Jump bb3(v6, v7)
+        bb3(v9:BasicObject, v10:BasicObject):
+          CheckInterrupts
+          Return v10
         ");
     }
 
@@ -6455,18 +6700,18 @@ pub(crate) mod hir_build_tests {
           Jump bb3(v7, v8, v9)
         bb3(v11:BasicObject, v12:BasicObject, v13:BasicObject):
           v16:BoolExact = FixnumBitCheck v13, 0
-          v18:CBool = Test v16
-          v19:TrueClass = RefineType v16, Truthy
-          CondBranch v18, bb4(v11, v12, v13), bb5()
+          v18:TrueClass = RefineType v16, Truthy
+          CondBranchTest v16, bb4(v11, v12, v13), bb5()
         bb5():
-          v21:FalseClass = RefineType v16, Falsy
-          v23:Fixnum[1] = Const Value(1)
-          v25:Fixnum[1] = Const Value(1)
-          v28:BasicObject = Send v23, :+, v25 # SendFallbackReason: Uncategorized(opt_plus)
-          Jump bb4(v11, v28, v13)
-        bb4(v31:BasicObject, v32:BasicObject, v33:BasicObject):
+          v20:FalseClass = RefineType v16, Falsy
+          v22:Fixnum[1] = Const Value(1)
+          v24:Fixnum[1] = Const Value(1)
+          v27:BasicObject = Send v22, :+, v24 # SendFallbackReason: Uncategorized(opt_plus)
+          PatchPoint NoEPEscape(test)
+          Jump bb4(v11, v27, v13)
+        bb4(v32:BasicObject, v33:BasicObject, v34:BasicObject):
           CheckInterrupts
-          Return v32
+          Return v33
         ");
     }
 
@@ -6583,62 +6828,60 @@ pub(crate) mod hir_build_tests {
         bb3(v8:BasicObject, v9:NilClass):
           v13:NilClass = Const Value(nil)
           v15:TrueClass|NilClass = Defined yield, v13
-          v17:CBool = Test v15
-          v18:NilClass = RefineType v15, Falsy
-          CondBranch v17, bb9(), bb4(v8, v9)
+          v17:NilClass = RefineType v15, Falsy
+          CondBranchTest v15, bb9(), bb4(v8, v9)
         bb9():
-          v20:TrueClass = RefineType v15, Truthy
+          v19:TrueClass = RefineType v15, Truthy
           Jump bb6(v8, v9)
-        bb6(v35:BasicObject, v36:NilClass):
-          v40:Fixnum[0] = Const Value(0)
-          Jump bb8(v35, v40)
-        bb8(v53:BasicObject, v54:Fixnum):
-          v57:Array = RefineType v53, Array
-          v58:CInt64 = ArrayLength v57
-          v59:Fixnum = BoxFixnum v58
-          v60:BoolExact = FixnumGe v54, v59
+        bb6(v34:BasicObject, v35:NilClass):
+          v39:Fixnum[0] = Const Value(0)
+          Jump bb8(v34, v39)
+        bb8(v52:BasicObject, v53:Fixnum):
+          v56:Array = RefineType v52, Array
+          v57:CInt64 = ArrayLength v56
+          v58:Fixnum = BoxFixnum v57
+          v59:BoolExact = FixnumGe v53, v58
           PatchPoint NoEPEscape(each)
-          v64:CBool = Test v60
-          v65:FalseClass = RefineType v60, Falsy
-          CondBranch v64, bb11(), bb7(v53, v54)
+          v63:FalseClass = RefineType v59, Falsy
+          CondBranchTest v59, bb11(), bb7(v52, v53)
         bb11():
-          v67:TrueClass = RefineType v60, Truthy
-          v69:NilClass = Const Value(nil)
+          v65:TrueClass = RefineType v59, Truthy
+          v67:NilClass = Const Value(nil)
           CheckInterrupts
-          Return v53
-        bb7(v77:BasicObject, v78:Fixnum):
-          v82:Array = RefineType v77, Array
-          v83:CInt64 = UnboxFixnum v78
-          v84:BasicObject = ArrayAref v82, v83
+          Return v52
+        bb7(v75:BasicObject, v76:Fixnum):
+          v80:Array = RefineType v75, Array
+          v81:CInt64 = UnboxFixnum v76
+          v82:BasicObject = ArrayAref v80, v81
           PatchPoint NoEPEscape(each)
-          v88:CPtr = GetEP 0
-          v89:CInt64 = LoadField v88, :VM_ENV_DATA_INDEX_SPECVAL@0x1000
+          v86:CPtr = GetEP 0
+          v87:CInt64 = LoadField v86, :VM_ENV_DATA_INDEX_SPECVAL@0x1000
+          v88:CInt64[3] = Const CInt64(3)
+          v89:CInt64 = IntAnd v87, v88
           v90:CInt64[3] = Const CInt64(3)
-          v91:CInt64 = IntAnd v89, v90
-          v92:CInt64[3] = Const CInt64(3)
-          v93:CBool = IsBitEqual v91, v92
-          CondBranch v93, bb13(), bb14()
+          v91:CBool = IsBitEqual v89, v90
+          CondBranch v91, bb13(), bb14()
         bb13():
-          v96:BasicObject = InvokeBlockIfunc v89, v84
-          Jump bb12(v96)
+          v94:BasicObject = InvokeBlockIfunc v87, v82
+          Jump bb12(v94)
         bb14():
-          v98:BasicObject = InvokeBlock v84 # SendFallbackReason: InvokeBlock: not yet specialized
-          Jump bb12(v98)
-        bb12(v94:BasicObject):
+          v96:BasicObject = InvokeBlock v82 # SendFallbackReason: InvokeBlock: not yet specialized
+          Jump bb12(v96)
+        bb12(v92:BasicObject):
           PatchPoint NoEPEscape(each)
-          v105:Fixnum[1] = Const Value(1)
-          v106:Fixnum = FixnumAdd v78, v105
+          v103:Fixnum[1] = Const Value(1)
+          v104:Fixnum = FixnumAdd v76, v103
           PatchPoint NoEPEscape(each)
-          Jump bb8(v77, v106)
-        bb4(v23:BasicObject, v24:NilClass):
-          v28:CPtr = LoadSP
-          StoreField v28, :i@0x1001, v24
-          v31:BasicObject = InvokeBuiltin <inline_expr>, v23
+          Jump bb8(v75, v104)
+        bb4(v22:BasicObject, v23:NilClass):
+          v27:CPtr = LoadSP
+          StoreField v27, :i@0x1001, v23
+          v30:BasicObject = InvokeBuiltin <inline_expr>, v22
           PatchPoint NoEPEscape(each)
-          Jump bb5(v23, v24, v31)
-        bb5(v45:BasicObject, v46:NilClass, v47:BasicObject):
+          Jump bb5(v22, v23, v30)
+        bb5(v44:BasicObject, v45:NilClass, v46:BasicObject):
           CheckInterrupts
-          Return v47
+          Return v46
         ");
     }
 
@@ -6657,13 +6900,13 @@ pub(crate) mod hir_build_tests {
         fn test@<compiled>:5:
         bb1():
           EntryPoint interpreter
-          v1:BasicObject = LoadSelf
+          v1:HeapBasicObject = LoadSelf
           Jump bb3(v1)
         bb2():
           EntryPoint JIT(0)
-          v4:BasicObject = LoadArg :self@0
+          v4:HeapBasicObject = LoadArg :self@0
           Jump bb3(v4)
-        bb3(v6:BasicObject):
+        bb3(v6:HeapBasicObject):
           v10:BasicObject = GetConstantPath 0x1000
           v12:BasicObject = Send v10, :induce_side_exit! # SendFallbackReason: Uncategorized(opt_send_without_block)
           v16:BasicObject = GetConstantPath 0x1010
@@ -6940,30 +7183,28 @@ pub(crate) mod hir_build_tests {
           v17:Fixnum[1] = Const Value(1)
           v20:BasicObject = Send v17, :===, v10 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          v24:CBool = Test v20
-          v25:Truthy = RefineType v20, Truthy
-          CondBranch v24, bb4(v9, v10, v10), bb6()
-        bb4(v48:BasicObject, v49:BasicObject, v50:BasicObject):
-          v55:StaticSymbol[:one] = Const Value(VALUE(0x1008))
+          v24:Truthy = RefineType v20, Truthy
+          CondBranchTest v20, bb4(v9, v10, v10), bb6()
+        bb4(v46:BasicObject, v47:BasicObject, v48:BasicObject):
+          v53:StaticSymbol[:one] = Const Value(VALUE(0x1008))
           CheckInterrupts
-          Return v55
+          Return v53
         bb6():
-          v27:Falsy = RefineType v20, Falsy
-          v29:Fixnum[2] = Const Value(2)
-          v32:BasicObject = Send v29, :===, v10 # SendFallbackReason: Uncategorized(opt_send_without_block)
+          v26:Falsy = RefineType v20, Falsy
+          v28:Fixnum[2] = Const Value(2)
+          v31:BasicObject = Send v28, :===, v10 # SendFallbackReason: Uncategorized(opt_send_without_block)
           PatchPoint NoEPEscape(test)
-          v36:CBool = Test v32
-          v37:Truthy = RefineType v32, Truthy
-          CondBranch v36, bb5(v9, v10, v10), bb7()
-        bb5(v60:BasicObject, v61:BasicObject, v62:BasicObject):
-          v67:StaticSymbol[:two] = Const Value(VALUE(0x1010))
+          v35:Truthy = RefineType v31, Truthy
+          CondBranchTest v31, bb5(v9, v10, v10), bb7()
+        bb5(v58:BasicObject, v59:BasicObject, v60:BasicObject):
+          v65:StaticSymbol[:two] = Const Value(VALUE(0x1010))
           CheckInterrupts
-          Return v67
+          Return v65
         bb7():
-          v39:Falsy = RefineType v32, Falsy
-          v43:StaticSymbol[:other] = Const Value(VALUE(0x1018))
+          v37:Falsy = RefineType v31, Falsy
+          v41:StaticSymbol[:other] = Const Value(VALUE(0x1018))
           CheckInterrupts
-          Return v43
+          Return v41
         ");
     }
 }

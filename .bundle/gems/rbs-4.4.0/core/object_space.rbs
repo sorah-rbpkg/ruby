@@ -1,0 +1,214 @@
+# <!-- rdoc-file=gc.c -->
+# The ObjectSpace module contains a number of routines that interact with the
+# garbage collection facility and allow you to traverse all living objects with
+# an iterator.
+#
+# ObjectSpace also provides support for object finalizers, procs that will be
+# called after a specific object was destroyed by garbage collection.  See the
+# documentation for <code>ObjectSpace.define_finalizer</code> for important
+# information on how to use this method correctly.
+#
+#     a = "A"
+#     b = "B"
+#
+#     ObjectSpace.define_finalizer(a, proc {|id| puts "Finalizer one on #{id}" })
+#     ObjectSpace.define_finalizer(b, proc {|id| puts "Finalizer two on #{id}" })
+#
+#     a = nil
+#     b = nil
+#
+# <em>produces:</em>
+#
+#     Finalizer two on 537763470
+#     Finalizer one on 537763480
+#
+%a{annotate:rdoc:source:from=gc.c}
+module ObjectSpace
+  # <!--
+  #   rdoc-file=gc.c
+  #   - ObjectSpace.count_objects(result_hash = {}) -> hash
+  # -->
+  # Counts the number of objects, grouped by type.
+  #
+  # It returns a hash that looks like:
+  #
+  #     {
+  #       TOTAL: 10000,
+  #       FREE: 3011,
+  #       T_OBJECT: 6,
+  #       T_CLASS: 404,
+  #       # ...
+  #     }
+  #
+  # The contents of the returned hash are implementation specific and may be
+  # changed in future versions without notice.
+  #
+  # The keys starting with <code>:T_</code> are live objects of a particular type.
+  # For example, <code>:T_ARRAY</code> is the number of arrays.
+  #
+  # The key <code>:FREE</code> is the number of object slots which are empty.
+  #
+  # The key <code>:TOTAL</code> is the total number of slots (which is the sum of
+  # all of the other values).
+  #
+  # If the optional argument `result_hash` is given, it is overwritten and
+  # returned. This is intended to avoid the probe effect.
+  #
+  #     h = {}
+  #     ObjectSpace.count_objects(h)
+  #     puts h
+  #     # => { TOTAL: 10000, T_CLASS: 158280, T_MODULE: 20672, T_STRING: 527249 }
+  #
+  # This method is only expected to work on C Ruby.
+  #
+  def self.count_objects: (?Hash[Symbol, Integer] result_hash) -> Hash[Symbol, Integer]
+
+  # <!--
+  #   rdoc-file=gc.c
+  #   - ObjectSpace.define_finalizer(obj) {|id| ... } -> array
+  #   - ObjectSpace.define_finalizer(obj, finalizer) -> array
+  # -->
+  # Adds a new finalizer for `obj` that is called when `obj` is destroyed by the
+  # garbage collector or when Ruby shuts down (which ever comes first).
+  #
+  # With a block given, uses the block as the callback. Without a block given,
+  # uses a callable object `finalizer` as the callback. The callback is called
+  # when `obj` is destroyed with a single argument `id` which is the object ID of
+  # `obj` (see Object#object_id).
+  #
+  # The return value is an array <code>[0, callback]</code>, where `callback` is a
+  # Proc created from the block if one was given or `finalizer` otherwise.
+  #
+  # Note that defining a finalizer in an instance method of the object may prevent
+  # the object from being garbage collected since if the block or `finalizer`
+  # refers to `obj` then `obj` will never be reclaimed by the garbage collector.
+  # For example, the following script demonstrates the issue:
+  #
+  #     class Foo
+  #       def define_final
+  #         ObjectSpace.define_finalizer(self) do |id|
+  #           puts "Running finalizer for #{id}!"
+  #         end
+  #       end
+  #     end
+  #
+  #     obj = Foo.new
+  #     obj.define_final
+  #
+  # There are two patterns to solve this issue:
+  #
+  # *   Create the finalizer in a non-instance method so it can safely capture the
+  #     needed state:
+  #
+  #         class Foo
+  #           def define_final
+  #             ObjectSpace.define_finalizer(self, self.class.create_finalizer)
+  #           end
+  #
+  #           def self.create_finalizer
+  #             proc do |id|
+  #               puts "Running finalizer for #{id}!"
+  #             end
+  #           end
+  #         end
+  #
+  # *   Use a callable object:
+  #
+  #         class Foo
+  #           class Finalizer
+  #             def call(id)
+  #               puts "Running finalizer for #{id}!"
+  #             end
+  #           end
+  #
+  #           def define_final
+  #             ObjectSpace.define_finalizer(self, Finalizer.new)
+  #           end
+  #         end
+  #
+  # Note that finalization can be unpredictable and is never guaranteed to be run
+  # except on exit.
+  #
+  def self.define_finalizer: (untyped obj, ^(Integer id) -> void aProc) -> [ Integer, Proc ]
+                           | (untyped obj) { (Integer id) -> void } -> [ Integer, Proc ]
+                           | [T < _Finalizer] (untyped obj, T finalizer) -> [ Integer, T ]
+
+  # An object that can be registered as a finalizer by ObjectSpace.define_finalizer
+  #
+  interface _Finalizer
+    def call: (Integer id) -> void
+  end
+
+  # <!--
+  #   rdoc-file=gc.c
+  #   - ObjectSpace.each_object         {|obj| ... } -> integer
+  #   - ObjectSpace.each_object(module) {|obj| ... } -> integer
+  #   - ObjectSpace.each_object                      -> enumerator
+  #   - ObjectSpace.each_object(module)              -> enumerator
+  # -->
+  # Calls the block once for each living, non-immediate object in this Ruby
+  # process, and returns the number of objects found.
+  #
+  # If `module` is given, calls the block only for objects that are an instance of
+  # `module` or one of its subclasses.
+  #
+  # Immediate objects (such as small integers, static symbols, `true`, `false`,
+  # and `nil`) are never yielded.
+  #
+  # With no block given, returns a new Enumerator.
+  #
+  #     Job = Class.new
+  #     jobs = [Job.new, Job.new]
+  #     count = ObjectSpace.each_object(Job) {|x| p x }
+  #     puts "Total count: #{count}"
+  #
+  # <em>produces:</em>
+  #
+  #     #<Job:0x000000011d6cbbf0>
+  #     #<Job:0x000000011d6cbc68>
+  #     Total count: 2
+  #
+  # Because every live object is visited, this method is mainly useful for
+  # debugging, profiling, and introspecting a running process.
+  #
+  # In multi-Ractor mode this method yields every object of the current Ractor,
+  # plus the objects of the other Ractors that have been made Ractor-shareable.
+  # Another Ractor's unshareable objects are never yielded: they belong to that
+  # Ractor and the current one must not touch them.
+  #
+  #     c = {}                            # not shareable, belongs to the main Ractor
+  #     r = Ractor.new { d = {}; receive } # d belongs to r
+  #     ObjectSpace.each_object {|x| x }  # yields c, but not d
+  #
+  def self.each_object: (?Module `module`) -> Enumerator[untyped, Integer]
+                      | (?Module `module`) { (untyped obj) -> void } -> Integer
+
+  # <!--
+  #   rdoc-file=gc.rb
+  #   - garbage_collect(full_mark: true, immediate_mark: true, immediate_sweep: true, global: true)
+  # -->
+  # Alias of GC.start
+  #
+  def self.garbage_collect: (?full_mark: bool, ?immediate_mark: bool, ?immediate_sweep: bool) -> void
+
+  # <!--
+  #   rdoc-file=gc.c
+  #   - ObjectSpace.undefine_finalizer(obj) -> obj
+  # -->
+  # Removes all finalizers registered for `obj` with ObjectSpace.define_finalizer,
+  # and returns `obj`.
+  #
+  # Does nothing if `obj` has no finalizers.
+  #
+  def self.undefine_finalizer: [X] (X obj) -> X
+
+  private
+
+  # <!--
+  #   rdoc-file=gc.rb
+  #   - garbage_collect(full_mark: true, immediate_mark: true, immediate_sweep: true, global: true)
+  # -->
+  # Alias of GC.start
+  #
+  def garbage_collect: (?full_mark: bool, ?immediate_mark: bool, ?immediate_sweep: bool) -> void
+end

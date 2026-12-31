@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: did_you_mean 2.0.0 ruby lib
-# default: ./lib/did_you_mean/did_you_mean.gemspec 1796694149.000000000
+# default: ./lib/did_you_mean/did_you_mean.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "did_you_mean".freeze

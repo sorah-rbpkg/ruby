@@ -123,7 +123,7 @@ ruby_options(int argc, char **argv)
 
     EC_PUSH_TAG(ec);
     if ((state = EC_EXEC_TAG()) == TAG_NONE) {
-        iseq = ruby_process_options(argc, argv);
+        REWIND_ROOT() {iseq = ruby_process_options(argc, argv);}
     }
     else {
         rb_ec_clear_current_thread_trace_func(ec);
@@ -216,7 +216,7 @@ rb_ec_cleanup(rb_execution_context_t *ec, enum ruby_tag_type ex)
 
     EC_PUSH_TAG(ec);
     if ((state = EC_EXEC_TAG()) == TAG_NONE) {
-        RUBY_VM_CHECK_INTS(ec);
+        REWIND_ROOT() {RUBY_VM_CHECK_INTS(ec);}
 
       step_0: step++;
         save_error = ec->errinfo;
@@ -224,7 +224,7 @@ rb_ec_cleanup(rb_execution_context_t *ec, enum ruby_tag_type ex)
 
         /* exits with failure but silently when an exception raised
          * here */
-        rb_ec_teardown(ec);
+        REWIND_ROOT() {rb_ec_teardown(ec);}
 
       step_1: step++;
         VALUE err = ec->errinfo;
@@ -242,7 +242,7 @@ rb_ec_cleanup(rb_execution_context_t *ec, enum ruby_tag_type ex)
             mode1 = exiting_split(err, (mode0 & EXITING_WITH_STATUS) ? NULL : &sysex, &signaled);
             if (mode1 & EXITING_WITH_MESSAGE) {
                 buf = rb_str_new(NULL, 0);
-                rb_ec_error_print_detailed(ec, err, buf, Qundef);
+                REWIND_ROOT() {rb_ec_error_print_detailed(ec, err, buf, Qundef);}
                 message = buf;
             }
         }
@@ -251,7 +251,7 @@ rb_ec_cleanup(rb_execution_context_t *ec, enum ruby_tag_type ex)
         /* protect from Thread#raise */
         th->status = THREAD_KILLED;
 
-        rb_ractor_terminate_all();
+        REWIND_ROOT() {rb_ractor_terminate_all();}
 
       step_3: step++;
         if (!NIL_P(buf = message)) {
@@ -298,7 +298,7 @@ rb_ec_exec_node(rb_execution_context_t *ec, void *n)
 
     EC_PUSH_TAG(ec);
     if ((state = EC_EXEC_TAG()) == TAG_NONE) {
-        rb_iseq_eval_main(iseq);
+        REWIND_ROOT() {rb_iseq_eval_main(iseq);}
     }
     EC_POP_TAG();
     return state;
@@ -447,10 +447,6 @@ rb_class_modify_check(VALUE klass)
 {
     if (SPECIAL_CONST_P(klass)) {
         Check_Type(klass, T_CLASS);
-    }
-    if (RB_TYPE_P(klass, T_MODULE)) {
-        // TODO: shouldn't this only happen in a few places?
-        rb_class_set_initialized(klass);
     }
     if (OBJ_FROZEN(klass)) {
         if (RCLASS_SINGLETON_P(klass)) {
@@ -704,10 +700,7 @@ static int
 extract_raise_options(int argc, VALUE *argv, VALUE *cause)
 {
     // Keyword arguments:
-    static ID keywords[1] = {0};
-    if (!keywords[0]) {
-        CONST_ID(keywords[0], "cause");
-    }
+    ID keywords[1] = {id_cause};
 
     if (argc > 0) {
         VALUE options;
@@ -1159,7 +1152,7 @@ rb_protect(VALUE (* proc) (VALUE), VALUE data, int *pstate_arg)
 
     EC_PUSH_TAG(ec);
     if ((state = EC_EXEC_TAG()) == TAG_NONE) {
-        result = (*proc)(data);
+        REWIND_ROOT() {result = (*proc) (data);}
     }
     else {
         rb_vm_rewind_cfp(ec, cfp);
@@ -1547,7 +1540,24 @@ static void
 rb_using_module(rb_cref_t *cref, VALUE module)
 {
     Check_Type(module, T_MODULE);
-    rb_using_module_recursive(cref, module);
+    if (RB_OBJ_SHAREABLE_P((VALUE)cref)) {
+        /* Other Ractors may already be reading this cref's refinements, so fill in a
+         * private copy and publish it shareable, as rb_vm_cref_make_shareable would. */
+        rb_cref_t *tmp = rb_vm_cref_dup_without_refinements(cref);
+        VALUE refs = CREF_REFINEMENTS(cref);
+        if (!NIL_P(refs)) CREF_REFINEMENTS_SET(tmp, rb_hash_dup(refs));
+        rb_using_module_recursive(tmp, module);
+        refs = CREF_REFINEMENTS(tmp);
+        if (!NIL_P(refs)) {
+            OBJ_FREEZE(refs);
+            RB_OBJ_SET_SHAREABLE(refs);
+            CREF_REFINEMENTS_SET(cref, refs);
+            CREF_OMOD_SHARED_SET(cref);
+        }
+    }
+    else {
+        rb_using_module_recursive(cref, module);
+    }
     rb_clear_all_refinement_method_cache();
 }
 
@@ -1620,7 +1630,12 @@ rb_refinement_setup(struct rb_refinements_data *data, VALUE module, VALUE klass)
     CONST_ID(id_activated_refinements, "__activated_refinements__");
     activated_refinements = rb_attr_get(module, id_activated_refinements);
     if (NIL_P(activated_refinements)) {
+        /* This becomes the refinements table of every refine block's cref and so of any
+         * cref under them, which other Ractors can reach.  Later refine calls add to it
+         * in place, so it can't be frozen like other published tables, but its entries
+         * are all refinement iclasses (shareable), so it can be shareable from the start. */
         activated_refinements = hidden_identity_hash_new();
+        RB_OBJ_SET_SHAREABLE(activated_refinements);
         rb_ivar_set(module, id_activated_refinements,
                     activated_refinements);
     }
@@ -1636,7 +1651,7 @@ rb_refinement_setup(struct rb_refinements_data *data, VALUE module, VALUE klass)
         CONST_ID(id_defined_at, "__defined_at__");
         rb_ivar_set(refinement, id_defined_at, module);
         CONST_ID(id_using_iclasses, "__using_iclasses__");
-        rb_ivar_set(refinement, id_using_iclasses, rb_wmap_new_hidden());
+        rb_ivar_set(refinement, id_using_iclasses, rb_wmap_new_hidden_shareable());
         rb_hash_aset(refinements, klass, refinement);
         add_activated_refinement(activated_refinements, klass, refinement);
     }
@@ -1881,9 +1896,6 @@ struct refinement_import_methods_arg {
     VALUE module;
 };
 
-/* vm.c */
-rb_cref_t *rb_vm_cref_dup_without_refinements(const rb_cref_t *cref);
-
 static enum rb_id_table_iterator_result
 refinement_import_methods_i(ID key, VALUE value, void *data)
 {
@@ -1938,12 +1950,6 @@ rb_obj_call_init_kw(VALUE obj, int argc, const VALUE *argv, int kw_splat)
 {
     PASS_PASSED_BLOCK_HANDLER();
     rb_funcallv_kw(obj, idInitialize, argc, argv, kw_splat);
-}
-
-void
-rb_extend_object(VALUE obj, VALUE module)
-{
-    rb_include_module(rb_singleton_class(obj), module);
 }
 
 /*
@@ -2117,7 +2123,10 @@ rb_ec_get_errinfo(const rb_execution_context_t *ec)
 static VALUE
 get_errinfo(void)
 {
-    return get_ec_errinfo(GET_EC());
+    VALUE errinfo = get_ec_errinfo(GET_EC());
+
+    if (!RB_TYPE_P(errinfo, T_OBJECT)) errinfo = Qnil;
+    return errinfo;
 }
 
 static VALUE

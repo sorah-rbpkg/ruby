@@ -815,7 +815,6 @@ CROSS_COMPILING
 TEST_RUNNABLE
 XRUBY_RUBYHDRDIR
 XRUBY_RUBYLIBDIR
-XRUBY_LIBDIR
 rubylibprefix
 setup
 SOEXT
@@ -26671,21 +26670,6 @@ esac
 esac
 fi
 
-ac_fn_c_check_func "$LINENO" "crypt" "ac_cv_func_crypt"
-if test "x$ac_cv_func_crypt" = xyes
-then :
-  printf "%s\n" "#define HAVE_CRYPT 1" >>confdefs.h
-
-else case e in #(
-  e) case " $LIBOBJS " in
-  *" crypt.$ac_objext "* ) ;;
-  *) LIBOBJS="$LIBOBJS crypt.$ac_objext"
- ;;
-esac
- ;;
-esac
-fi
-
 ac_fn_c_check_func "$LINENO" "erf" "ac_cv_func_erf"
 if test "x$ac_cv_func_erf" = xyes
 then :
@@ -27332,6 +27316,13 @@ ac_fn_c_check_func "$LINENO" "cosh" "ac_cv_func_cosh"
 if test "x$ac_cv_func_cosh" = xyes
 then :
   printf "%s\n" "#define HAVE_COSH 1" >>confdefs.h
+
+fi
+
+ac_fn_c_check_func "$LINENO" "crypt" "ac_cv_func_crypt"
+if test "x$ac_cv_func_crypt" = xyes
+then :
+  printf "%s\n" "#define HAVE_CRYPT 1" >>confdefs.h
 
 fi
 
@@ -32865,10 +32856,8 @@ if test x"$cross_compiling" = xyes
 then :
 
   test x"$MINIRUBY" = x && MINIRUBY="${RUBY-$BASERUBY} -I${ac_abs_builddir-.} "-r'$(arch)-fake'
-  XRUBY_LIBDIR=`${RUBY-$BASERUBY} -rrbconfig -e 'puts RbConfig::CONFIG["libdir"]'`
   XRUBY_RUBYLIBDIR=`${RUBY-$BASERUBY} -rrbconfig -e 'puts RbConfig::CONFIG["rubylibdir"]'`
   XRUBY_RUBYHDRDIR=`${RUBY-$BASERUBY} -rrbconfig -e 'puts RbConfig::CONFIG["rubyhdrdir"]'`
-
 
 
   PREP='$(arch)-fake.rb'
@@ -37169,7 +37158,7 @@ esac
         done
 	sed '/^MISSING/s/\$U\././g;/^VCS *=/s#@VCS@#'"$VCS"'#;/^VCSUP *=/s#@VCSUP@#'"$VCSUP"'#' Makefile
 	echo; test x"$EXEEXT" = x || echo 'miniruby: miniruby$(EXEEXT)'
-	if test "x$X_DEPENDENCIES_DIR" = x.deps -a "x$HAVE_BASERUBY" = xyes
+	if test "x$X_DEPENDENCIES_DIR" = x.deps
 then :
 
 	    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: generating build dependencies" >&5
@@ -37177,13 +37166,7 @@ printf "%s\n" "$as_me: generating build dependencies" >&6;}
 	    ${MAKE-make} -f "$srcdir/depend" BASERUBY="$BASERUBY" \
 		srcdir="$srcdir" update-dependencies >&6 ||
 		as_fn_error $? "failed to generate build dependencies" "$LINENO" 5
-	    dependency_dir="$ac_pwd/.deps"
 
-else case e in #(
-  e)
-	    dependency_dir=.
-	 ;;
-esac
 fi
 	if test "$gnumake" != yes
 then :
@@ -37193,9 +37176,9 @@ then :
 	    echo common_mk_includes "$*" # generate the macro assignment
 	    shift
 	    common_mk_includes="`echo \"$*\" | sed \
-	        -e "s|\\\$(DEPENDENCIES_DIR)|$dependency_dir|g" \
-	        -e 's|\$(srcdir)|.|g'`"
-	    (PWD= cd ${srcdir} && sed -f tool/prereq.status common.mk ${common_mk_includes})
+	        -e 's|\$(DEPENDENCIES_DIR)|'"$X_DEPENDENCIES_DIR|g" \
+	        -e 's|\$(srcdir)|'"$srcdir|g"`"
+	    sed -f ${srcdir}/tool/prereq.status ${srcdir}/common.mk ${common_mk_includes}
             if test "$YJIT_SUPPORT" = yes
 then :
 

@@ -673,6 +673,9 @@ rb_feature_p(const rb_box_t *box, const char *feature, const char *ext, int rb, 
     st_data_t data;
     int type, found;
 
+    /* Non-main Ractors must use rb_feature_provided_ractor_safe() */
+    RUBY_ASSERT(rb_ractor_main_p());
+
     if (fn) *fn = 0;
     if (ext) {
         len = strlen(feature) - strlen(ext);
@@ -791,6 +794,14 @@ feature_provided(rb_box_t *box, const char *feature, const char **loading)
 int
 rb_feature_provided(const char *feature, const char **loading)
 {
+    if (!rb_ractor_main_p()) {
+        /* feature_provided() may rebuild the index and reads the loading table,
+         * both owned by the main Ractor.  Answer from the snapshot instead; when
+         * that cannot tell, report the feature as not provided. */
+        if (loading) *loading = 0;
+        return rb_feature_provided_ractor_safe(rb_str_new_cstr(feature));
+    }
+
     rb_box_t *box = (rb_box_t *)rb_current_box();
     return feature_provided(box, feature, loading);
 }
@@ -1139,6 +1150,8 @@ raise_load_if_failed(rb_execution_context_t *ec, enum ruby_tag_type state)
 static void
 rb_load_internal(VALUE fname, VALUE wrap)
 {
+    RUBY_ASSERT(rb_ractor_main_p());
+
     VALUE box_value;
     rb_execution_context_t *ec = GET_EC();
     const rb_box_t *box = rb_loading_box();
@@ -1162,7 +1175,13 @@ rb_load_internal(VALUE fname, VALUE wrap)
 void
 rb_load(VALUE fname, int wrap)
 {
-    VALUE tmp = rb_find_file(FilePathValue(fname));
+    fname = FilePathValue(fname);
+    if (!rb_ractor_main_p()) {
+        rb_ractor_load(fname, RBOOL(wrap), false);
+        return;
+    }
+
+    VALUE tmp = rb_find_file(fname);
     if (!tmp) load_failed(fname);
     rb_load_internal(tmp, RBOOL(wrap));
 }
@@ -1187,6 +1206,10 @@ rb_load_entrypoint(VALUE fname, VALUE wrap)
     VALUE path, orig_fname;
 
     orig_fname = rb_get_path_check_to_string(fname);
+    if (!rb_ractor_main_p()) {
+        return rb_ractor_load(orig_fname, wrap, true);
+    }
+
     fname = rb_str_encode_ospath(orig_fname);
     RUBY_DTRACE_HOOK(LOAD_ENTRY, RSTRING_PTR(orig_fname));
 
@@ -1625,6 +1648,7 @@ require_internal(rb_execution_context_t *ec, VALUE fname, int exception, bool wa
     saved_path = path;
 
     EC_PUSH_TAG(ec);
+    rb_control_frame_t *volatile saved_cfp = ec->cfp;
     ec->errinfo = Qnil; /* ensure */
     th->top_wrapper = 0;
     if ((state = EC_EXEC_TAG()) == TAG_NONE) {
@@ -1666,6 +1690,9 @@ require_internal(rb_execution_context_t *ec, VALUE fname, int exception, bool wa
                 result = TAG_RETURN;
             }
         }
+    }
+    else {
+        rb_vm_rewind_cfp(saved.ec, saved_cfp);
     }
     EC_POP_TAG();
 
@@ -1725,7 +1752,11 @@ rb_require_internal_silent(VALUE fname)
     }
 
     rb_execution_context_t *ec = GET_EC();
-    return require_internal(ec, fname, 1, false);
+    int result = require_internal(ec, fname, 1, false);
+    if (result == TAG_RAISE && !rb_obj_is_kind_of(ec->errinfo, rb_eLoadError)) {
+        EC_JUMP_TAG(ec, result);
+    }
+    return result;
 }
 
 int

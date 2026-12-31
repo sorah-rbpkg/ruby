@@ -1,0 +1,2636 @@
+# <!-- rdoc-file=file.c -->
+# A File object is a representation of a file in the underlying platform.
+#
+# Class File extends module FileTest, supporting such singleton methods as
+# <code>File.exist?</code>.
+#
+# ## About the Examples
+#
+# Many examples here use these variables:
+#
+#     # English text with newlines.
+#     text = <<~EOT
+#       First line
+#       Second line
+#
+#       Fourth line
+#       Fifth line
+#     EOT
+#
+#     # Japanese text.
+#     japanese = 'こんにちは'
+#
+#     # Binary data.
+#     data = "\u9990\u9991\u9992\u9993\u9994"
+#
+#     # Text file.
+#     File.write('t.txt', text)
+#
+#     # File with Japanese text.
+#     File.write('t.ja', japanese)
+#
+#     # File with binary data.
+#     f = File.new('t.dat', 'wb:UTF-16')
+#     f.write(data)
+#     f.close
+#
+# ## Access Modes
+#
+# Methods File.new and File.open each create a File object for a given file
+# path.
+#
+# ### String Access Modes
+#
+# Methods File.new and File.open each may take string argument `mode`, which:
+#
+# *   Begins with a 1- or 2-character [read/write
+#     mode](rdoc-ref:File@ReadWrite+Mode).
+# *   May also contain a 1-character [data mode](rdoc-ref:File@Data+Mode).
+# *   May also contain a 1-character [file-create
+#     mode](rdoc-ref:File@File-Create+Mode).
+#
+# #### Read/Write Mode
+#
+# The read/write `mode` determines:
+#
+# *   Whether the file is to be initially truncated.
+#
+# *   Whether reading is allowed, and if so:
+#
+#     *   The initial read position in the file.
+#     *   Where in the file reading can occur.
+#
+# *   Whether writing is allowed, and if so:
+#
+#     *   The initial write position in the file.
+#     *   Where in the file writing can occur.
+#
+# These tables summarize:
+#
+#     ┌───────────────────────────────────────────────────────────────┐
+#     │              Read/Write Modes for Existing File               │
+#     ├──────┬───────────┬──────────┬──────────┬──────────┬───────────┤
+#     │ R/W  │ Initial   │          │ Initial  │          │ Initial   │
+#     │ Mode │ Truncate? │  Read    │ Read Pos │  Write   │ Write Pos │
+#     ├──────┼───────────┼──────────┼──────────┼──────────┼───────────┤
+#     │ 'r'  │    No     │ Anywhere │    0     │   Error  │     ─     │
+#     │ 'w'  │    Yes    │   Error  │    -     │ Anywhere │     0     │
+#     │ 'a'  │    No     │   Error  │    -     │ End only │    End    │
+#     │ 'r+' │    No     │ Anywhere │    0     │ Anywhere │     0     │
+#     │ 'w+' │    Yes    │ Anywhere │    0     │ Anywhere │     0     │
+#     │ 'a+' │    No     │ Anywhere │   End    │ End only │    End    │
+#     └──────┴───────────┴──────────┴──────────┴──────────┴───────────┘
+#
+#     ┌───────────────────────────────────────────────────┐
+#     │      Read/Write Modes for File To Be Created      │
+#     ├──────┬──────────┬──────────┬──────────┬───────────┤
+#     │ R/W  │          │ Initial  │          │ Initial   │
+#     │ Mode │  Read    │ Read Pos │  Write   │ Write Pos │
+#     ├──────┼──────────┼──────────┼──────────┼───────────┤
+#     │ 'w'  │   Error  │    -     │ Anywhere │     0     │
+#     │ 'a'  │   Error  │    -     │ End only │     0     │
+#     │ 'w+' │ Anywhere │    0     │ Anywhere │     0     │
+#     │ 'a+' │ Anywhere │    0     │ End only │    End    │
+#     └──────┴──────────┴──────────┴──────────┴───────────┘
+#
+# Note that modes <code>'r'</code> and <code>'r+'</code> are not allowed for a
+# non-existent file (exception raised).
+#
+# In the tables:
+#
+# *   `Anywhere` means that methods IO#rewind, IO#pos=, and IO#seek may be used
+#     to change the file's position, so that allowed reading or writing may
+#     occur anywhere in the file.
+# *   `End only` means that writing can occur only at end-of-file, and that
+#     methods IO#rewind, IO#pos=, and IO#seek do not affect writing.
+# *   `Error` means that an exception is raised if disallowed reading or writing
+#     is attempted.
+#
+# ##### Read/Write Modes for Existing File
+#
+# *   <code>'r'</code>:
+#
+#     *   File is not initially truncated:
+#
+#             f = File.new('t.txt') # => #<File:t.txt>
+#             f.size == 0           # => false
+#
+#     *   File's initial read position is 0:
+#
+#             f.pos # => 0
+#
+#     *   File may be read anywhere; see IO#rewind, IO#pos=, IO#seek:
+#
+#             f.readline # => "First line\n"
+#             f.readline # => "Second line\n"
+#
+#             f.rewind
+#             f.readline # => "First line\n"
+#
+#             f.pos = 1
+#             f.readline # => "irst line\n"
+#
+#             f.seek(1, :CUR)
+#             f.readline # => "econd line\n"
+#
+#     *   Writing is not allowed:
+#
+#             f.write('foo') # Raises IOError.
+#
+# *   <code>'w'</code>:
+#
+#     *   File is initially truncated:
+#
+#             path = 't.tmp'
+#             File.write(path, text)
+#             f = File.new(path, 'w')
+#             f.size == 0 # => true
+#
+#     *   File's initial write position is 0:
+#
+#             f.pos # => 0
+#
+#     *   File may be written anywhere (even past end-of-file); see IO#rewind,
+#         IO#pos=, IO#seek:
+#
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "foo"
+#             f.pos # => 3
+#
+#             f.write('bar')
+#             f.flush
+#             File.read(path) # => "foobar"
+#             f.pos # => 6
+#
+#             f.rewind
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "bazbar"
+#             f.pos # => 3
+#
+#             f.pos = 3
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "bazfoo"
+#             f.pos # => 6
+#
+#             f.seek(-3, :END)
+#             f.write('bam')
+#             f.flush
+#             File.read(path) # => "bazbam"
+#             f.pos # => 6
+#
+#             f.pos = 8
+#             f.write('bah')  # Zero padding as needed.
+#             f.flush
+#             File.read(path) # => "bazbam\u0000\u0000bah"
+#             f.pos # => 11
+#
+#     *   Reading is not allowed:
+#
+#             f.read # Raises IOError.
+#
+# *   <code>'a'</code>:
+#
+#     *   File is not initially truncated:
+#
+#             path = 't.tmp'
+#             File.write(path, 'foo')
+#             f = File.new(path, 'a')
+#             f.size == 0 # => false
+#
+#     *   File's initial position is 0 (but is ignored):
+#
+#             f.pos # => 0
+#
+#     *   File may be written only at end-of-file; IO#rewind, IO#pos=, IO#seek
+#         do not affect writing:
+#
+#             f.write('bar')
+#             f.flush
+#             File.read(path) # => "foobar"
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "foobarbaz"
+#
+#             f.rewind
+#             f.write('bat')
+#             f.flush
+#             File.read(path) # => "foobarbazbat"
+#
+#     *   Reading is not allowed:
+#
+#             f.read # Raises IOError.
+#
+# *   <code>'r+'</code>:
+#
+#     *   File is not initially truncated:
+#
+#             path = 't.tmp'
+#             File.write(path, text)
+#             f = File.new(path, 'r+')
+#             f.size == 0 # => false
+#
+#     *   File's initial read position is 0:
+#
+#             f.pos # => 0
+#
+#     *   File may be read or written anywhere (even past end-of-file); see
+#         IO#rewind, IO#pos=, IO#seek:
+#
+#             f.readline # => "First line\n"
+#             f.readline # => "Second line\n"
+#
+#             f.rewind
+#             f.readline # => "First line\n"
+#
+#             f.pos = 1
+#             f.readline # => "irst line\n"
+#
+#             f.seek(1, :CUR)
+#             f.readline # => "econd line\n"
+#
+#             f.rewind
+#             f.write('WWW')
+#             f.flush
+#             File.read(path)
+#             # => "WWWst line\nSecond line\nFourth line\nFifth line\n"
+#
+#             f.pos = 10
+#             f.write('XXX')
+#             f.flush
+#             File.read(path)
+#             # => "WWWst lineXXXecond line\nFourth line\nFifth line\n"
+#
+#             f.seek(-6, :END)
+#             # => 0
+#             f.write('YYY')
+#             # => 3
+#             f.flush
+#             # => #<File:t.tmp>
+#             File.read(path)
+#             # => "WWWst lineXXXecond line\nFourth line\nFifth YYYe\n"
+#
+#             f.seek(2, :END)
+#             f.write('ZZZ') # Zero padding as needed.
+#             f.flush
+#             File.read(path)
+#             # => "WWWst lineXXXecond line\nFourth line\nFifth YYYe\n\u0000\u0000ZZZ"
+#
+# *   <code>'a+'</code>:
+#
+#     *   File is not initially truncated:
+#
+#             path = 't.tmp'
+#             File.write(path, 'foo')
+#             f = File.new(path, 'a+')
+#             f.size == 0 # => false
+#
+#     *   File's initial read position is 0:
+#
+#             f.pos # => 0
+#
+#     *   File may be written only at end-of-file; IO#rewind, IO#pos=, IO#seek
+#         do not affect writing:
+#
+#             f.write('bar')
+#             f.flush
+#             File.read(path)      # => "foobar"
+#             f.write('baz')
+#             f.flush
+#             File.read(path)      # => "foobarbaz"
+#
+#             f.rewind
+#             f.write('bat')
+#             f.flush
+#             File.read(path) # => "foobarbazbat"
+#
+#     *   File may be read anywhere; see IO#rewind, IO#pos=, IO#seek:
+#
+#             f.rewind
+#             f.read # => "foobarbazbat"
+#
+#             f.pos = 3
+#             f.read # => "barbazbat"
+#
+#             f.seek(-3, :END)
+#             f.read # => "bat"
+#
+# ##### Read/Write Modes for File To Be Created
+#
+# Note that modes <code>'r'</code> and <code>'r+'</code> are not allowed for a
+# non-existent file (exception raised).
+#
+# *   <code>'w'</code>:
+#
+#     *   File's initial write position is 0:
+#
+#             path = 't.tmp'
+#             FileUtils.rm_f(path)
+#             f = File.new(path, 'w')
+#             f.pos # => 0
+#
+#     *   File may be written anywhere (even past end-of-file); see IO#rewind,
+#         IO#pos=, IO#seek:
+#
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "foo"
+#             f.pos # => 3
+#
+#             f.write('bar')
+#             f.flush
+#             File.read(path) # => "foobar"
+#             f.pos # => 6
+#
+#             f.rewind
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "bazbar"
+#             f.pos # => 3
+#
+#             f.pos = 3
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "bazfoo"
+#             f.pos # => 6
+#
+#             f.seek(-3, :END)
+#             f.write('bam')
+#             f.flush
+#             File.read(path) # => "bazbam"
+#             f.pos # => 6
+#
+#             f.pos = 8
+#             f.write('bah')  # Zero padding as needed.
+#             f.flush
+#             File.read(path) # => "bazbam\u0000\u0000bah"
+#             f.pos # => 11
+#
+#     *   Reading is not allowed:
+#
+#             f.read # Raises IOError.
+#
+# *   <code>'a'</code>:
+#
+#     *   File's initial write position is 0:
+#
+#             path = 't.tmp'
+#             FileUtils.rm_f(path)
+#             f = File.new(path, 'a')
+#             f.pos # => 0
+#
+#     *   Writing occurs only at end-of-file:
+#
+#             f.write('foo')
+#             f.pos # => 3
+#             f.write('bar')
+#             f.pos # => 6
+#             f.flush
+#             File.read(path) # => "foobar"
+#
+#             f.rewind
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "foobarbaz"
+#
+#     *   Reading is not allowed:
+#
+#             f.read # Raises IOError.
+#
+# *   <code>'w+'</code>:
+#
+#     *   File's initial position is 0:
+#
+#             path = 't.tmp'
+#             FileUtils.rm_f(path)
+#             f = File.new(path, 'w+')
+#             f.pos # => 0
+#
+#     *   File may be written anywhere (even past end-of-file); see IO#rewind,
+#         IO#pos=, IO#seek:
+#
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "foo"
+#             f.pos # => 3
+#
+#             f.write('bar')
+#             f.flush
+#             File.read(path) # => "foobar"
+#             f.pos # => 6
+#
+#             f.rewind
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "bazbar"
+#             f.pos # => 3
+#
+#             f.pos = 3
+#             f.write('foo')
+#             f.flush
+#             File.read(path) # => "bazfoo"
+#             f.pos # => 6
+#
+#             f.seek(-3, :END)
+#             f.write('bam')
+#             f.flush
+#             File.read(path) # => "bazbam"
+#             f.pos # => 6
+#
+#             f.pos = 8
+#             f.write('bah')  # Zero padding as needed.
+#             f.flush
+#             File.read(path) # => "bazbam\u0000\u0000bah"
+#             f.pos # => 11
+#
+#     *   File may be read anywhere (even past end-of-file); see IO#rewind,
+#         IO#pos=, IO#seek:
+#
+#             f.rewind
+#             # => 0
+#             f.read
+#             # => "bazbam\u0000\u0000bah"
+#
+#             f.pos = 3
+#             # => 3
+#             f.read
+#             # => "bam\u0000\u0000bah"
+#
+#             f.seek(-3, :END)
+#             # => 0
+#             f.read
+#             # => "bah"
+#
+# *   <code>'a+'</code>:
+#
+#     *   File's initial write position is 0:
+#
+#             path = 't.tmp'
+#             FileUtils.rm_f(path)
+#             f = File.new(path, 'a+')
+#             f.pos # => 0
+#
+#     *   Writing occurs only at end-of-file:
+#
+#             f.write('foo')
+#             f.pos # => 3
+#             f.write('bar')
+#             f.pos # => 6
+#             f.flush
+#             File.read(path) # => "foobar"
+#
+#             f.rewind
+#             f.write('baz')
+#             f.flush
+#             File.read(path) # => "foobarbaz"
+#
+#     *   File may be read anywhere (even past end-of-file); see IO#rewind,
+#         IO#pos=, IO#seek:
+#
+#             f.rewind
+#             f.read # => "foobarbaz"
+#
+#             f.pos = 3
+#             f.read # => "barbaz"
+#
+#             f.seek(-3, :END)
+#             f.read # => "baz"
+#
+#             f.pos = 800
+#             f.read # => ""
+#
+# #### Data Mode
+#
+# To specify whether data is to be treated as text or as binary data, either of
+# the following may be suffixed to any of the string read/write modes above:
+#
+# *   <code>'t'</code>: Text data; sets the default external encoding to
+#     <code>Encoding::UTF_8</code>; on Windows, enables conversion between EOL
+#     and CRLF and enables interpreting `0x1A` as an end-of-file marker.
+# *   <code>'b'</code>: Binary data; sets the default external encoding to
+#     <code>Encoding::ASCII_8BIT</code>; on Windows, suppresses conversion
+#     between EOL and CRLF and disables interpreting `0x1A` as an end-of-file
+#     marker.
+#
+# If neither is given, the stream defaults to text data.
+#
+# Examples:
+#
+#     File.new('t.txt', 'rt')
+#     File.new('t.dat', 'rb')
+#
+# When the data mode is specified, the read/write mode may not be omitted, and
+# the data mode must precede the file-create mode, if given:
+#
+#     File.new('t.dat', 'b')   # Raises an exception.
+#     File.new('t.dat', 'rxb') # Raises an exception.
+#
+# #### File-Create Mode
+#
+# The following may be suffixed to any writable string mode above:
+#
+# *   <code>'x'</code>: Creates the file if it does not exist; raises an
+#     exception if the file exists.
+#
+# Example:
+#
+#     File.new('t.tmp', 'wx')
+#
+# When the file-create mode is specified, the read/write mode may not be
+# omitted, and the file-create mode must follow the data mode:
+#
+#     File.new('t.dat', 'x')   # Raises an exception.
+#     File.new('t.dat', 'rxb') # Raises an exception.
+#
+# ### Integer Access Modes
+#
+# When mode is an integer it must be one or more of the following constants,
+# which may be combined by the bitwise OR operator <code>|</code>:
+#
+# *   <code>File::RDONLY</code>: Open for reading only.
+# *   <code>File::WRONLY</code>: Open for writing only.
+# *   <code>File::RDWR</code>: Open for reading and writing.
+# *   <code>File::APPEND</code>: Open for appending only.
+#
+# Examples:
+#
+#     File.new('t.txt', File::RDONLY)
+#     File.new('t.tmp', File::RDWR | File::CREAT | File::EXCL)
+#
+# Note: Method IO#set_encoding does not allow the mode to be specified as an
+# integer.
+#
+# ### File-Create Mode Specified as an Integer
+#
+# These constants may also be ORed into the integer mode:
+#
+# *   <code>File::CREAT</code>: Create file if it does not exist.
+# *   <code>File::EXCL</code>: Raise an exception if <code>File::CREAT</code> is
+#     given and the file exists.
+#
+# ### Data Mode Specified as an Integer
+#
+# Data mode cannot be specified as an integer. When the stream access mode is
+# given as an integer, the data mode is always text, never binary.
+#
+# Note that although there is a constant <code>File::BINARY</code>, setting its
+# value in an integer stream mode has no effect; this is because, as documented
+# in File::Constants, the <code>File::BINARY</code> value disables line code
+# conversion, but does not change the external encoding.
+#
+# ### Encodings
+#
+# Any of the string modes above may specify encodings - either external encoding
+# only or both external and internal encodings - by appending one or both
+# encoding names, separated by colons:
+#
+#     f = File.new('t.dat', 'rb')
+#     f.external_encoding # => #<Encoding:ASCII-8BIT>
+#     f.internal_encoding # => nil
+#     f = File.new('t.dat', 'rb:UTF-16')
+#     f.external_encoding # => #<Encoding:UTF-16 (dummy)>
+#     f.internal_encoding # => nil
+#     f = File.new('t.dat', 'rb:UTF-16:UTF-16')
+#     f.external_encoding # => #<Encoding:UTF-16 (dummy)>
+#     f.internal_encoding # => #<Encoding:UTF-16>
+#     f.close
+#
+# The numerous encoding names are available in array Encoding.name_list:
+#
+#     Encoding.name_list.take(3) # => ["ASCII-8BIT", "UTF-8", "US-ASCII"]
+#
+# When the external encoding is set, strings read are tagged by that encoding
+# when reading, and strings written are converted to that encoding when writing.
+#
+# When both external and internal encodings are set, strings read are converted
+# from external to internal encoding, and strings written are converted from
+# internal to external encoding. For further details about transcoding input and
+# output, see [Encodings](rdoc-ref:encodings.rdoc@Encodings).
+#
+# If the external encoding is <code>'BOM|UTF-8'</code>,
+# <code>'BOM|UTF-16LE'</code> or <code>'BOM|UTF16-BE'</code>, Ruby checks for a
+# Unicode BOM in the input document to help determine the encoding. For UTF-16
+# encodings the file open mode must be binary. If the BOM is found, it is
+# stripped and the external encoding from the BOM is used.
+#
+# Note that the BOM-style encoding option is case insensitive, so
+# <code>'bom|utf-8'</code> is also valid.
+#
+# ## File Permissions
+#
+# A File object has *permissions*, an octal integer representing the permissions
+# of an actual file in the underlying platform.
+#
+# Note that file permissions are quite different from the *mode* of a file
+# stream (File object).
+#
+# In a File object, the permissions are available thus, where method `mode`,
+# despite its name, returns permissions:
+#
+#     f = File.new('t.txt')
+#     f.lstat.mode.to_s(8) # => "100644"
+#
+# On a Unix-based operating system, the three low-order octal digits represent
+# the permissions for owner (6), group (4), and world (4). The triplet of bits
+# in each octal digit represent, respectively, read, write, and execute
+# permissions.
+#
+# Permissions `0644` thus represent read-write access for owner and read-only
+# access for group and world. See man pages
+# [open(2)](https://www.unix.com/man-page/bsd/2/open) and
+# [chmod(2)](https://www.unix.com/man-page/bsd/2/chmod).
+#
+# For a directory, the meaning of the execute bit changes: when set, the
+# directory can be searched.
+#
+# Higher-order bits in permissions may indicate the type of file (plain,
+# directory, pipe, socket, etc.) and various other special features.
+#
+# On non-Posix operating systems, permissions may include only read-only or
+# read-write, in which case, the remaining permission will resemble typical
+# values.  On Windows, for instance, the default permissions are `0644`; The
+# only change that can be made is to make the file read-only, which is reported
+# as `0444`.
+#
+# For a method that actually creates a file in the underlying platform (as
+# opposed to merely creating a File object), permissions may be specified:
+#
+#     File.new('t.tmp', File::CREAT, 0644)
+#     File.new('t.tmp', File::CREAT, 0444)
+#
+# Permissions may also be changed:
+#
+#     f = File.new('t.tmp', File::CREAT, 0444)
+#     f.chmod(0644)
+#     f.chmod(0444)
+#
+# ## File Constants
+#
+# Various constants for use in File and IO methods may be found in module
+# File::Constants; an array of their names is returned by
+# <code>File::Constants.constants</code>.
+#
+# ## What's Here
+#
+# First, what's elsewhere. Class File:
+#
+# *   Inherits from [class IO](rdoc-ref:IO@Whats+Here), in particular, methods
+#     for creating, reading, and writing files
+# *   Includes module FileTest, which provides dozens of additional methods.
+#
+# Here, class File provides methods that are useful for:
+#
+# *   [Creating](rdoc-ref:File@Creating)
+# *   [Querying](rdoc-ref:File@Querying)
+# *   [Settings](rdoc-ref:File@Settings)
+# *   [Other](rdoc-ref:File@Other)
+#
+# ### Creating
+#
+# *   ::new: Opens the file at the given path; returns the file.
+# *   ::open: Same as ::new, but when given a block will yield the file to the
+#     block, and close the file upon exiting the block.
+# *   ::link: Creates a new name for an existing file using a hard link.
+# *   ::mkfifo: Returns the FIFO file created at the given path.
+# *   ::symlink: Creates a symbolic link for the given file path.
+#
+# ### Querying
+#
+# *Paths*
+#
+# *   ::absolute_path: Returns the absolute file path for the given path.
+# *   ::absolute_path?: Returns whether the given path is the absolute file
+#     path.
+# *   ::basename: Returns the last component of the given file path.
+# *   ::dirname: Returns all but the last component of the given file path.
+# *   ::expand_path: Returns the absolute file path for the given path,
+#     expanding <code>~</code> for a home directory.
+# *   ::extname: Returns the file extension for the given file path.
+# *   ::fnmatch? (aliased as ::fnmatch): Returns whether the given file path
+#     matches the given pattern.
+# *   ::join: Joins path components into a single path string.
+# *   ::path: Returns the string representation of the given path.
+# *   ::readlink: Returns the path to the file at the given symbolic link.
+# *   ::realdirpath: Returns the real path for the given file path, where the
+#     last component need not exist.
+# *   ::realpath: Returns the real path for the given file path, where all
+#     components must exist.
+# *   ::split: Returns an array of two strings: the directory name and basename
+#     of the file at the given path.
+# *   #path (aliased as #to_path):  Returns the string representation of the
+#     given path.
+#
+# *Times*
+#
+# *   ::atime: Returns a Time for the most recent access to the given file.
+# *   ::birthtime: Returns a Time  for the creation of the given file.
+# *   ::ctime: Returns a Time  for the metadata change of the given file.
+# *   ::mtime: Returns a Time for the most recent data modification to the
+#     content of the given file.
+# *   #atime: Returns a Time for the most recent access to `self`.
+# *   #birthtime: Returns a Time  the creation for `self`.
+# *   #ctime: Returns a Time for the metadata change of `self`.
+# *   #mtime: Returns a Time for the most recent data modification to the
+#     content of `self`.
+#
+# *Types*
+#
+# *   ::blockdev?: Returns whether the file at the given path is a block device.
+# *   ::chardev?: Returns whether the file at the given path is a character
+#     device.
+# *   ::directory?: Returns whether the file at the given path is a directory.
+# *   ::executable?: Returns whether the file at the given path is executable by
+#     the effective user and group of the current process.
+# *   ::executable_real?: Returns whether the file at the given path is
+#     executable by the real user and group of the current process.
+# *   ::exist?: Returns whether the file at the given path exists.
+# *   ::file?: Returns whether the file at the given path is a regular file.
+# *   ::ftype: Returns a string giving the type of the file at the given path.
+# *   ::grpowned?: Returns whether the effective group of the current process
+#     owns the file at the given path.
+# *   ::identical?: Returns whether the files at two given paths are identical.
+# *   ::lstat: Returns the File::Stat object for the last symbolic link in the
+#     given path.
+# *   ::owned?: Returns whether the effective user of the current process owns
+#     the file at the given path.
+# *   ::pipe?: Returns whether the file at the given path is a pipe.
+# *   ::readable?: Returns whether the file at the given path is readable by the
+#     effective user and group of the current process.
+# *   ::readable_real?: Returns whether the file at the given path is readable
+#     by the real user and group of the current process.
+# *   ::setgid?: Returns whether the setgid bit is set for the file at the given
+#     path.
+# *   ::setuid?: Returns whether the setuid bit is set for the file at the given
+#     path.
+# *   ::socket?: Returns whether the file at the given path is a socket.
+# *   ::stat: Returns the File::Stat object for the file at the given path.
+# *   ::sticky?: Returns whether the file at the given path has its sticky bit
+#     set.
+# *   ::symlink?: Returns whether the file at the given path is a symbolic link.
+# *   ::umask: Returns the umask value for the current process.
+# *   ::world_readable?: Returns whether the file at the given path is readable
+#     by others.
+# *   ::world_writable?: Returns whether the file at the given path is writable
+#     by others.
+# *   ::writable?: Returns whether the file at the given path is writable by the
+#     effective user and group of the current process.
+# *   ::writable_real?: Returns whether the file at the given path is writable
+#     by the real user and group of the current process.
+# *   #lstat: Returns the File::Stat object for the last symbolic link in the
+#     path for `self`.
+#
+# *Contents*
+#
+# *   ::empty? (aliased as ::zero?): Returns whether the file at the given path
+#     exists and is empty.
+# *   ::size: Returns the size (bytes) of the file at the given path.
+# *   ::size?: Returns `nil` if there is no file at the given path, or if that
+#     file is empty; otherwise returns the file size (bytes).
+# *   #size: Returns the size (bytes) of `self`.
+#
+# ### Settings
+#
+# *   ::chmod: Changes permissions of the file at the given path.
+# *   ::chown: Change ownership of the file at the given path.
+# *   ::lchmod: Changes permissions of the last symbolic link in the given path.
+# *   ::lchown: Change ownership of the last symbolic in the given path.
+# *   ::lutime: For each given file path, sets the access time and modification
+#     time of the last symbolic link in the path.
+# *   ::rename: Moves the file at one given path to another given path.
+# *   ::utime: Sets the access time and modification time of each file at the
+#     given paths.
+# *   #flock: Locks or unlocks `self`.
+#
+# ### Other
+#
+# *   ::truncate: Truncates the file at the given file path to the given size.
+# *   ::unlink (aliased as ::delete): Deletes the file for each given file path.
+# *   #truncate: Truncates `self` to the given size.
+#
+class File < IO
+  # The string that `File.ftype` and `File::Stat#ftype` return
+  type ftype = 'file' | 'directory' | 'characterSpecial' | 'blockSpecial'
+              | 'fifo' | 'link' | 'socket' | 'unknown'
+
+  # <!-- rdoc-file=file.c -->
+  # platform specific alternative separator
+  #
+  ALT_SEPARATOR: String?
+
+  # <!-- rdoc-file=file.c -->
+  # path list separator
+  #
+  PATH_SEPARATOR: String
+
+  # <!-- rdoc-file=file.c -->
+  # separates directory parts in path
+  #
+  SEPARATOR: String
+
+  # <!-- rdoc-file=file.c -->
+  # separates directory parts in path
+  #
+  Separator: String
+
+  # <!--
+  #   rdoc-file=io.c
+  #   - File.new(path, mode = 'r', permissions = 0666, **options) -> file
+  # -->
+  # Opens the file as specified by the given arguments.
+  # Creates and returns a new open File object for that file;
+  # the opened file is in non-synchronous mode.
+  # Argument `path` must the string path to an existing filesystem entry:
+  #     file = File.new('doc/maintainers.md') # => #<File:doc/maintainers.md>
+  # file.close                            # Clean up.
+  # tty = File.new('/dev/tty')            # => #<File:/dev/tty>
+  # tty.close                             # Clean up.
+  #
+  # Note that the caller is responsible for closing the file;
+  # see File.open for automatic closing.
+  # Optional argument `mode` (defaults to <code>'r'</code>) must specify a valid
+  # mode;
+  # see [Access Modes](rdoc-ref:File@Access+Modes):
+  #     file = File.new('t.tmp', 'w')          # => #<File:t.tmp>
+  # file.close                             # Clean up.
+  # file = File.new('t.tmp', File::RDONLY) # => #<File:t.tmp>
+  # file.close                             # Clean up.
+  #
+  # Optional argument `permissions` (defaults to `0666`) must specify valid
+  # permissions;
+  # see [File Permissions](rdoc-ref:File@File+Permissions):
+  #     file = File.new('t.tmp', 'w', 0644)    # => #<File:t.tmp>
+  # file.close                             # Clean up.
+  # file = File.new('t.tmp', 'w', 0444)    # => #<File:t.tmp>
+  # file.close                             # Clean up.
+  #
+  # Optional keyword arguments `options` specify:
+  # *   [Open Options](rdoc-ref:IO@Open+Options).
+  # *   [Encoding options](rdoc-ref:encodings.rdoc@Encoding+Options).
+  #
+  def initialize: (
+    path | int file_name,
+    ?string | int | nil mode,
+    ?int? perm,
+    # open options
+    ?mode: Integer | String,
+    ?flags: Integer,
+    ?external_encoding: encoding,
+    ?internal_encoding: encoding,
+    ?encoding: encoding,
+    ?textmode: boolish,
+    ?binmode: boolish,
+    ?autoclose: boolish,
+    ?path: path,
+    # encoding options
+    ?invalid: :replace | nil,
+    ?undef: :replace | nil,
+    ?replace: String | nil,
+    ?fallback: Hash[string, string] | ^(String) -> string | Method | nil,
+    ?xml: :text | :attr | nil,
+    ?cr_newline: bool,
+    ?crlf_newline: bool,
+    ?universal_newline: bool
+  ) -> void
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.absolute_path(path, dirpath = '.') -> absolute_path
+  # -->
+  # Returns the string absolute path for the given `path`.
+  # Evaluates a relative path with respect to the directory given by `dirpath`:
+  #     Dir.chdir('/snap')
+  # # Default dirpath.
+  # File.absolute_path('README')                  # => "/snap/README"
+  # File.absolute_path('bin')                     # => "/snap/bin"
+  # File.absolute_path('bin/../var')              # => "/snap/var"
+  # # Other dirpath.
+  # File.absolute_path('../zip', '/usr/bin/ruby') # => "/usr/bin/zip"
+  #
+  # For an absolute path, argument `dirpath` is ignored:
+  #     File.absolute_path('/snap', '/usr/bin')       # => "/snap"
+  # File.absolute_path('/snap', 'nosuch')         # => "/snap"
+  #
+  # A leading tilde character (<code>'~'</code>), is not expanded:
+  #     Dir.chdir('/usr/bin')
+  # File.absolute_path("~")                       # => "/usr/bin/~"
+  # File.absolute_path("~/Documents")             # => "/usr/bin/~/Documents"
+  #
+  def self.absolute_path: (path file_name, ?path? dir_string) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.absolute_path?(path) -> true or false
+  # -->
+  # Returns whether the given `path` is an absolute path:
+  #     File.absolute_path?('/home') # => true
+  # File.absolute_path?('lib')   # => false
+  #
+  # The result is OS-dependent for some paths:
+  #     File.absolute_path?('C:/')   # => true   # On Windows.
+  # File.absolute_path?('C:/')   # => false  # Elsewhere.
+  #
+  def self.absolute_path?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.atime(object) -> time
+  # -->
+  # Returns a new Time object containing the time of the most recent
+  # access to the given `object`.
+  # See [File System Timestamps](rdoc-ref:file/timestamps.md).
+  # Access time for a file is established when it is created,
+  # and may be updated when the file content is read:
+  #     filepath = '/tmp/t.tmp'
+  # File.exist?(filepath)       # => false
+  # File.atime(filepath)        # Raises Errno::ENOENT: No such file or directory.
+  # File.write(filepath, 'foo') # Establishes access time.
+  # File.atime(filepath)        # => 2026-10-04 14:23:12.421395099 -0500
+  # File.read(filepath)         # Updates access time.
+  # File.atime(filepath)        # => 2026-10-04 14:23:21.848886816 -0500
+  # File.delete(filepath)       # Clean up.
+  #
+  # Access time for a directory is established when it is created,
+  # and may updated when its entries are read:
+  #     dirpath = '/tmp/foo'
+  # File.exist?(dirpath) # => false
+  # File.atime(dirpath)  # Raises Errno::ENOENT: No such file or directory.
+  # Dir.mkdir(dirpath)   # Establishes access time.
+  # File.atime(dirpath)  # => 2026-10-04 14:35:53.940716253 -0500
+  # Dir.entries(dirpath) # Updates access time.
+  # File.atime(dirpath)  # => 2026-10-04 14:36:24.316018872 -0500
+  # Dir.rmdir(dirpath)   # Clean up.
+  #
+  # Argument `object` may be a string path (as above),
+  # a File object, or a Dir object:
+  #     File.atime(File.new('/etc/passwd')) # => 2026-10-04 11:25:01.259278928 -0500
+  # File.atime('.')                     # => 2026-10-04 14:40:42.141637825 -0500
+  #
+  def self.atime: (path | IO file_name) -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.basename(path, suffix = '') -> string
+  # -->
+  # Returns a new string containing all or part of the last component of the given
+  # `path`. Components are delimited by the value of constant File::SEPARATOR and,
+  # if non-`nil`, the value of constant File::ALT_SEPARATOR.
+  #
+  # When `suffix` is the empty string <code>''</code>, returns all of the last
+  # entry:
+  #
+  #     File.basename('foo/bar/baz/bat.txt') # => "bat.txt"
+  #     File.basename('foo/bar/baz')         # => "baz"
+  #
+  #     File::SEPARATOR                      # => "/"
+  #     File.basename('foo/bar.txt////')     # => "bar.txt"
+  #     File::ALT_SEPARATOR                  # => "\\"  # On Windows.
+  #     File.basename('foo/bar.txt//\\\\//') # => "bar.txt"
+  #
+  # When `suffix` is <code>'.*'</code>, the last [filename
+  # extension](https://en.wikipedia.org/wiki/Filename_extension), if any, is
+  # removed:
+  #
+  #     File.basename('foo/bar.txt', '.*')     # => "bar"
+  #     File.basename('foo/bar.txt.old', '.*') # => "bar.txt"
+  #     File.basename('foo/bar', '.*')         # => "bar"
+  #
+  # When `suffix` is any string other than <code>''</code> or <code>'.*'</code>,
+  # the matching trailing substring, if any, is removed:
+  #
+  #     File.basename('foo/bar.txt', '.txt') # => "bar"
+  #     File.basename('foo/bar.txt', 'txt')  # => "bar."
+  #     File.basename('foo/bar.txt', '*')    # => "bar.txt"
+  #     File.basename('foo/bar.txt', '.')    # => "bar.txt"
+  #
+  def self.basename: (path file_name, ?string suffix) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.birthtime(path) -> time
+  # -->
+  # Returns a new Time object containing the creation time
+  # of the entry at the given `path`;
+  # see [File System Timestamps](rdoc-ref:file/timestamps.md):
+  #     filepath = '/tmp/t.tmp'
+  # File.birthtime(filepath) # Raises Errno::ENOENT: No such file or directory.
+  # File.write(filepath, 'foo')
+  # File.birthtime(filepath) # => 2026-10-05 13:41:02.330337383 -0500
+  # File.delete(filepath)    # Clean up.
+  #
+  def self.birthtime: (path | IO file_name) -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.blockdev?(object) -> true or false
+  # -->
+  # Returns whether `object` (a path or IO object)
+  # represents a block device (i.e., a direct-access device):
+  #     File.blockdev?('/dev/nvme0n1') # => true
+  # File.blockdev?('/dev/loop0')   # => true
+  # File.blockdev?('/dev/tty')     # => false
+  # File.blockdev?('/dev/null')    # => false
+  # File.blockdev?('nosuch')       # => false
+  # File.blockdev?($stdin)         # => false
+  #
+  # The returned value is filesystem-dependent; returns `false` on Windows or
+  # MacOS.
+  #
+  def self.blockdev?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.chardev?(object) -> true or false
+  # -->
+  # Returns whether `object` (a path or IO object) represents a character device
+  # (i.e., a sequential-access device):
+  #
+  #     File.chardev?('/dev/tty')     # => true
+  #     File.chardev?('/dev/null')    # => true
+  #     File.chardev?($stdin)         # => true
+  #     File.chardev?('/dev/nvme0n1') # => false
+  #     File.chardev?('/dev/loop0')   # => false
+  #     File.chardev?('nosuch')       # => false
+  #
+  # The returned value is filesystem-dependent; on Windows, always `false`.
+  #
+  def self.chardev?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.chmod(mode, *paths) -> integer
+  # -->
+  # Changes the modes of each of the entries at each the given `paths`; returns
+  # the count of the given `paths`. See [Filesystem
+  # Modes](rdoc-ref:file/filesystem_modes.md) and especially [Setting a
+  # Mode](rdoc-ref:file/filesystem_modes.md@Setting+a+Mode).
+  #
+  #     file0path = '/tmp/t0.tmp'
+  #     file1path = '/tmp/t1.tmp'
+  #     File.write(file0path, 'foo')
+  #     File.write(file1path, 'bar')
+  #     '%06o' % File.stat(file0path).mode # => "100664"
+  #     '%06o' % File.stat(file1path).mode # => "100664"
+  #     File.chmod(0o755, file0path, file1path)
+  #     '%06o' % File.stat(file0path).mode # => "100755"
+  #     '%06o' % File.stat(file1path).mode # => "100755"
+  #     File.delete(file0path, file1path)  # Clean up.
+  #
+  def self.chmod: (int mode, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.chown(owner_int, group_int, *paths) -> integer
+  # -->
+  # Changes the owner and group of the entry at each of the given `paths`; returns
+  # the count of the given `paths`:
+  #
+  #     # Super user; all privileges.
+  #     Process.uid                               => 0
+  #     Process.gid                               => 0
+  #     # Create a directory and a file.
+  #     dirpath = 'doc/foo'
+  #     Dir.mkdir(dirpath)
+  #     filepath = 't.tmp'
+  #     File.write(filepath, 'foo')
+  #     # Get their user and group ids.
+  #     dirstat = File::Stat.new(dirpath)
+  #     dirstat.uid                               => 0
+  #     dirstat.gid                               => 0
+  #     filestat = File::Stat.new(filepath)
+  #     filestat.uid                              => 0
+  #     filestat.gid                              => 0
+  #     # Change ownership of both.
+  #     File.chown(1000, 1000, filepath, dirpath) => 2
+  #     dirstat = File::Stat.new(dirpath)
+  #     dirstat.uid                               => 1000
+  #     dirstat.gid                               => 1000
+  #     filestat = File::Stat.new(filepath)
+  #     filestat.uid                              => 1000
+  #     filestat.gid                              => 1000
+  #     # Clean up.
+  #     Dir.rmdir(dirpath)
+  #     File.delete(filepath)
+  #
+  # Notes:
+  #
+  # *   On Windows, the owner and group are not changed.
+  # *   Only a process with superuser privileges can change the owner of an entry.
+  # *   The owner of an entry can change its group to any group to which the owner
+  #     belongs.
+  # *   A `nil` or <code>-1</code> owner or group id is ignored.
+  # *   The method follows symbolic links to the target entry.
+  #
+  def self.chown: (int? owner, int? group, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.ctime(object) -> time
+  # -->
+  # On Windows, returns the birthtime for `object`.
+  # On other systems,
+  # returns a new Time object containing the time of the most recent
+  # metadata change to the entry represented by `object`,
+  # which is a string path or an IO object;
+  # see [File System Timestamps](rdoc-ref:file/timestamps.md):
+  #     dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.ctime(dirpath)                    # => 2026-10-05 16:24:40.347201215 -0500
+  # # Create file therein; file ctime established; directory ctime updated.
+  # filepath = File.join(dirpath, 't.tmp') # => "/tmp/dir/t.tmp"
+  # File.write(filepath, 'foo')
+  # File.ctime(dirpath)                    # => 2026-10-05 16:25:34.790762181 -0500
+  # File.ctime(filepath)                   # => 2026-10-05 16:25:34.790762181 -0500
+  # # Write file; file ctime updated; directory ctime not updated.
+  # File.write(filepath, 'bar')
+  # File.ctime(dirpath)                    # => 2026-10-05 16:25:34.790762181 -0500
+  # File.ctime(filepath)                   # => 2026-10-05 16:26:23.030432041 -0500
+  # # Read file; neither ctime updated.
+  # File.read(filepath)
+  # File.ctime(dirpath)                    # => 2026-10-05 16:25:34.790762181 -0500
+  # File.ctime(filepath)                   # => 2026-10-05 16:26:23.030432041 -0500
+  # FileUtils.rm_rf(dirpath)               # Clean up.
+  #
+  def self.ctime: (path | IO file_name) -> Time
+
+  # <!-- rdoc-file=file.c -->
+  # Removes the entry ([hard link](rdoc-ref:file/hard_links.md)) at each path in
+  # `paths`;
+  # returns the count of removed entries:
+  #     filepath0 = '/tmp/t0.tmp'
+  # filepath1 = '/tmp/t1.tmp'
+  # File.write(filepath0, 'foo')
+  # File.write(filepath1, 'bar')
+  # File.unlink(filepath0, filepath1) # => 2
+  #
+  # If the removed hard link is the last one associated with the inode,
+  # also removes the inode; otherwise, not.
+  # See [Unlinking](rdoc-ref:file/hard_links.md@Unlinking).
+  # Does not follow [symbolic links](rdoc-ref:file/symbolic_links.md);
+  # if the entry is a symbolic link, removes the entry itself (not the link
+  # target).
+  #     filepath = '/tmp/t.tmp'
+  # linkpath = '/tmp/link'
+  # File.write(filepath, 'foo')
+  # File.symlink(filepath, linkpath)
+  # File.unlink(linkpath) # => 1
+  # File.exist?(filepath) # => true
+  # File.unlink(filepath) # => 1
+  #
+  # Raises an exception on any error;
+  # some entries may have been deleted before the error occurs.
+  # ---
+  # The following features are currently experimental and subject to change.
+  # With <code>recursive: true</code>, also removes directories and their
+  # contents.
+  # Returns the number of given paths, not the number of entries within them.
+  # Symbolic links within a tree, or at a given path (even with trailing
+  # slashes), are removed without following their targets.
+  #     Dir.mkdir('tree/subdir', parents: true)
+  # File.write('tree/subdir/file', 'content')
+  # File.unlink('tree', recursive: true) # => 1
+  #
+  # Where supported, recursive removal resolves the parent of each given path
+  # once and uses directory descriptors to traverse its contents. A directory
+  # that is moved during traversal may still have its contents removed through
+  # its descriptor. A bounded number of ancestor descriptors are retained;
+  # older ancestors are closed while their identities and pending entry names
+  # remain in memory. Reopening a parent verifies its device and inode against
+  # the saved identity and raises RuntimeError if they differ. Descriptor usage
+  # is bounded independently of depth.
+  # Concurrent changes can cause an exception after partial removal.
+  # The root directory and paths ending in <code>.</code> or <code>..</code> are
+  # rejected.
+  # On non-Windows platforms, mounted filesystems within a tree are traversed.
+  # On Windows, directories are opened with sharing disabled and are removed
+  # through their handles. Ancestor directories are also kept open; reparse
+  # points in the ancestor path are rejected. A reparse point at or within
+  # the removal target is removed without traversing it. Existing handles
+  # that conflict with exclusive access cause a sharing violation.
+  # Other platforms use path-based traversal, similar to FileUtils.remove_entry.
+  # This fallback cannot prevent following a symbolic link substituted for a
+  # directory during traversal. Avoid using it on trees that another process
+  # can modify concurrently.
+  # ---
+  #
+  alias self.delete self.unlink
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.directory?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a directory;
+  # `object` may be a string path or an IO object:
+  #     File.directory?('/etc')        # => true
+  # File.directory?('/etc/passwd') # => false
+  # File.directory?($stdin)        # => false
+  # File.directory?('nosuch')      # => false
+  #
+  def self.directory?: (path | IO path) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.dirname(path, count = 1) -> string
+  # -->
+  # Returns a string path containing all but the last `count` components of the
+  # given `path`:
+  #
+  #     File.dirname('/usr/lib/linux')     # => "/usr/lib"
+  #     File.dirname('/usr')               # => "/"
+  #     File.dirname('/')                  # => "/"
+  #     File.dirname('lib/')               # => "."
+  #     File.dirname('nosuch')             # => "."
+  #     File.dirname('/usr/lib/linux', 2)  # => "/usr"
+  #     File.dirname('/usr/lib/linux', 20) # => "/"
+  #     File.dirname('/usr/lib/linux', 0)  # => "/usr/lib/linux"
+  #
+  # Components are delimited by File::SEPARATOR and, if non-`nil`,
+  # File::ALT_SEPARATOR.
+  #
+  def self.dirname: (path file_name, ?int level) -> String
+
+  # <!-- rdoc-file=file.c -->
+  # Returns whether the given `object` exists and has size zero.
+  # The given `object` may be the path to a file:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo') # File has non-zero size.
+  # File.zero?(filepath)        # => false
+  # File.truncate(filepath, 0)  # File has zero size.
+  # File.zero?(filepath)        # => true
+  # File.delete(filepath)       # Clean up.
+  #
+  # The given `object` may be the path to a directory:
+  #     dirpath = '/tmp/foo'
+  # Dir.mkdir(dirpath)
+  # Dir.new(dirpath).children.size # => 0
+  # # Size is filesystem-dependent; may or may not be zero.
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # filepath = '/tmp/foo/t.tmp'    # => "/tmp/foo/t.tmp"
+  # File.write(filepath, 'foo')    # Add a child.
+  # Dir.new(dirpath).children.size # => 1
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # FileUtils.rm_rf(dirpath)       # Clean up.
+  #
+  # The given `object` may be an IO object:
+  #     File.zero?($stdin) # => true
+  #
+  # The given object may be none of the above:
+  #     File.zero?('nosuch') # => false
+  #
+  alias self.empty? self.zero?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.executable?(path) -> true or false
+  # -->
+  # Returns whether the filesystem entry at the given `path`
+  # is [executable](rdoc-ref:file/filesystem_modes.md@Executable+Files)
+  # by the effective owner/group of the current process:
+  #     File.executable?('/bin/ruby')   # => true
+  # File.executable?('/etc')        # => true
+  # File.executable?('/etc/passwd') # => false
+  # File.executable?('nosuch')      # => false
+  #
+  # Note that some filesystem settings may cause this method to return `true`
+  # even though the entry is not executable by the effective owner/group.
+  #
+  def self.executable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.executable_real?(path) -> true or false
+  # -->
+  # Like File.executable?, but checks against the real owner/group
+  # instead of the effective owner/group.
+  #
+  def self.executable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.exist?(object) -> true or false
+  # -->
+  # Return whether the specified `object`, a string path or IO object, exists:
+  #
+  #     # String paths.
+  #     File.exist?('README.md') # => true
+  #     File.exist?('.')         # => true
+  #     filepath = 't.tmp'
+  #     File.exist?(filepath)    # => false
+  #     File.write(filepath, 'foo')
+  #     File.exist?(filepath)    # => true
+  #     # File (IO object).
+  #     file = File.new(filepath)
+  #     File.exist?(file)        # => true
+  #     file.close               # Clean up.
+  #     File.unlink(filepath)    # Clean up.
+  #
+  # Follows symbolic links:
+  #
+  #     # Symbolic links.
+  #     File.symlink('README.md', 'README.link')
+  #     File.symlink('nosuch', 'BROKEN.link')
+  #     File.exist?('README.link')  # => true
+  #     File.exist?('BROKEN.link')  # => false
+  #     File.unlink('README.link')  # Clean up.
+  #     File.unlink('BROKEN.link')  # Clean up.
+  #
+  def self.exist?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.expand_path(path, dirpath = '.') -> absolute_path
+  # -->
+  # Returns the string absolute path for the given `path`.
+  # Evaluates a relative path with respect to the directory given by `dirpath`:
+  #     Dir.chdir('/snap')
+  # # Default dirpath.
+  # File.expand_path('README')                  # => "/snap/README"
+  # File.expand_path('bin')                     # => "/snap/bin"
+  # File.expand_path('bin/../var')              # => "/snap/var"  # Cleaned.
+  # # Other dirpath.
+  # File.expand_path('../zip', '/usr/bin/ruby') # => "/usr/bin/zip"
+  # Dir.chdir('/usr/bin')
+  # File.expand_path('../../snap', __FILE__)    # => "/usr/snap"
+  #
+  # Evaluates an absolute path without respect to `dirpath`:
+  #     File.expand_path('/snap')           # => "/snap"
+  # File.expand_path('/snap', 'nosuch') # => "/snap"
+  # File.expand_path('/snap/../snap')   # => "/snap"  # Cleaned.
+  #
+  # More examples:
+  #     Dir.chdir('/usr/bin')
+  # File.expand_path('../../snap', __FILE__) # => "/usr/snap"
+  # File.expand_path('../../snap')           # => "/snap"
+  #
+  def self.expand_path: (path file_name, ?path? dir_string) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.extname(path) -> extension
+  # -->
+  # Returns the filename extension --
+  # usually the portion of the string `path`
+  # beginning from the last period:
+  #     File.extname('t.rb')         # => ".rb"
+  # File.extname('foo.bar.t.rb') # => ".rb"
+  # File.extname('foo/bar/t.rb') # => ".rb"
+  # File.extname('nosuch.txt')   # => ".txt"  # Path need not exist.
+  #
+  # Returns the entire string when there is no period:
+  #     Pathname('foo').extname # => ""
+  #
+  # Returns an empty string when the only period is the first character:
+  #     File.extname('.irbrc') # => ""
+  #
+  # Returns an empty string or <code>'.'</code> when `path` ends with a period:
+  #     File.extname('foo.') # => ""      # On Windows.
+  # File.extname('foo.') # => "."     # Elsewhere.
+  # File.extname('foo....') # => ""   # On Windows.
+  # File.extname('foo....') # => "."  # Elsewhere.
+  #
+  def self.extname: (path path) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.file?(object) -> true or false
+  # -->
+  # Returns whether the given `object`, a string path or IO object,
+  # represents a filesystem entry that exists and is a regular file;
+  # see File.ftype:
+  #     File.file?('/etc/passwd') # => true
+  # File.file?('/etc')        # => false
+  # File.file?($stdin)        # => false
+  # File.file?('nosuch')      # => false
+  #
+  def self.file?: (path | IO file) -> bool
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - File.fnmatch(pattern, path, flags = 0) -> true or false
+  # -->
+  # Returns whether string `pattern` matches against string `path`,
+  # under the control of the given `flags`;
+  # see [Filename Matching](rdoc-ref:file/filename_matching.md).
+  #
+  def self.fnmatch: (string pattern, path path, ?int flags) -> bool
+
+  # <!--
+  #   rdoc-file=dir.rb
+  #   - fnmatch?(pattern, path, flags = 0)
+  # -->
+  #
+  alias self.fnmatch? self.fnmatch
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.ftype(path) -> string
+  # -->
+  # Returns the string type of the object at `path`, one of:
+  # *   <code>'file'</code>.
+  # *   <code>'directory'</code>.
+  # *   <code>'characterSpecial'</code>.
+  # *   <code>'blockSpecial'</code>.
+  # *   <code>'fifo'</code>.
+  # *   <code>'link'</code>.
+  # *   <code>'socket'</code>.
+  # Examples:
+  #     File.ftype('/etc/passwd') # => "file"
+  # File.ftype('/etc')        # => "directory"
+  # File.ftype("/dev/null")   # => "characterSpecial"
+  # File.ftype("/dev/loop0")  # => "blockSpecial"
+  #
+  # File.mkfifo('/tmp/pipe', 0o666)
+  # File.ftype('/tmp/pipe')   # => "fifo"
+  #
+  # File.symlink('/etc/passwd', '/tmp/link')
+  # File.ftype('/tmp/link')   # => "link"
+  #
+  # require 'socket'
+  # UNIXServer.new('/tmp/socket')
+  # File.ftype('/tmp/socket') # => "socket"
+  #
+  # File.delete('/tmp/link', '/tmp/pipe', '/tmp/socket') # Clean up.
+  #
+  # Returns <code>'unknown'</code> if the type cannot be determined.
+  #
+  def self.ftype: (path file_name) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.grpowned?(object) -> true or false
+  # -->
+  # Returns `false` on Windows.
+  # On other systems returns whether the effective group id of the calling process
+  # is the owner of the given `object`.
+  # The given +object+ may be the string path or an IO object:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # File.grpowned?(filepath)       # => true
+  # File.grpowned?('/etc')         # => false
+  # File.grpowned?('/etc/passwd')  # => false
+  # File.grpowned?($stdin)         # => false
+  # File.grpowned?('nosuch')       # => false
+  # File.delete(filepath)          # Clean up.
+  #
+  def self.grpowned?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.identical?(object_0, object_1) -> true or false
+  # -->
+  # Returns whether the given objects represent filesystem entries that are
+  # identical; each object may be a string path or an IO object:
+  #
+  #     # Paths.
+  #     File.identical?('README.md', 'README.md')   # => true  # Same path.
+  #     File.identical?('README.md', './README.md') # => true  # Same entry.
+  #     File.identical?('.', '.')                   # => true  # Directory.
+  #     File.identical?('README.md', 'LEGAL')       # => false
+  #     File.identical?('README.md', 'nosuch')      # => false # Non-existent entry.
+  #     # Links and File object.
+  #     File.link('README.md', 'link')              # Hard link.
+  #     File.symlink('README.md', 'symlink')        # Symbolic link.
+  #     file = File.open('README.md', 'r')          # File object.
+  #     File.identical?('README.md', 'link')        # => true
+  #     File.identical?('README.md', 'symlink')     # => true
+  #     File.identical?('README.md', file)          # => true
+  #     # Clean up.
+  #     File.unlink('link')
+  #     File.unlink('symlink')
+  #     file.close
+  #
+  def self.identical?: (path | IO file_1, path | IO file_2) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.join(*components) -> string
+  # -->
+  # Returns a new string formed by joining the given string `components` with
+  # character <code>'/'</code>:
+  #
+  #     File.join                   # => ""
+  #     File.join('foo')            # => "foo"
+  #     File.join(*%w[bar baz bat]) # => "bar/baz/bat"
+  #
+  def self.join: (*join_path) -> String
+
+  # A path, or an Array of them (that may be nested), for File.join
+  #
+  type join_path = path | Array[join_path]
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.lchmod(mode, *paths) -> paths_count
+  # -->
+  # Not supported on Linux or Windows (raises NotImplementedError).
+  # When supported: like File::chmod,
+  # but does not follow [symbolic links](rdoc-ref:file/symbolic_links.md),
+  # and therefore changes the mode of the entries given by `paths`;
+  # returns the number of paths given:
+  #     File.write('t.tmp', '')
+  # File.symlink('t.tmp', 'link')
+  # File.lstat('t.tmp').mode.to_s(8) # => "100664"
+  # File.lstat('link').mode.to_s(8)  # => "120755"
+  # File.lchmod(0777, 'link')
+  # File.lstat('t.tmp').mode.to_s(8) # => "100664"
+  # File.lstat('link').mode.to_s(8)  # => "120777"
+  # File.delete('t.tmp')
+  # File.delete('link')
+  #
+  def self.lchmod: (int mode, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.lchown(uid, gid, *paths ) -> paths_count
+  # -->
+  # Not supported on some platforms (raises exception).
+  # Calling process must have superuser privileges.
+  # When supported: like File::chown,
+  # but does not follow [symbolic links](rdoc-ref:file/symbolic_links.md),
+  # and therefore changes the ownership of the entries given by `paths`;
+  # returns the number of paths given:
+  #     # Super user; all privileges.
+  # Process.uid # => 0
+  # Process.gid # => 0
+  # # Create regular file and symbolic link to it.
+  # File.write('t.tmp', '')
+  # File.symlink('t.tmp', 'link')
+  # Capture original statuses.
+  # fstat0 = File.stat('t.tmp')  # Method ::stat; status of file.
+  # lstat0 = File.lstat('link')  # Method ::lstat; status of link.
+  # # Original user ids and group ids.
+  # fstat0.uid => 0
+  # fstat0.gid => 0
+  # lstat0.uid => 0
+  # lstat0.gid => 0
+  # # Change ids for link.
+  # File.lchown(1000, 1000, 'link') # => 1
+  # # Capture new statuses.
+  # fstat1 = File.stat('t.tmp')
+  # lstat1 = File.lstat('link')
+  # # User id and group id for file not changed..
+  # fstat1.uid # => 0
+  # fstat1.gid # => 0
+  # # User is and group id for link changed.
+  # lstat1.uid # => 1000
+  # lstat1.gid # => 1000
+  # Clean up.
+  # File.delete('t.tmp')
+  # File.delete('link')
+  #
+  def self.lchown: (int? owner, int? group, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.link(path, new_path) -> 0
+  # -->
+  # Not available on some systems.
+  # Creates a new entry at `new_path` for the existing entry at `path`
+  # using a [hard link](https://en.wikipedia.org/wiki/Hard_link):
+  #     File.write('doc/t.tmp', 'foo')
+  # File.link('doc/t.tmp', 'lib/u.tmp')
+  # File.read('lib/u.tmp') # => "foo"
+  # File.write('lib/u.tmp', 'bar')
+  # File.read('doc/t.tmp') # => "bar"
+  # File.delete('doc/t.tmp')
+  # File.read('lib/u.tmp') # => "bar"
+  # File.delete('lib/u.tmp')
+  #
+  # Raises an exception if the entry at `new_path` exists.
+  #
+  def self.link: (path old_name, path new_name) -> 0
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.lstat(path) -> stat
+  # -->
+  # Returns a new File::Stat object for the entry at `path`.
+  # Unline File.stat, *does not follow* [symbolic links](file/symbolic_links.md);
+  # therefore the returned object contains information for the entry at `path`,
+  # regardless of whether is a symbolic link:
+  #     filepath = '/etc/passwd'
+  # linkpath = '/tmp/foo'
+  # File.symlink(filepath, linkpath)
+  # # Method File.lstat does not follow the symlink, so the birthtimes are different.
+  # File.lstat(filepath).birthtime # => 2025-06-10 11:10:47.358999941 -0500
+  # File.lstat(linkpath).birthtime # => 2026-09-23 14:01:18.248754979 -0500
+  # # Method File.stat follows the symlink, so the birthtimes are the same.
+  # File.stat(filepath).birthtime  # => 2025-06-10 11:10:47.358999941 -0500
+  # File.stat(linkpath).birthtime  # => 2025-06-10 11:10:47.358999941 -0500
+  # File.delete(linkpath)          # Clean up.
+  #
+  def self.lstat: (path file_name) -> File::Stat
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.lutime(atime, mtime, *paths) -> path_count
+  # -->
+  # Like File::utime,
+  # but does not follow [symbolic links](rdoc-ref:file/symbolic_links.md),
+  # and therefore changes the times of the entries given by `paths`,
+  # regardless of whether they are symbolic links;
+  # returns the number of `paths` given:
+  #     # Create a file and a link to it.
+  # file_path = 't.tmp'
+  # File.write(file_path, '')
+  # link_path = 'link'
+  # File.symlink(file_path, link_path)
+  # # Take snapshots of both.
+  # file_stat = File.stat(file_path)
+  # link_stat = File.lstat(link_path)
+  # # Fetch access times and modification times of both.
+  # file_stat.atime # => 2026-06-15 10:45:11.376753268 -0500
+  # file_stat.mtime # => 2026-06-15 10:44:47.335854904 -0500
+  # link_stat.atime # => 2026-06-15 10:44:59.788801128 -0500
+  # link_stat.mtime # => 2026-06-15 10:44:49.367845961 -0500
+  # # Update access time and modification time of the link.
+  # time = Time.now # => 2026-06-15 10:48:57.847422496 -0500
+  # File.lutime(time, time, link_path)
+  # # Take fresh snapshots of both.
+  # file_stat = File.stat(file_path)
+  # link_stat = File.lstat(link_path)
+  # # Fetch access time and modification time of file (not changed).
+  # file_stat.atime # => 2026-06-15 10:45:11.376753268 -0500
+  # file_stat.mtime # => 2026-06-15 10:44:47.335854904 -0500
+  # # Fetch access time and modification time of link (changed).
+  # link_stat.atime # => 2026-06-15 10:49:27.119146136 -0500
+  # link_stat.mtime # => 2026-06-15 10:48:57.847422496 -0500
+  # # Clean up.
+  # File.delete(file_path)
+  # File.delete(link_path)
+  #
+  # Arguments `atime` and `mtime` may be Time objects (as above).
+  # Either or both may be integers;
+  # when an integer `i` is passed, <code>Time.new(i)</code> is used.
+  # Either or both may be `nil`, in which case <code>Time.now</code> is used.
+  # See [File System Timestamps](rdoc-ref:file/timestamps.md).
+  #
+  def self.lutime: (Time | Numeric | nil atime, Time | Numeric | nil mtime, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.mkfifo(path, mode = 0666) -> 0
+  # -->
+  # Creates a FIFO special file at the given `path`,
+  # with the permissions given by `mode`;
+  # see [Filesystem Modes](rdoc-ref:file/filesystem_modes.md):
+  #     path = '/tmp/pipe'
+  # File.mkfifo(path)
+  # File.pipe?(path) # => true
+  # File.ftype(path) # => "fifo"
+  # File.unlink(path)
+  #
+  # Not implemented on Windows.
+  #
+  def self.mkfifo: (path file_name, ?int mode) -> 0
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.mtime(object) -> time
+  # -->
+  # Returns a new Time object containing
+  # the [modification time](rdoc-ref:file/timestamps.md@Modification+Time)
+  # of the given `object`, which may be a string path or an IO object;
+  #     # Create directory; establishes directory mtime.
+  # dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.mtime(dirpath)                    # => 2026-10-12 12:24:08.542476612 -0500
+  # # Create file therein; establishes file mtime, updates directory mtime.
+  # filepath = File.join(dirpath, 't.tmp') # => "/tmp/dir/t.tmp"
+  # File.write(filepath, 'foo')
+  # File.mtime(filepath)                   # => 2026-10-12 12:28:41.261675035 -0500
+  # File.mtime(dirpath)                    # => 2026-10-12 12:28:41.261675035 -0500
+  # # Modify file; updates file mtime, does not update directory mtime.
+  # File.write(filepath, 'bar')
+  # File.mtime(filepath)                   # => 2026-10-12 12:30:09.113910789 -0500
+  # File.mtime(dirpath)                    # => 2026-10-12 12:28:41.261675035 -0500
+  # FileUtils.rm_rf(dirpath) # Clean up.
+  # File.mtime($stdout)                    # => 2026-10-12 12:31:28 -0500
+  # $stdout.flush
+  # File.mtime($stdout)                    # => 2026-10-12 12:31:36 -0500
+  #
+  def self.mtime: (path | IO file_name) -> Time
+
+  # <!--
+  #   rdoc-file=io.c
+  #   - File.open(path, mode = 'r', permissions = 0666, **options) -> file
+  #   - File.open(path, mode = 'r', permissions = 0666, **options) {|file| ... } -> object
+  # -->
+  # Creates a new File object via File.new with the given arguments.
+  # With no block given, returns the File object.
+  # With a block given, calls the block with the File object,
+  # closes the File object, and returns the block's value:
+  #     File.open('doc/maintainers.md') {|file| file.size } # => 14900
+  #
+  # Note that the File object is automatically closed
+  # even if the block raises an exception.
+  #
+  def self.open: (
+    path | int file_name,
+    ?string | int mode,
+    ?int perm,
+    # open options
+    ?mode: Integer | String,
+    ?flags: Integer,
+    ?external_encoding: encoding,
+    ?internal_encoding: encoding,
+    ?encoding: encoding,
+    ?textmode: boolish,
+    ?binmode: boolish,
+    ?autoclose: boolish,
+    ?path: path,
+    # encoding options
+    ?invalid: :replace | nil,
+    ?undef: :replace | nil,
+    ?replace: String | nil,
+    ?fallback: Hash[string, string] | ^(String) -> string | Method | nil,
+    ?xml: :text | :attr | nil,
+    ?cr_newline: bool,
+    ?crlf_newline: bool,
+    ?universal_newline: bool
+  ) -> instance
+               | [T] (
+      path | int file_name,
+      ?string | int mode,
+      ?int perm,
+      # open options
+      ?mode: Integer | String,
+      ?flags: Integer,
+      ?external_encoding: encoding,
+      ?internal_encoding: encoding,
+      ?encoding: encoding,
+      ?textmode: boolish,
+      ?binmode: boolish,
+      ?autoclose: boolish,
+      ?path: path,
+      # encoding options
+      ?invalid: :replace | nil,
+      ?undef: :replace | nil,
+      ?replace: String | nil,
+      ?fallback: Hash[string, string] | ^(String) -> string | Method | nil,
+      ?xml: :text | :attr | nil,
+      ?cr_newline: bool,
+      ?crlf_newline: bool,
+      ?universal_newline: bool
+    ) { (File) -> T } -> T
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.owned?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a filesystem entry or IO object
+  # that exists and is owned by the owner of the current process:
+  #     dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.owned?(dirpath)     # => true
+  # filepath = File.join(dirpath, 't.tmp')
+  # File.write(filepath, 'foo')
+  # File.owned?(filepath)    # => true
+  # File.owned?($stdin)      # => true
+  # File.owned?('/tmp')      # => false
+  # File.owned?('nosuch')    # => false
+  # FileUtils.rm_rf(dirpath) # Clean up.
+  #
+  def self.owned?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.path(path) -> string
+  # -->
+  # Returns a string representation of the given `path`:
+  #     File.path(File::NULL) # => "/dev/null"
+  # File.path('/tmp')     # => "/tmp"
+  # File.path('../ruby')  # => "../ruby"
+  # File.path($stdin)     # => "<STDIN>"
+  # File.path('nosuch')   # => "nosuch"
+  #
+  def self.path: (path path) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.pipe?(path) -> true or false
+  # -->
+  # Returns whether the entry at the given `path` is a pipe:
+  #     pipepath = '/tmp/pipe'
+  # File.pipe?(pipepath)      # => false
+  # File.mkfifo(pipepath)
+  # File.pipe?(pipepath)      # => true
+  # File.pipe?('/etc')        # => false
+  # File.pipe?('/etc/passwd') # => false
+  # File.delete(pipepath)     # Clean up.
+  #
+  def self.pipe?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.readable?(path) -> true or false
+  # -->
+  # Returns whether the entry at the given `path`
+  # exists and is readable by the owner and group of the current process;
+  # see [Permissions](rdoc-ref:file/filesystem_modes.md@Permissions):
+  #     path = '/tmp/secret.txt'
+  # File.write(path, 'foo')
+  # File.readable?(path)     # => true
+  # File.chmod(0o000, path)
+  # File.readable?(path)     # => false
+  # File.delete(path)        # Clean up.
+  # File.readable?('nosuch') # => false
+  #
+  def self.readable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.readable_real?(path) -> true or false
+  # -->
+  # Like File.readable?, but checks against the real owner and group ids
+  # instead of the effective ids.
+  #
+  def self.readable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.readlink(link_path) -> string
+  # -->
+  # Returns the string path to the entry referenced
+  # by the [symbolic link](rdoc-ref:file/symbolic_links.md) at `link_path`:
+  #     filepath = 'doc/maintainers.md'
+  # linkpath = '/tmp/link'
+  # File.symlink(filepath, linkpath)
+  # File.readlink(linkpath) # => "doc/maintainers.md"
+  # File.delete(linkpath)   # Clean up.
+  #
+  # Raises Errno::EINVAL if the entry referenced by `link_path`
+  # is not a symbolic link.
+  #
+  def self.readlink: (path link_name) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.realdirpath(pathname [, dir_string])  ->  real_pathname
+  # -->
+  # Returns the real (absolute) pathname of *pathname* in the actual filesystem.
+  # The real pathname doesn't contain symlinks or useless dots.
+  #
+  # If *dir_string* is given, it is used as a base directory for interpreting
+  # relative pathname instead of the current directory.
+  #
+  # The last component of the real pathname can be nonexistent.
+  #
+  def self.realdirpath: (path pathname, ?path dir_string) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.realpath(pathname [, dir_string])  ->  real_pathname
+  # -->
+  # Returns the real (absolute) pathname of *pathname* in the actual filesystem
+  # not containing symlinks or useless dots.
+  #
+  # If *dir_string* is given, it is used as a base directory for interpreting
+  # relative pathname instead of the current directory.
+  #
+  # All components of the pathname must exist when this method is called.
+  #
+  def self.realpath: (path pathname, ?path dir_string) -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.rename(path, new_path) -> 0
+  # -->
+  # Moves the entry at the given `path` to the given `new_path`.
+  # Does not follow [symbolic links](rdoc-ref:file/symbolic_links.md);
+  # if the entry is a symlink, the link itself is renamed.
+  # The examples below use two temporary directories:
+  #     src_dirpath = '/tmp/src/' # => "/tmp/src/"
+  # dst_dirpath = '/tmp/dst/' # => "/tmp/dst/"
+  # Dir.mkdir(src_dirpath)
+  # Dir.mkdir(dst_dirpath)
+  #
+  # The entry to be renamed may be a file:
+  #     src_filepath = File.join(src_dirpath, 't.tmp') # => "/tmp/src/t.tmp"
+  # File.write(src_filepath, 'foo')
+  # dst_filepath = File.join(dst_dirpath, 'u.tmp') # => "/tmp/dst/u.tmp"
+  # File.rename(src_filepath, dst_filepath)
+  # File.exist?(src_filepath)                      # => false
+  # File.exist?(dst_filepath)                      # => true
+  # File.delete(dst_filepath)                      # Clean up.
+  #
+  # The entry to be renamed may be a symbolic link:
+  #     filepath = File.join(src_dirpath, 't.tmp') # => "/tmp/src/t.tmp"
+  # File.write(src_filepath, 'foo')
+  # linkpath = File.join(src_dirpath, 'u.tmp') # => "/tmp/src/u.tmp"
+  # File.symlink(filepath, linkpath)
+  # File.readlink(linkpath)                    # => "/tmp/src/t.tmp"
+  # newpath = File.join(dst_dirpath, 'v.tmp')  # => "/tmp/dst/v.tmp"
+  # File.rename(linkpath, newpath)             # Symlink not followed.
+  # File.readlink(newpath)                     # => "/tmp/src/t.tmp"
+  # File.delete(filepath, newpath)             # Clean up.
+  #
+  # The entry to be renamed may be a directory:
+  #     old_dirpath = File.join(src_dirpath, 'olddir') # => "/tmp/src/olddir"
+  # Dir.mkdir(old_dirpath)
+  # new_dirpath = File.join(dst_dirpath, 'newdir') # => "/tmp/dst/newdir"
+  # File.rename(old_dirpath, new_dirpath)
+  # File.directory?(new_dirpath)                   # => true
+  # Dir.rmdir(new_dirpath)                         # Clean up.
+  #
+  # Clean up:
+  #     FileUtils.rm_rf(src_dirpath) # => ["/tmp/src/"]
+  # FileUtils.rm_rf(dst_dirpath)  # => ["/tmp/dst/"]
+  #
+  # Raises SystemCallError if the file cannot be renamed.
+  #
+  def self.rename: (path old_name, path new_name) -> 0
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.setgid?(object) -> true or false
+  # -->
+  # Returns whether the setgid bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     path = '/tmp/t.tmp'
+  # File.write(path, 'foo')
+  # mode = File.stat(path).mode.to_s(8) # => "100664"
+  # File.setgid?(path)                  # => false
+  # File.chmod(0o2644, path)            # Set the bit.
+  # mode = File.stat(path).mode.to_s(8) # => "102644"
+  # File.setgid?(path)                  # => true
+  # File.delete(path)                   # Clean up.
+  # File.setgid?($stdin)                # => false
+  #
+  # On Windows, the bit is never set; the method always returns `false`.
+  #
+  def self.setgid?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.setuid?(object) -> true or false
+  # -->
+  # Returns whether the setuid bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     path = '/tmp/t.tmp'
+  # File.write(path, 'foo')
+  # mode = File.stat(path).mode.to_s(8) # => "100664"
+  # File.setuid?(path)                  # => false
+  # File.chmod(0o4644, path)            # Set the bit.
+  # mode = File.stat(path).mode.to_s(8) # => "104644"
+  # File.setuid?(path)                  # => true
+  # File.delete(path)                   # Clean up.
+  # File.setuid?($stdin)                # => false
+  #
+  # On Windows, the bit is never set; the method always returns `false`.
+  #
+  def self.setuid?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.size(object) -> integer
+  # -->
+  # Returns the size in bytes of the given `object`,
+  # which may be a string path or an IO object:
+  #     File.size('/etc/passwd') # => 3092   # Regular file.
+  # File.size('/etc')        # => 12288  # Directory.
+  # File.size($stdin)        # => 0      # IO object.
+  #
+  def self.size: (path | IO file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.size?(object) -> integer or nil
+  # -->
+  # Returns the size in bytes of the given `object`
+  # if the entry exists and has non-zero size, `nil` otherwise;
+  # the `object` may be a string path or an IO object:
+  #     # Regular file.
+  # filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # File.size?(filepath)   # => 3    # Non-zero size.
+  # File.write(filepath, '')
+  # File.size?(filepath)   # => nil  # Zero size.
+  # File.delete(filepath)            # Clean up.
+  # File.size?(filepath)   # => nil  # Non-existent.
+  # # Directory.
+  # dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)
+  # File.size?(dirpath)   # => 4096 # Non-zero size.
+  # Dir.rmdir(dirpath)              # Clean up.
+  # File.size?(dirpath)   # => nil  # Non-existent.
+  #
+  def self.size?: (path | IO file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.socket?(object) -> true or false
+  # -->
+  # Returns whether the given `object` represents a socket;
+  # the `object` may be a path or an IO object:
+  #     require 'socket'
+  # socket_path = '/tmp/socket'
+  # server = UNIXServer.new(socket_path)
+  # File.socket?(socket_path) # => true
+  # server.close              # Clean up.
+  # File.delete(socket_path)  # Clean up.
+  # file_path = '/etc/passwd'
+  # File.file?(file_path)     # => true
+  # File.socket?(file_path)   # => false
+  # File.socket?($stdin)      # => false
+  # File.socket?('nosuch')    # => false
+  #
+  def self.socket?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.split(string) -> array_of_strings
+  # -->
+  # Returns a 2-element array of strings containing the ::dirname and ::basename
+  # of the the given `string`:
+  #     File.split('doc/maintainers.md') # => ["doc", "maintainers.md"]
+  # File.split('doc/')               # => [".", "doc"]
+  # File.split('README.md')          # => [".", "README.md"]
+  # File.split('/tmp/nosuch')        # => ["/tmp", "nosuch"]
+  # File.split('@@##$$/%%^^&&')      # => ["@@#\#$$", "%%^^&&"]
+  #
+  def self.split: (path file_name) -> [ String, String ]
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.stat(path) -> stat
+  # -->
+  # Returns a new File::Stat object for the entry at `path`.
+  # Unlike File.lstat, *does follow* [symbolic links](file/symbolic_links.md);
+  # therefore if the entry is a symbolic link,
+  # the returned object contains information for the target entry, not the
+  # symbolic link:
+  #     filepath = '/etc/passwd'
+  # linkpath = '/tmp/foo'
+  # File.symlink(filepath, linkpath)
+  # # Method File.stat follows the symlink, so the birthtimes are the same.
+  # File.stat(filepath).birthtime  # => 2025-06-10 11:10:47.358999941 -0500
+  # File.stat(linkpath).birthtime  # => 2025-06-10 11:10:47.358999941 -0500
+  # # Method File.lstat does not follow the symlink, so the birthtimes are different.
+  # File.lstat(filepath).birthtime # => 2025-06-10 11:10:47.358999941 -0500
+  # File.lstat(linkpath).birthtime # => 2026-09-23 14:01:18.248754979 -0500
+  # File.delete(linkpath)          # Clean up.
+  #
+  def self.stat: (path file_name) -> File::Stat
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.sticky?(object) -> true or false
+  # -->
+  # Returns whether the sticky bit is set
+  # in the [special bits](rdoc-ref:file/filesystem_modes.md@Special+Bits)
+  # for the given `object`, which may be a path or an IO object:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # mode = File.stat(filepath).mode.to_s(8) # => "100664"
+  # File.sticky?(filepath)                  # => false
+  # File.chmod(01644, filepath)             # Set sticky bit.
+  # mode = File.stat(filepath).mode.to_s(8) # => "101644"
+  # File.sticky?(filepath)                  # => true
+  # File.delete(filepath)                   # Clean up.
+  # File.sticky?($stdin)                    # => false
+  # File.sticky?('nosuch')                  # => false
+  #
+  # Returns `false` on Windows.
+  #
+  def self.sticky?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.symlink(target_path, link_path) -> 0
+  # -->
+  # Not supported on some platforms.
+  # Creates a [symbolic link](rdoc-ref:file/symbolic_links.md)
+  # at `link_path` to the entry at `target_path`:
+  #     filepath = '/etc/passwd'                   # Regular file.
+  # linkpath = '/tmp/foo'
+  # File.symlink(filepath, linkpath)
+  # File.readlink(linkpath)                    # => "/etc/passwd"
+  # File.read(filepath) == File.read(linkpath) # => true
+  #
+  # If the entry at `target_path` is itself a symbolic link,
+  # that link is *not* followed:
+  #     link2path = '/tmp/bar'
+  # File.symlink(linkpath, link2path)
+  # File.readlink(link2path)                    # => "/tmp/foo"
+  # File.read(filepath) == File.read(link2path) # => true
+  # File.delete(linkpath, link2path)            # Clean up.
+  #
+  def self.symlink: (path old_name, path new_name) -> 0
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.symlink?(path) -> true or false
+  # -->
+  # Returns whether the entry at `path`
+  # is a [symbolic link](rdoc-ref:file/symbolic_links.md):
+  #     filepath = '/etc/passwd'
+  # linkpath = '/tmp/foo'
+  # File.symlink(filepath, linkpath)
+  # File.symlink?(filepath) # => false
+  # File.symlink?(linkpath) # => true
+  # File.symlink?('.')      # => false
+  # File.delete(linkpath)   # Clean up.
+  #
+  def self.symlink?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.truncate(filepath, size) -> 0
+  # -->
+  # Adjusts the size of file `filepath` to the given `size`:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, '0123456789')
+  # File.read(filepath)   # => "0123456789"
+  # File.truncate(filepath, 5)
+  # File.read(filepath)   # => "01234"
+  #
+  # Pads with null characters if necessary:
+  #     File.truncate(filepath, 10)
+  # File.read(filepath)   # => "01234\u0000\u0000\u0000\u0000\u0000"
+  # File.delete(filepath) # Clean up.
+  #
+  def self.truncate: (path file_name, int length) -> 0
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.umask()          -> integer
+  #   - File.umask(integer)   -> integer
+  # -->
+  # Returns the current umask value for this process. If the optional argument is
+  # given, set the umask to that value and return the previous value. Umask values
+  # are *subtracted* from the default permissions, so a umask of `0222` would make
+  # a file read-only for everyone.
+  #
+  #     File.umask(0006)   #=> 18
+  #     File.umask         #=> 6
+  #
+  def self.umask: (?int umask) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.delete(*paths, recursive: false) -> integer
+  #   - File.unlink(*paths, recursive: false) -> integer
+  # -->
+  # Removes the entry ([hard link](rdoc-ref:file/hard_links.md)) at each path in
+  # `paths`;
+  # returns the count of removed entries:
+  #     filepath0 = '/tmp/t0.tmp'
+  # filepath1 = '/tmp/t1.tmp'
+  # File.write(filepath0, 'foo')
+  # File.write(filepath1, 'bar')
+  # File.unlink(filepath0, filepath1) # => 2
+  #
+  # If the removed hard link is the last one associated with the inode,
+  # also removes the inode; otherwise, not.
+  # See [Unlinking](rdoc-ref:file/hard_links.md@Unlinking).
+  # Does not follow [symbolic links](rdoc-ref:file/symbolic_links.md);
+  # if the entry is a symbolic link, removes the entry itself (not the link
+  # target).
+  #     filepath = '/tmp/t.tmp'
+  # linkpath = '/tmp/link'
+  # File.write(filepath, 'foo')
+  # File.symlink(filepath, linkpath)
+  # File.unlink(linkpath) # => 1
+  # File.exist?(filepath) # => true
+  # File.unlink(filepath) # => 1
+  #
+  # Raises an exception on any error;
+  # some entries may have been deleted before the error occurs.
+  # ---
+  # The following features are currently experimental and subject to change.
+  # With <code>recursive: true</code>, also removes directories and their
+  # contents.
+  # Returns the number of given paths, not the number of entries within them.
+  # Symbolic links within a tree, or at a given path (even with trailing
+  # slashes), are removed without following their targets.
+  #     Dir.mkdir('tree/subdir', parents: true)
+  # File.write('tree/subdir/file', 'content')
+  # File.unlink('tree', recursive: true) # => 1
+  #
+  # Where supported, recursive removal resolves the parent of each given path
+  # once and uses directory descriptors to traverse its contents. A directory
+  # that is moved during traversal may still have its contents removed through
+  # its descriptor. A bounded number of ancestor descriptors are retained;
+  # older ancestors are closed while their identities and pending entry names
+  # remain in memory. Reopening a parent verifies its device and inode against
+  # the saved identity and raises RuntimeError if they differ. Descriptor usage
+  # is bounded independently of depth.
+  # Concurrent changes can cause an exception after partial removal.
+  # The root directory and paths ending in <code>.</code> or <code>..</code> are
+  # rejected.
+  # On non-Windows platforms, mounted filesystems within a tree are traversed.
+  # On Windows, directories are opened with sharing disabled and are removed
+  # through their handles. Ancestor directories are also kept open; reparse
+  # points in the ancestor path are rejected. A reparse point at or within
+  # the removal target is removed without traversing it. Existing handles
+  # that conflict with exclusive access cause a sharing violation.
+  # Other platforms use path-based traversal, similar to FileUtils.remove_entry.
+  # This fallback cannot prevent following a symbolic link substituted for a
+  # directory during traversal. Avoid using it on trees that another process
+  # can modify concurrently.
+  # ---
+  #
+  def self.unlink: (*path file_name, ?recursive: bool) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.utime(atime, mtime, *paths) -> integer
+  # -->
+  # For the entry at the paths in `paths`,
+  # updates its access time to the given `atime`
+  # and its modification time to the given `mtime`;
+  # see [Filesystem Timestamps](rdoc-ref:file/timestamps.md).
+  # Returns the number of entries updated.
+  # Each path points to a file or directory.
+  # Each given time may be a Time object, an integer representing a time,
+  # or `nil` (meaning Time.now):
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo')
+  # File.atime(filepath)  # => 2026-09-29 12:38:29.889703781 -0500
+  # File.mtime(filepath)  # => 2026-09-29 12:38:29.889703781 -0500
+  # time = Time.now
+  # File.utime(time, time, filepath)
+  # File.atime(filepath)  # => 2026-09-29 12:38:52.533160634 -0500
+  # File.mtime(filepath)  # => 2026-09-29 12:38:52.533160634 -0500
+  # File.utime(0, 0, filepath)
+  # File.atime(filepath)  # => 1969-12-31 18:00:00 -0600
+  # File.mtime(filepath)  # => 1969-12-31 18:00:00 -0600
+  # File.utime(nil, nil, filepath)
+  # File.atime(filepath)  # => 2026-09-29 12:39:50.859421265 -0500
+  # File.mtime(filepath)  # => 2026-09-29 12:39:50.859421265 -0500
+  # File.delete(filepath) # Clean up.
+  #
+  # Raises an exception if any entry cannot be updated;
+  # some entries may have already been updated.
+  # Follows symbolic links; use File.lutime to update the times for symbolic
+  # links.
+  #
+  def self.utime: (Time | Numeric | nil atime, Time | Numeric | nil mtime, *path file_name) -> Integer
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.world_readable?(object) -> integer or nil
+  # -->
+  # Returns the integer
+  # [permissions](rdoc-ref:file/filesystem_modes.md@Permissions)
+  # for the given `object`
+  # if it exists and is readable by others;
+  # otherwise, returns `nil`:
+  #     filepath = '/tmp/t.tmp'
+  # File.world_readable?(filepath)         # => nil   # Non-existent.
+  # File.write(filepath, 'foo')                       # Create file.
+  # File.world_readable?(filepath).to_s(8) # => "664" # World-readable.
+  # File.chmod(0o000, filepath)                       # Change to unreadable.
+  # File.world_readable?(filepath)         # => nil   # Not world-readable.
+  # File.delete(filepath)                             # Clean up.
+  # File.world_readable?('.').to_s(8)      # => "775" # Directory.
+  # File.world_readable?($stdin)           # => nil   # IO object.
+  #
+  def self.world_readable?: (path | IO file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.world_writable?(object) -> integer or nil
+  # -->
+  # If the given `object` exists and is writable by others,
+  # returns the integer
+  # [permissions](rdoc-ref:file/filesystem_modes.md@Permissions)
+  # for the entry;
+  # otherwise, returns `nil`:
+  #     filepath = '/tmp/t.tmp'
+  # File.world_writable?(filepath)         # => nil    # Non-existent.
+  # File.write(filepath, 'foo')                        # Create file.
+  # File.world_writable?(filepath)         # => nil    # Not world-writable.
+  # File.chmod(0o777, filepath)                        # Make world-writable.
+  # File.world_writable?(filepath).to_s(8) # => "777"  # World-writable.
+  # File.delete(filepath)                              # Clean up.
+  # File.world_writable?('/tmp').to_s(8)   # => "777"  # Directory.
+  # File.world_writable?($stdin)           # => nil    # IO object.
+  #
+  def self.world_writable?: (path | IO file_name) -> Integer?
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.writable?(object) -> true or false
+  # -->
+  # Returns whether given `object` exists and is writable by the owner and group
+  # in the current process:
+  #     filepath = '/tmp/secret.txt'
+  # File.writable?(filepath)   # => false  # Non-existent.
+  # File.write(filepath, 'foo')            # Create file.
+  # File.writable?(filepath)   # => true   # Writable.
+  # File.chmod(0o000, filepath)            # Make non-writable.
+  # File.writable?(filepath)   # => false  # Not writable.
+  # File.delete(filepath)                  # Clean up.
+  # File.writable?('/etc')     # => false  # Directory.
+  # File.writable?($stdin)     # => false  # IO object.
+  #
+  # Note that filesystem security features may cause this method to return `true`
+  # even when the file is not writable by the owner and group.
+  #
+  def self.writable?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.writable_real?(object) -> true or false
+  # -->
+  # Like File.writable?, but checks against the real owner and group
+  # instead of the effective owner and group.
+  # Note that filesystem security features may cause this method to return `true`
+  # even when the object is not writable by the real owner and group.
+  #
+  def self.writable_real?: (path file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - File.zero?(object) -> true or false
+  #   - File.empty?(object) -> true or false
+  # -->
+  # Returns whether the given `object` exists and has size zero.
+  # The given `object` may be the path to a file:
+  #     filepath = '/tmp/t.tmp'
+  # File.write(filepath, 'foo') # File has non-zero size.
+  # File.zero?(filepath)        # => false
+  # File.truncate(filepath, 0)  # File has zero size.
+  # File.zero?(filepath)        # => true
+  # File.delete(filepath)       # Clean up.
+  #
+  # The given `object` may be the path to a directory:
+  #     dirpath = '/tmp/foo'
+  # Dir.mkdir(dirpath)
+  # Dir.new(dirpath).children.size # => 0
+  # # Size is filesystem-dependent; may or may not be zero.
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # filepath = '/tmp/foo/t.tmp'    # => "/tmp/foo/t.tmp"
+  # File.write(filepath, 'foo')    # Add a child.
+  # Dir.new(dirpath).children.size # => 1
+  # File.size(dirpath)             # => 4096
+  # File.zero?(dirpath)            # => false
+  # FileUtils.rm_rf(dirpath)       # Clean up.
+  #
+  # The given `object` may be an IO object:
+  #     File.zero?($stdin) # => true
+  #
+  # The given object may be none of the above:
+  #     File.zero?('nosuch') # => false
+  #
+  def self.zero?: (path | IO file_name) -> bool
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - atime -> time
+  # -->
+  # Returns a new Time object containing the time of the most recent
+  # access to `self`.
+  # See [File System Timestamps](rdoc-ref:file/timestamps.md).
+  # Access time for a file is established when it is created,
+  # and may be updated when the file content is read:
+  #     filepath = '/tmp/t.tmp'
+  # File.exist?(filepath)       # => false
+  # File.write(filepath, 'foo') # Establishes access time.
+  # file = File.new(filepath)
+  # file.atime                  # => 2026-10-04 14:48:30.323100327 -0500
+  # file.read                   # Updates access time.
+  # file.atime                  # => 2026-10-04 14:49:01.104340829 -0500
+  # # Clean up.
+  # file.close
+  # File.delete(filepath)
+  #
+  def atime: () -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - birthtime -> new_time
+  # -->
+  # Returns a new Time object containing the create time for `self`:
+  #
+  #     filepath = 't.tmp'
+  #     File.write(filepath, 'foo')
+  #     file = File.new(filepath)
+  #     file.birthtime # => 2026-04-14 15:53:45.002656 -0500
+  #     File.write(filepath, 'bar')
+  #     file.birthtime # => 2026-04-14 15:53:45.002656 -0500
+  #     file.close
+  #     File.delete(filepath)
+  #     file.birthtime # Raises IOError: closed stream
+  #
+  # See [File System Timestamps](rdoc-ref:file/timestamps.md).
+  #
+  def birthtime: () -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - chmod(mode) -> 0
+  # -->
+  # Changes the mode of `self`;  returns '0'. See [Filesystem
+  # Modes](rdoc-ref:file/filesystem_modes.md) and especially [Setting a
+  # Mode](rdoc-ref:file/filesystem_modes.md@Setting+a+Mode).
+  #
+  #     filepath = '/tmp/t.tmp'
+  #     File.write(filepath, 'foo')
+  #     '%06o' % File.stat(filepath).mode      # => "100664"
+  #     file = File.new(filepath)
+  #     file.chmod(0o755)
+  #     '%06o' % File.stat(filepath).mode      # => "100755"
+  #     # Clean up.
+  #     file.close
+  #     File.delete(filepath)
+  #
+  def chmod: (int mode) -> (0 | nil)
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - file.chown(owner_int, group_int )   -> 0
+  # -->
+  # Changes the owner and group of *file* to the given numeric owner and group
+  # id's. Only a process with superuser privileges may change the owner of a file.
+  # The current owner of a file may change the file's group to any group to which
+  # the owner belongs. A `nil` or -1 owner or group id is ignored. Follows
+  # symbolic links. See also File#lchown.
+  #
+  #     File.new("testfile").chown(502, 1000)
+  #
+  def chown: (int? owner, int? group) -> (0 | nil)
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - ctime -> time
+  # -->
+  # On Windows, returns the birthtime for the entry in `self`.
+  # On other systems,
+  # returns a new Time object containing the time of the most recent
+  # metadata change to the entry in `self`;
+  # see [File System Timestamps](rdoc-ref:file/timestamps.md):
+  #     # A directory.
+  # dirpath = '/tmp/dir'
+  # Dir.mkdir(dirpath)                     # Establishes directory ctime.
+  # dir = File.new(dirpath) # (Dir does not have method ctime; we use File.)
+  # dir.ctime                              # => 2026-10-05 17:23:49.406452569 -0500
+  # # A file therein.
+  # filepath = File.join(dirpath, 't.tmp') # => "/tmp/dir/t.tmp"
+  # File.write(filepath, 'foo')            # Establishes file ctime.
+  # file = File.new(filepath)
+  # file.ctime                             # => 2026-10-05 17:26:26.467758515 -0500
+  # dir.ctime                              # => 2026-10-05 17:26:26.467758515 -0500
+  # File.write(filepath, 'bar')            # Updates file ctime; not directory ctime.
+  # file.ctime                             # => 2026-10-05 17:28:26.307497599 -0500
+  # dir.ctime                              # => 2026-10-05 17:26:26.467758515 -0500
+  # FileUtils.rm_rf(dirpath)               # Clean up.
+  #
+  def ctime: () -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - flock(locking_constant) -> 0 or false
+  # -->
+  # Locks or unlocks file `self` according to the given `locking_constant`,
+  # a bitwise OR of the values in the table below.
+  # Not available on all platforms.
+  # Returns `false` if <code>File::LOCK_NB</code> is specified and the operation
+  # would have blocked;
+  # otherwise returns `0`.
+  #          Constant         |    Lock    |                                                                 Effect
+  # --------------------------|------------|----------------------------------------------------------------------------------------------------------------------------------------
+  # <code>File::LOCK_EX</code>| Exclusive  |                                   Only one process may hold an exclusive lock for `self` at a time.
+  # <code>File::LOCK_NB</code>|Non-blocking|No blocking; may be combined with <code>File::LOCK_SH</code> or <code>File::LOCK_EX</code> using the bitwise OR operator <code>|</code>.
+  # <code>File::LOCK_SH</code>|   Shared   |                              Multiple processes may each hold a shared lock for `self` at the same time.
+  # <code>File::LOCK_UN</code>|   Unlock   |                                             Remove an existing lock held by this process.
+  # Example:
+  #     # Update a counter using an exclusive lock.
+  # # Don't use File::WRONLY because it truncates the file.
+  # File.open('counter', File::RDWR | File::CREAT, 0644) do |f|
+  #   f.flock(File::LOCK_EX)
+  #   value = f.read.to_i + 1
+  #   f.rewind
+  #   f.write("#{value}\n")
+  #   f.flush
+  #   f.truncate(f.pos)
+  # end
+  #
+  # # Read the counter using a shared lock.
+  # File.open('counter', 'r') do |f|
+  #   f.flock(File::LOCK_SH)
+  #   f.read
+  # end
+  #
+  def flock: (int locking_constant) -> (0 | false)
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - lstat -> stat
+  # -->
+  # Returns a new File::Stat object for `self`.
+  # Unlike File#stat, *does not follow* symbolic links;
+  # therefore if `self` is a symbolic link,
+  # the returned object contains information for `self`, not the target entry:
+  #     file_path = '/etc/passwd'
+  # link_path = '/tmp/foo'
+  # File.symlink(file_path, link_path)
+  # file = File.new(file_path) # => #<File:/etc/passwd>
+  # link = File.new(link_path) # => #<File:/tmp/foo>
+  # # Method lstat does not follow the symlink, so the birthtimes are different.
+  # file.lstat.birthtime       # => 2025-06-10 11:10:47.358999941 -0500
+  # link.lstat.birthtime       # => 2026-09-23 16:35:59.321566598 -0500
+  # # Method stat does follow the symlink, so the birthtimes are the same.
+  # file.stat.birthtime        # => 2025-06-10 11:10:47.358999941 -0500
+  # link.stat.birthtime        # => 2025-06-10 11:10:47.358999941 -0500
+  # File.delete(link_path)     # Clean up.
+  #
+  def lstat: () -> (File::Stat | nil)
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - mtime -> time
+  # -->
+  # Returns a new Time object containing
+  # the [modification time](rdoc-ref:file/timestamps.md@Modification+Time)
+  # for `self`:
+  #     filepath = '/tmp/t.tmp'
+  # file = File.new(filepath, 'w+')
+  # file.mtime # => 2026-10-13 10:27:02.446070725 -0500
+  # file.write('foo')
+  # file.flush
+  # file.mtime # => 2026-10-13 10:27:49.252424006 -0500
+  # # Clean up.
+  # file.close
+  # File.delete(filepath)
+  #
+  def mtime: () -> Time
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - file.path  ->  filename
+  #   - file.to_path  ->  filename
+  # -->
+  # Returns the pathname used to create *file* as a string. Does not normalize the
+  # name.
+  #
+  # The pathname may not point to the file corresponding to *file*. For instance,
+  # the pathname becomes void when the file has been moved or deleted.
+  #
+  # This method raises IOError for a *file* created using File::Constants::TMPFILE
+  # because they don't have a pathname.
+  #
+  #     File.new("testfile").path               #=> "testfile"
+  #     File.new("/tmp/../tmp/xxx", "w").path   #=> "/tmp/../tmp/xxx"
+  #
+  def path: () -> String
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - size -> integer
+  # -->
+  # Returns the size of `self` in bytes:
+  #     File.new('/etc/passwd').size # => 3092   # Regular file.
+  # File.new('/etc').size        # => 12288  # Directory.
+  #
+  def size: () -> Integer
+
+  # <!-- rdoc-file=file.c -->
+  # Returns the pathname used to create *file* as a string. Does not normalize the
+  # name.
+  #
+  # The pathname may not point to the file corresponding to *file*. For instance,
+  # the pathname becomes void when the file has been moved or deleted.
+  #
+  # This method raises IOError for a *file* created using File::Constants::TMPFILE
+  # because they don't have a pathname.
+  #
+  #     File.new("testfile").path               #=> "testfile"
+  #     File.new("/tmp/../tmp/xxx", "w").path   #=> "/tmp/../tmp/xxx"
+  #
+  alias to_path path
+
+  # <!--
+  #   rdoc-file=file.c
+  #   - truncate(size) -> 0
+  # -->
+  # Adjusts the size of `self` to the given `size`,
+  # regardless of the current [position](rdoc-ref:IO@Position);
+  # does not adjust the position:
+  #     filepath = '/tmp/t.tmp'
+  # file = File.new(filepath, 'w+')
+  # file.write('0123456789')
+  # file.truncate(5)
+  # file.pos  # => 10
+  # file.rewind
+  # file.read # => "01234"
+  #
+  # Pads with null characters if necessary:
+  #     file.truncate(10)
+  # file.pos  # => 5
+  # file.rewind
+  # file.read # => "01234\u0000\u0000\u0000\u0000\u0000"
+  # # Clean up.
+  # file.close
+  # File.delete(filepath)
+  #
+  def truncate: (int length) -> 0
+end

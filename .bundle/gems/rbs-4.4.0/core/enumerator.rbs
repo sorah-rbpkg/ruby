@@ -1,0 +1,1022 @@
+# <!-- rdoc-file=enumerator.c -->
+# Class Enumerator supports:
+#
+# *   [External iteration](rdoc-ref:Enumerator@External+Iteration).
+# *   [Internal iteration](rdoc-ref:Enumerator@Internal+Iteration).
+#
+# An Enumerator may be created by the following methods:
+#
+# *   Object#to_enum.
+# *   Object#enum_for.
+# *   Enumerator.new.
+#
+# In addition, certain Ruby methods return Enumerator objects: a Ruby iterator
+# method that accepts a block may return an Enumerator if no block is given.
+# There are many such methods, for example, in classes Array and Hash. (In the
+# documentation for those classes, search for `new_enumerator`.)
+#
+# ## Internal Iteration
+#
+# In _internal iteration_, an iterator method drives the iteration and the
+# caller's block handles the processing; this example uses method
+# #each_with_index:
+#
+#     words = %w[foo bar baz] # => ["foo", "bar", "baz"]
+#     enumerator = words.each # => #<Enumerator: ...>
+#     enumerator.each_with_index {|word, i| puts "#{i}: #{word}" }
+#     0: foo
+#     1: bar
+#     2: baz
+#
+# Iterator methods in class Enumerator include:
+#
+# *   #each: passes each item to the block.
+# *   #each_with_index: passes each item and its index to the block.
+# *   #each_with_object (aliased as #with_object): passes each item and a given
+#     object to the block.
+# *   #with_index: like #each_with_index, but starting at a given offset
+#     (instead of zero).
+#
+# Class Enumerator includes module Enumerable, which provides many more iterator
+# methods.
+#
+# ## External Iteration
+#
+# In _external iteration_, the user's program both drives the iteration and
+# handles the processing in stream-like fashion; this example uses method #next:
+#
+#     words = %w[foo bar baz]
+#     enumerator = words.each
+#     enumerator.next # => "foo"
+#     enumerator.next # => "bar"
+#     enumerator.next # => "baz"
+#     enumerator.next # Raises StopIteration: iteration reached an end
+#
+# External iteration methods in class Enumerator include:
+#
+# *   #feed: sets the value that is next to be returned.
+# *   #next: returns the next value and increments the position.
+# *   #next_values: returns the next value in a 1-element array and increments
+#     the position.
+# *   #peek: returns the next value but does not increment the position.
+# *   #peek_values: returns the next value in a 1-element array but does not
+#     increment the position.
+# *   #rewind: sets the position to zero.
+#
+# Each of these methods raises FrozenError if called from a frozen Enumerator.
+#
+# ## External Iteration and Fiber
+#
+# External iteration that uses Fiber differs **significantly** from internal
+# iteration:
+#
+# *   Using Fiber adds some overhead compared to internal enumeration.
+# *   The stacktrace will only include the stack from the Enumerator, not above.
+# *   Fiber-local variables are **not** inherited inside the Enumerator Fiber,
+#     which instead starts with no Fiber-local variables.
+# *   Fiber storage variables **are** inherited and are designed to handle
+#     Enumerator Fibers. Assigning to a Fiber storage variable only affects the
+#     current Fiber, so if you want to change state in the caller Fiber of the
+#     Enumerator Fiber, you need to use an extra indirection (e.g., use some
+#     object in the Fiber storage variable and mutate some ivar of it).
+#
+# Concretely:
+#
+#     Thread.current[:fiber_local] = 1
+#     Fiber[:storage_var] = 1
+#     e = Enumerator.new do |y|
+#       p Thread.current[:fiber_local] # for external iteration: nil, for internal iteration: 1
+#       p Fiber[:storage_var] # => 1, inherited
+#       Fiber[:storage_var] += 1
+#       y << 42
+#     end
+#
+#     p e.next # => 42
+#     p Fiber[:storage_var] # => 1 (it ran in a different Fiber)
+#
+#     e.each { p _1 }
+#     p Fiber[:storage_var] # => 2 (it ran in the same Fiber/"stack" as the current Fiber)
+#
+# ## Converting External Iteration to Internal Iteration
+#
+# You can use an external iterator to implement an internal iterator as follows:
+#
+#     def ext_each(e)
+#       while true
+#         begin
+#           vs = e.next_values
+#         rescue StopIteration
+#           return $!.result
+#         end
+#         y = yield(*vs)
+#         e.feed y
+#       end
+#     end
+#
+#     o = Object.new
+#
+#     def o.each
+#       puts yield
+#       puts yield(1)
+#       puts yield(1, 2)
+#       3
+#     end
+#
+#     # use o.each as an internal iterator directly.
+#     puts o.each {|*x| puts x; [:b, *x] }
+#     # => [], [:b], [1], [:b, 1], [1, 2], [:b, 1, 2], 3
+#
+#     # convert o.each to an external iterator for
+#     # implementing an internal iterator.
+#     puts ext_each(o.to_enum) {|*x| puts x; [:b, *x] }
+#     # => [], [:b], [1], [:b, 1], [1, 2], [:b, 1, 2], 3
+#
+class Enumerator[unchecked out E, out R = void] < Object
+  include Enumerable[E]
+
+  # A convenience interface for `each` with optional block
+  #
+  interface _Each[out T, out R]
+    def each: () { (T) -> void } -> R
+            | () -> Enumerator[T, R]
+  end
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - Enumerator.produce(initial = nil, size: nil) { |prev| block } -> enumerator
+  # -->
+  # Creates an infinite enumerator from any block, just called over and over.  The
+  # result of the previous iteration is passed to the next one. If `initial` is
+  # provided, it is passed to the first iteration, and becomes the first element
+  # of the enumerator; if it is not provided, the first iteration receives `nil`,
+  # and its result becomes the first element of the iterator.
+  #
+  # Raising StopIteration from the block stops an iteration.
+  #
+  #     Enumerator.produce(1, &:succ)   # => enumerator of 1, 2, 3, 4, ....
+  #
+  #     Enumerator.produce { rand(10) } # => infinite random number sequence
+  #
+  #     ancestors = Enumerator.produce(node) { |prev| node = prev.parent or raise StopIteration }
+  #     enclosing_section = ancestors.find { |n| n.type == :section }
+  #
+  # Using ::produce together with Enumerable methods like Enumerable#detect,
+  # Enumerable#slice_after, Enumerable#take_while can provide Enumerator-based
+  # alternatives for `while` and `until` cycles:
+  #
+  #     # Find next Tuesday
+  #     require "date"
+  #     Enumerator.produce(Date.today, &:succ).detect(&:tuesday?)
+  #
+  #     # Simple lexer:
+  #     require "strscan"
+  #     scanner = StringScanner.new("7+38/6")
+  #     PATTERN = %r{\d+|[-/+*]}
+  #     Enumerator.produce { scanner.scan(PATTERN) }.slice_after { scanner.eos? }.first
+  #     # => ["7", "+", "38", "/", "6"]
+  #
+  # The optional `size` keyword argument specifies the size of the enumerator,
+  # which can be retrieved by Enumerator#size.  It can be an integer,
+  # <code>Float::INFINITY</code>, a callable object (such as a lambda), or `nil`
+  # to indicate unknown size.  When not specified, the size defaults to
+  # <code>Float::INFINITY</code>.
+  #
+  #     # Infinite enumerator
+  #     enum = Enumerator.produce(1, size: Float::INFINITY, &:succ)
+  #     enum.size  # => Float::INFINITY
+  #
+  #     # Finite enumerator with known/computable size
+  #     abs_dir = File.expand_path("./baz") # => "/foo/bar/baz"
+  #     traverser = Enumerator.produce(abs_dir, size: -> { abs_dir.count("/") + 1 }) {
+  #       raise StopIteration if it == "/"
+  #       File.dirname(it)
+  #     }
+  #     traverser.size  # => 4
+  #
+  #     # Finite enumerator with unknown size
+  #     calendar = Enumerator.produce(Date.today, size: nil) {
+  #       it.monday? ? raise(StopIteration) : it + 1
+  #     }
+  #     calendar.size  # => nil
+  #
+  def self.produce: [T] (?size: int | Float | Proc::_Callable | nil) { (T? prev) -> T } -> Enumerator[T, untyped]
+                  | [T] (T initial, ?size: int | Float | Proc::_Callable | nil) { (T prev) -> T } -> Enumerator[T, untyped]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - Enumerator.product(*enums) -> enumerator
+  #   - Enumerator.product(*enums) { |elts| ... } -> enumerator
+  # -->
+  # Generates a new enumerator object that generates a Cartesian product of given
+  # enumerable objects.  This is equivalent to Enumerator::Product.new.
+  #
+  #     e = Enumerator.product(1..3, [4, 5])
+  #     e.to_a #=> [[1, 4], [1, 5], [2, 4], [2, 5], [3, 4], [3, 5]]
+  #     e.size #=> 6
+  #
+  # When a block is given, calls the block with each N-element array generated and
+  # returns `nil`.
+  #
+  def self.product: [E] (*_EachEntry[E]) -> Product[E]
+                  | [E] (*_EachEntry[E]) { (Array[E]) -> void } -> nil
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - enum.each { |elm| block }                    -> obj
+  #   - enum.each                                    -> enum
+  #   - enum.each(*appending_args) { |elm| block }   -> obj
+  #   - enum.each(*appending_args)                   -> an_enumerator
+  # -->
+  # Iterates over the block according to how this Enumerator was constructed. If
+  # no block and no arguments are given, returns self.
+  #
+  # ### Examples
+  #
+  #     "Hello, world!".scan(/\w+/)                     #=> ["Hello", "world"]
+  #     "Hello, world!".to_enum(:scan, /\w+/).to_a      #=> ["Hello", "world"]
+  #     "Hello, world!".to_enum(:scan).each(/\w+/).to_a #=> ["Hello", "world"]
+  #
+  #     obj = Object.new
+  #
+  #     def obj.each_arg(a, b=:b, *rest)
+  #       yield a
+  #       yield b
+  #       yield rest
+  #       :method_returned
+  #     end
+  #
+  #     enum = obj.to_enum :each_arg, :a, :x
+  #
+  #     enum.each.to_a                  #=> [:a, :x, []]
+  #     enum.each.equal?(enum)          #=> true
+  #     enum.each { |elm| elm }         #=> :method_returned
+  #
+  #     enum.each(:y, :z).to_a          #=> [:a, :x, [:y, :z]]
+  #     enum.each(:y, :z).equal?(enum)  #=> false
+  #     enum.each(:y, :z) { |elm| elm } #=> :method_returned
+  #
+  def each: () { (E arg0) -> untyped } -> R
+          | () -> self
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.feed obj   -> nil
+  # -->
+  # Sets the value to be returned by the next yield inside `e`.
+  #
+  # If the value is not set, the yield returns nil.
+  #
+  # This value is cleared after being yielded.
+  #
+  #     # Array#map passes the array's elements to "yield" and collects the
+  #     # results of "yield" as an array.
+  #     # Following example shows that "next" returns the passed elements and
+  #     # values passed to "feed" are collected as an array which can be
+  #     # obtained by StopIteration#result.
+  #     e = [1,2,3].map
+  #     p e.next           #=> 1
+  #     e.feed "a"
+  #     p e.next           #=> 2
+  #     e.feed "b"
+  #     p e.next           #=> 3
+  #     e.feed "c"
+  #     begin
+  #       e.next
+  #     rescue StopIteration
+  #       p $!.result      #=> ["a", "b", "c"]
+  #     end
+  #
+  #     o = Object.new
+  #     def o.each
+  #       x = yield         # (2) blocks
+  #       p x               # (5) => "foo"
+  #       x = yield         # (6) blocks
+  #       p x               # (8) => nil
+  #       x = yield         # (9) blocks
+  #       p x               # not reached w/o another e.next
+  #     end
+  #
+  #     e = o.to_enum
+  #     e.next              # (1)
+  #     e.feed "foo"        # (3)
+  #     e.next              # (4)
+  #     e.next              # (7)
+  #                         # (10)
+  #
+  def feed: (E arg0) -> NilClass
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - Enumerator.new(size = nil) {|yielder| ... }
+  # -->
+  # Returns a new Enumerator object that can be used for iteration.
+  #
+  # The given block defines the iteration; it is called with a "yielder" object
+  # that can yield an object via a call to method <code>yielder.yield</code>:
+  #
+  #     fib = Enumerator.new do |yielder|
+  #       n = next_n = 1
+  #       while true do
+  #         yielder.yield(n)
+  #         n, next_n = next_n, n + next_n
+  #       end
+  #     end
+  #
+  #     fib.take(10) # => [1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+  #
+  # Parameter `size` specifies how the size is to be calculated (see #size); it
+  # can either be a value or a callable object:
+  #
+  #     Enumerator.new{}.size          # => nil
+  #     Enumerator.new(42){}.size      # => 42
+  #     Enumerator.new(-> {42}){}.size # => 42
+  #
+  def initialize: (?Integer arg0) { (Enumerator::Yielder arg0) -> R } -> void
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.inspect  -> string
+  # -->
+  # Creates a printable version of *e*.
+  #
+  def inspect: () -> String
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.next   -> object
+  # -->
+  # Returns the next object in the enumerator, and move the internal position
+  # forward.  When the position reached at the end, StopIteration is raised.
+  #
+  # ### Example
+  #
+  #     a = [1,2,3]
+  #     e = a.to_enum
+  #     p e.next   #=> 1
+  #     p e.next   #=> 2
+  #     p e.next   #=> 3
+  #     p e.next   #raises StopIteration
+  #
+  # See class-level notes about external iterators.
+  #
+  def next: () -> E
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.next_values   -> array
+  # -->
+  # Returns the next object as an array in the enumerator, and move the internal
+  # position forward.  When the position reached at the end, StopIteration is
+  # raised.
+  #
+  # See class-level notes about external iterators.
+  #
+  # This method can be used to distinguish `yield` and `yield nil`.
+  #
+  # ### Example
+  #
+  #     o = Object.new
+  #     def o.each
+  #       yield
+  #       yield 1
+  #       yield 1, 2
+  #       yield nil
+  #       yield [1, 2]
+  #     end
+  #     e = o.to_enum
+  #     p e.next_values
+  #     p e.next_values
+  #     p e.next_values
+  #     p e.next_values
+  #     p e.next_values
+  #     e = o.to_enum
+  #     p e.next
+  #     p e.next
+  #     p e.next
+  #     p e.next
+  #     p e.next
+  #
+  #     ## yield args       next_values      next
+  #     #  yield            []               nil
+  #     #  yield 1          [1]              1
+  #     #  yield 1, 2       [1, 2]           [1, 2]
+  #     #  yield nil        [nil]            nil
+  #     #  yield [1, 2]     [[1, 2]]         [1, 2]
+  #
+  def next_values: () -> ::Array[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.peek   -> object
+  # -->
+  # Returns the next object in the enumerator, but doesn't move the internal
+  # position forward.  If the position is already at the end, StopIteration is
+  # raised.
+  #
+  # See class-level notes about external iterators.
+  #
+  # ### Example
+  #
+  #     a = [1,2,3]
+  #     e = a.to_enum
+  #     p e.next   #=> 1
+  #     p e.peek   #=> 2
+  #     p e.peek   #=> 2
+  #     p e.peek   #=> 2
+  #     p e.next   #=> 2
+  #     p e.next   #=> 3
+  #     p e.peek   #raises StopIteration
+  #
+  def peek: () -> E
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.peek_values   -> array
+  # -->
+  # Returns the next object as an array, similar to Enumerator#next_values, but
+  # doesn't move the internal position forward.  If the position is already at the
+  # end, StopIteration is raised.
+  #
+  # See class-level notes about external iterators.
+  #
+  # ### Example
+  #
+  #     o = Object.new
+  #     def o.each
+  #       yield
+  #       yield 1
+  #       yield 1, 2
+  #     end
+  #     e = o.to_enum
+  #     p e.peek_values    #=> []
+  #     e.next
+  #     p e.peek_values    #=> [1]
+  #     p e.peek_values    #=> [1]
+  #     e.next
+  #     p e.peek_values    #=> [1, 2]
+  #     e.next
+  #     p e.peek_values    # raises StopIteration
+  #
+  def peek_values: () -> ::Array[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.rewind   -> e
+  # -->
+  # Rewinds the enumeration sequence to the beginning.
+  #
+  # If the enclosed object responds to a "rewind" method, it is called.
+  #
+  def rewind: () -> self
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.size          -> int, Float::INFINITY or nil
+  # -->
+  # Returns the size of the enumerator, or `nil` if it can't be calculated lazily.
+  #
+  #     (1..100).to_a.permutation(4).size # => 94109400
+  #     loop.size # => Float::INFINITY
+  #     (1..100).drop_while.size # => nil
+  #
+  # Note that enumerator size might be inaccurate, and should be rather treated as
+  # a hint. For example, there is no check that the size provided to ::new is
+  # accurate:
+  #
+  #     e = Enumerator.new(5) { |y| 2.times { y << it} }
+  #     e.size # => 5
+  #     e.to_a.size # => 2
+  #
+  # Another example is an enumerator created by ::produce without a `size`
+  # argument. Such enumerators return `Infinity` for size, but this is inaccurate
+  # if the passed block raises StopIteration:
+  #
+  #     e = Enumerator.produce(1) { it + 1 }
+  #     e.size # => Infinity
+  #
+  #     e = Enumerator.produce(1) { it > 3 ? raise(StopIteration) : it + 1 }
+  #     e.size # => Infinity
+  #     e.to_a.size # => 4
+  #
+  def size: () -> (Integer | Float)?
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e + enum -> enumerator
+  # -->
+  # Returns an enumerator object generated from this enumerator and a given
+  # enumerable.
+  #
+  #     e = (1..3).each + [4, 5]
+  #     e.to_a #=> [1, 2, 3, 4, 5]
+  #
+  def +: [Elem2] (::_Each[Elem2]) -> ::Enumerator::Chain[E | Elem2]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - e.with_index(offset = 0) {|(*args), idx| ... }
+  #   - e.with_index(offset = 0)
+  # -->
+  # Iterates the given block for each element with an index, which starts from
+  # `offset`.  If no block is given, returns a new Enumerator that includes the
+  # index, starting from `offset`
+  #
+  # `offset`
+  # :   the starting index to use
+  #
+  def with_index: (?int? offset) { (E arg0, Integer arg1) -> untyped } -> R
+                | (?int? offset) -> ::Enumerator[[ E, Integer ], R]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Iterates the given block for each element with an arbitrary object, `obj`, and
+  # returns `obj`
+  #
+  # If no block is given, returns a new Enumerator.
+  #
+  # ### Example
+  #
+  #     to_three = Enumerator.new do |y|
+  #       3.times do |x|
+  #         y << x
+  #       end
+  #     end
+  #
+  #     to_three_with_string = to_three.with_object("foo")
+  #     to_three_with_string.each do |x,string|
+  #       puts "#{string}: #{x}"
+  #     end
+  #
+  #     # => foo: 0
+  #     # => foo: 1
+  #     # => foo: 2
+  #
+  def with_object: [U] (U obj) { (E, U obj) -> untyped } -> U
+                 | [U] (U obj) -> ::Enumerator[[ E, U ], U]
+end
+
+# <!-- rdoc-file=enumerator.c -->
+# Generator
+#
+class Enumerator::Generator[out E] < Object
+  include Enumerable[E]
+
+  def each: () { (E) -> void } -> void
+end
+
+# <!-- rdoc-file=enumerator.c -->
+# Enumerator::Lazy is a special type of Enumerator, that allows constructing
+# chains of operations without evaluating them immediately, and evaluating
+# values on as-needed basis. In order to do so it redefines most of Enumerable
+# methods so that they just construct another lazy enumerator.
+#
+# Enumerator::Lazy can be constructed from any Enumerable with the
+# Enumerable#lazy method.
+#
+#     lazy = (1..Float::INFINITY).lazy.select(&:odd?).drop(10).take_while { |i| i < 30 }
+#     # => #<Enumerator::Lazy: #<Enumerator::Lazy: #<Enumerator::Lazy: #<Enumerator::Lazy: 1..Infinity>:select>:drop(10)>:take_while>
+#
+# The real enumeration is performed when any non-redefined Enumerable method is
+# called, like Enumerable#first or Enumerable#to_a (the latter is aliased as
+# #force for more semantic code):
+#
+#     lazy.first(2)
+#     #=> [21, 23]
+#
+#     lazy.force
+#     #=> [21, 23, 25, 27, 29]
+#
+# Note that most Enumerable methods that could be called with or without a
+# block, on Enumerator::Lazy will always require a block:
+#
+#     [1, 2, 3].map       #=> #<Enumerator: [1, 2, 3]:map>
+#     [1, 2, 3].lazy.map  # ArgumentError: tried to call lazy map without a block
+#
+# This class allows idiomatic calculations on long or infinite sequences, as
+# well as chaining of calculations without constructing intermediate arrays.
+#
+# Example for working with a slowly calculated sequence:
+#
+#     require 'open-uri'
+#
+#     # This will fetch all URLs before selecting
+#     # necessary data
+#     URLS.map { |u| JSON.parse(URI.open(u).read) }
+#       .select { |data| data.key?('stats') }
+#       .first(5)
+#
+#     # This will fetch URLs one-by-one, only till
+#     # there is enough data to satisfy the condition
+#     URLS.lazy.map { |u| JSON.parse(URI.open(u).read) }
+#       .select { |data| data.key?('stats') }
+#       .first(5)
+#
+# Ending a chain with ".eager" generates a non-lazy enumerator, which is
+# suitable for returning or passing to another method that expects a normal
+# enumerator.
+#
+#     def active_items
+#       groups
+#         .lazy
+#         .flat_map(&:items)
+#         .reject(&:disabled)
+#         .eager
+#     end
+#
+#     # This works lazily; if a checked item is found, it stops
+#     # iteration and does not look into remaining groups.
+#     first_checked = active_items.find(&:checked)
+#
+#     # This returns an array of items like a normal enumerator does.
+#     all_checked = active_items.select(&:checked)
+#
+class Enumerator::Lazy[out E, out R = void] < Enumerator[E, R]
+  # <!-- rdoc-file=enumerator.c -->
+  # Expands `lazy` enumerator to an array. See Enumerable#to_a.
+  #
+  alias force to_a
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - chunk(*args)
+  # -->
+  # Like Enumerable#chunk, but chains operation to be lazy-evaluated.
+  #
+  def chunk: [U] () { (E elt) -> U } -> Enumerator::Lazy[[ U, Array[E] ]]
+           | () -> Enumerator::Lazy[E, Enumerator::Lazy[[ untyped, Array[E] ]]]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#chunk_while, but chains operation to be lazy-evaluated.
+  #
+  def chunk_while: () { (E elt_before, E elt_after) -> boolish } -> Enumerator::Lazy[Array[E]]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#map, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.map {|i| i**2 }
+  #     #=> #<Enumerator::Lazy: #<Enumerator::Lazy: 1..Infinity>:map>
+  #     (1..Float::INFINITY).lazy.map {|i| i**2 }.first(3)
+  #     #=> [1, 4, 9]
+  #
+  alias collect map
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Returns a new lazy enumerator with the concatenated results of running `block`
+  # once for every element in the lazy enumerator.
+  #
+  #     ["foo", "bar"].lazy.flat_map {|i| i.each_char.lazy}.force
+  #     #=> ["f", "o", "o", "b", "a", "r"]
+  #
+  # A value `x` returned by `block` is decomposed if either of the following
+  # conditions is true:
+  #
+  # *   `x` responds to both each and force, which means that `x` is a lazy
+  #     enumerator.
+  # *   `x` is an array or responds to to_ary.
+  #
+  # Otherwise, `x` is contained as-is in the return value.
+  #
+  #     [{a:1}, {b:2}].lazy.flat_map {|i| i}.force
+  #     #=> [{:a=>1}, {:b=>2}]
+  #
+  alias collect_concat flat_map
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.compact                  -> lazy_enumerator
+  # -->
+  # Like Enumerable#compact, but chains operation to be lazy-evaluated.
+  #
+  def compact: () -> Enumerator::Lazy[E, R]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.drop(n)               -> lazy_enumerator
+  # -->
+  # Like Enumerable#drop, but chains operation to be lazy-evaluated.
+  #
+  def drop: (int n) -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.drop_while { |obj| block }  -> lazy_enumerator
+  # -->
+  # Like Enumerable#drop_while, but chains operation to be lazy-evaluated.
+  #
+  def drop_while: () { (E) -> boolish } -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.each_with_index {|(*args), idx| block }
+  #   - lazy.each_with_index
+  # -->
+  # Equals to <code>with_index(0)</code>.
+  #
+  # See Enumerator#with_index.
+  #
+  def each_with_index: () { (E, Integer) -> void } -> R
+                     | () -> Enumerator::Lazy[[ E, Integer ]]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lzy.eager -> enum
+  # -->
+  # Returns a non-lazy Enumerator converted from the lazy enumerator.
+  #
+  def eager: () -> ::Enumerator[E, R]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#select, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.select {|i| i.even? }.first(3)
+  #     #=> [2, 4, 6]
+  #
+  alias filter select
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.filter_map { |obj| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#filter_map, but chains operation to be lazy-evaluated.
+  #
+  #     (1..).lazy.filter_map { |i| i * 2 if i.even? }.first(5)
+  #     #=> [4, 8, 12, 16, 20]
+  #
+  def filter_map: [U] () { (E elem) -> (nil | false | U) } -> Enumerator::Lazy[U]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#select, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.select {|i| i.even? }.first(3)
+  #     #=> [2, 4, 6]
+  #
+  alias find_all select
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.collect_concat { |obj| block } -> a_lazy_enumerator
+  #   - lazy.flat_map       { |obj| block } -> a_lazy_enumerator
+  # -->
+  # Returns a new lazy enumerator with the concatenated results of running `block`
+  # once for every element in the lazy enumerator.
+  #
+  #     ["foo", "bar"].lazy.flat_map {|i| i.each_char.lazy}.force
+  #     #=> ["f", "o", "o", "b", "a", "r"]
+  #
+  # A value `x` returned by `block` is decomposed if either of the following
+  # conditions is true:
+  #
+  # *   `x` responds to both each and force, which means that `x` is a lazy
+  #     enumerator.
+  # *   `x` is an array or responds to to_ary.
+  #
+  # Otherwise, `x` is contained as-is in the return value.
+  #
+  #     [{a:1}, {b:2}].lazy.flat_map {|i| i}.force
+  #     #=> [{:a=>1}, {:b=>2}]
+  #
+  def flat_map: [U] () { (E) -> (Array[U] | U) } -> Enumerator::Lazy[U]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.grep(pattern)                  -> lazy_enumerator
+  #   - lazy.grep(pattern) { |obj| block }  -> lazy_enumerator
+  # -->
+  # Like Enumerable#grep, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.grep(3..8).first(3)
+  #     #=> [3, 4, 5]
+  #
+  # With a block given, calls the block with each matching element and chains the
+  # block's return values instead:
+  #
+  #     (1..Float::INFINITY).lazy.grep(3..8) {|i| i * 2 }.first(3)
+  #     #=> [6, 8, 10]
+  #
+  def grep: (untyped pattern) -> Enumerator::Lazy[E]
+          | [U] (untyped pattern) { (E) -> U } -> Enumerator::Lazy[U]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.grep_v(pattern)                  -> lazy_enumerator
+  #   - lazy.grep_v(pattern) { |obj| block }  -> lazy_enumerator
+  # -->
+  # Like Enumerable#grep_v, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.grep_v(3..8).first(5)
+  #     #=> [1, 2, 9, 10, 11]
+  #
+  # With a block given, calls the block with each non-matching element and chains
+  # the block's return values instead:
+  #
+  #     (1..Float::INFINITY).lazy.grep_v(3..8) {|i| i * 2 }.first(5)
+  #     #=> [2, 4, 18, 20, 22]
+  #
+  def grep_v: (untyped pattern) -> Enumerator::Lazy[E]
+            | [U] (untyped pattern) { (E) -> U } -> Enumerator::Lazy[U]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - enum.lazy -> lazy_enumerator
+  # -->
+  # Returns self.
+  #
+  def lazy: () -> self
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.collect { |obj| block } -> lazy_enumerator
+  #   - lazy.map     { |obj| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#map, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.map {|i| i**2 }
+  #     #=> #<Enumerator::Lazy: #<Enumerator::Lazy: 1..Infinity>:map>
+  #     (1..Float::INFINITY).lazy.map {|i| i**2 }.first(3)
+  #     #=> [1, 4, 9]
+  #
+  def map: [U] () { (E) -> U } -> Enumerator::Lazy[U]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.reject { |obj| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#reject, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.reject {|i| i.even? }.first(3)
+  #     #=> [1, 3, 5]
+  #
+  def reject: () { (E) -> boolish } -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.find_all { |obj| block } -> lazy_enumerator
+  #   - lazy.select   { |obj| block } -> lazy_enumerator
+  #   - lazy.filter   { |obj| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#select, but chains operation to be lazy-evaluated.
+  #
+  #     (1..Float::INFINITY).lazy.select {|i| i.even? }.first(3)
+  #     #=> [2, 4, 6]
+  #
+  def select: () { (E) -> boolish } -> Enumerator::Lazy[E]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#slice_after, but chains operation to be lazy-evaluated.
+  #
+  def slice_after: (untyped pattern) -> Enumerator::Lazy[Array[E]]
+                 | () { (E elt) -> boolish } -> Enumerator::Lazy[Array[E]]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#slice_before, but chains operation to be lazy-evaluated.
+  #
+  def slice_before: (untyped pattern) -> Enumerator::Lazy[Array[E]]
+                  | () { (E elt) -> boolish } -> Enumerator::Lazy[Array[E]]
+
+  # <!-- rdoc-file=enumerator.c -->
+  # Like Enumerable#slice_when, but chains operation to be lazy-evaluated.
+  #
+  def slice_when: () { (E elt_before, E elt_after) -> boolish } -> Enumerator::Lazy[Array[E]]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.take(n)               -> lazy_enumerator
+  # -->
+  # Like Enumerable#take, but chains operation to be lazy-evaluated.
+  #
+  def take: (int n) -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.take_while { |obj| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#take_while, but chains operation to be lazy-evaluated.
+  #
+  def take_while: () { (E) -> boolish } -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.tap_each { |item| ... } -> lazy_enumerator
+  # -->
+  # Passes each element through to the block for side effects only, without
+  # modifying the element or affecting the enumeration. Returns a new lazy
+  # enumerator.
+  #
+  # This is useful for debugging or logging inside lazy chains, without breaking
+  # laziness or misusing `map`.
+  #
+  #     (1..).lazy
+  #           .tap_each { |x| puts "got #{x}" }
+  #           .select(&:even?)
+  #           .first(3)
+  #     # prints: got 1, got 2, ..., got 6
+  #     # returns: [2, 4, 6]
+  #
+  # Similar in intent to Java's Stream#peek.
+  #
+  def tap_each: () { (E item) -> void } -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.uniq                  -> lazy_enumerator
+  #   - lazy.uniq { |item| block } -> lazy_enumerator
+  # -->
+  # Like Enumerable#uniq, but chains operation to be lazy-evaluated.
+  #
+  def uniq: () -> Enumerator::Lazy[E]
+          | () { (E item) -> untyped } -> Enumerator::Lazy[E]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.with_index(offset = 0) {|(*args), idx| block }
+  #   - lazy.with_index(offset = 0)
+  # -->
+  # If a block is given, returns a lazy enumerator that will iterate over the
+  # given block for each element with an index, which starts from `offset`, and
+  # returns a lazy enumerator that yields the same values (without the index).
+  #
+  # If a block is not given, returns a new lazy enumerator that includes the
+  # index, starting from `offset`.
+  #
+  # `offset`
+  # :   the starting index to use
+  #
+  #
+  # See Enumerator#with_index.
+  #
+  def with_index: (?Integer? offset) { (E, Integer) -> void } -> Enumerator::Lazy[E]
+                | (?Integer? offset) -> Enumerator::Lazy[[ E, Integer ]]
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - lazy.zip(arg, ...)                  -> lazy_enumerator
+  #   - lazy.zip(arg, ...) { |arr| block }  -> nil
+  # -->
+  # Like Enumerable#zip, but chains operation to be lazy-evaluated. However, if a
+  # block is given to zip, values are enumerated immediately.
+  #
+  def zip: [U] (_Each[U] arg) -> Enumerator::Lazy[[ E, U? ]]
+         | (_Each[untyped], *_Each[untyped]) -> Enumerator::Lazy[Array[untyped]]
+         | [U] (_Each[U]) { ([ E, U? ]) -> void } -> nil
+         | (_Each[untyped], *_Each[untyped]) { (Array[untyped]) -> void } -> nil
+end
+
+# <!-- rdoc-file=enumerator.c -->
+# Yielder
+#
+class Enumerator::Yielder < Object
+  def <<: (untyped arg0) -> void
+
+  def yield: (*untyped arg0) -> void
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - to_proc()
+  # -->
+  # Returns a Proc object that takes arguments and yields them.
+  #
+  # This method is implemented so that a Yielder object can be directly passed to
+  # another method as a block argument.
+  #
+  #     enum = Enumerator.new { |y|
+  #       Dir.glob("*.rb") { |file|
+  #         File.open(file) { |f| f.each_line(&y) }
+  #       }
+  #     }
+  #
+  def to_proc: () -> Proc
+end
+
+# <!-- rdoc-file=enumerator.c -->
+# Enumerator::Chain is a subclass of Enumerator, which represents a chain of
+# enumerables that works as a single enumerator.
+#
+# This type of objects can be created by Enumerable#chain and Enumerator#+.
+#
+class Enumerator::Chain[out E] < Enumerator[E, void]
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - Enumerator::Chain.new(*enums) -> enum
+  # -->
+  # Generates a new enumerator object that iterates over the elements of given
+  # enumerable objects in sequence.
+  #
+  #     e = Enumerator::Chain.new(1..3, [4, 5])
+  #     e.to_a #=> [1, 2, 3, 4, 5]
+  #     e.size #=> 5
+  #
+  def initialize: (*_Each[E] enums) -> void
+
+  # <!--
+  #   rdoc-file=enumerator.c
+  #   - obj.each(*args) { |...| ... } -> obj
+  #   - obj.each(*args) -> enumerator
+  # -->
+  # Iterates over the elements of the first enumerable by calling the "each"
+  # method on it with the given arguments, then proceeds to the following
+  # enumerables in sequence until all of the enumerables are exhausted.
+  #
+  # If no block is given, returns an enumerator.
+  #
+  def each: () { (E) -> void } -> self
+          | () -> Enumerator[E, self]
+end

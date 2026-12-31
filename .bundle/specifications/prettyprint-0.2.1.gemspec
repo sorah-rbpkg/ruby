@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: prettyprint 0.2.1 ruby lib
-# default: ./lib/prettyprint.gemspec 1796694149.000000000
+# default: ./lib/prettyprint.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "prettyprint".freeze

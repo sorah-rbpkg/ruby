@@ -1,0 +1,229 @@
+# <!-- rdoc-file=compar.c -->
+# The Comparable mixin is used by classes whose objects may be ordered. The
+# class must define the <code><=></code> operator, which compares the receiver
+# against another object, returning a value less than 0, returning 0, or
+# returning a value greater than 0, depending on whether the receiver is less
+# than, equal to, or greater than the other object. If the other object is not
+# comparable then the <code><=></code> operator should return `nil`. Comparable
+# uses <code><=></code> to implement the conventional comparison operators
+# (<code><</code>, <code><=</code>, <code>==</code>, <code>>=</code>, and
+# <code>></code>) and the method <code>between?</code>.
+#
+#     class StringSorter
+#       include Comparable
+#
+#       attr :str
+#       def <=>(other)
+#         str.size <=> other.str.size
+#       end
+#
+#       def initialize(str)
+#         @str = str
+#       end
+#
+#       def inspect
+#         @str
+#       end
+#     end
+#
+#     s1 = StringSorter.new("Z")
+#     s2 = StringSorter.new("YY")
+#     s3 = StringSorter.new("XXX")
+#     s4 = StringSorter.new("WWWW")
+#     s5 = StringSorter.new("VVVVV")
+#
+#     s1 < s2                       #=> true
+#     s4.between?(s1, s3)           #=> false
+#     s4.between?(s3, s5)           #=> true
+#     [ s3, s2, s5, s4, s1 ].sort   #=> [Z, YY, XXX, WWWW, VVVVV]
+#
+# ## What's Here
+#
+# Module Comparable provides these methods, all of which use method
+# <code>#<=></code>:
+#
+# *   #<: Returns whether `self` is less than the given object.
+# *   #<=: Returns whether `self` is less than or equal to the given object.
+# *   #==: Returns whether `self` is equal to the given object.
+# *   #>: Returns whether `self` is greater than the given object.
+# *   #>=: Returns whether `self` is greater than or equal to the given object.
+# *   #between?: Returns `true` if `self` is between two given objects.
+# *   #clamp: For given objects `min` and `max`, or range
+#     <code>(min..max)</code>, returns:
+#
+#     *   `min` if <code>(self <=> min) < 0</code>.
+#     *   `max` if <code>(self <=> max) > 0</code>.
+#     *   `self` otherwise.
+#
+module Comparable : _WithSpaceshipOperator
+  # <!--
+  #   rdoc-file=compar.c
+  #   - self < other -> true or false
+  # -->
+  # Returns whether `self` is "less than" `other`; equivalent to <code>(self <=>
+  # other) < 0</code>:
+  #
+  #     'foo' < 'foo'  # => false
+  #     'foo' < 'food' # => true
+  #
+  def <: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - self <= other -> true or false
+  # -->
+  # Returns whether `self` is "less than or equal to" `other`; equivalent to
+  # <code>(self <=> other) <= 0</code>:
+  #
+  #     'foo' <= 'foo'  # => true
+  #     'foo' <= 'food' # => true
+  #     'food' <= 'foo' # => false
+  #
+  def <=: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - obj == other    -> true or false
+  # -->
+  # Compares two objects based on the receiver's <code><=></code> method,
+  # returning true if it returns 0. Also returns true if *obj* and *other* are the
+  # same object.
+  #
+  def ==: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - self > other -> true or false
+  # -->
+  # Returns whether `self` is "greater than" `other`; equivalent to <code>(self
+  # <=> other) > 0</code>:
+  #
+  #     'foo' > 'foo'  # => false
+  #     'food' > 'foo' # => true
+  #
+  def >: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - self >= other -> true or false
+  # -->
+  # Returns whether `self` is "greater than or equal to" `other`; equivalent to
+  # <code>(self <=> other) >= 0</code>:
+  #
+  #     'food' >= 'foo'  # => true
+  #     'foo'  >= 'foo'  # => true
+  #     'foo'  >= 'food' # => false
+  #
+  def >=: (untyped other) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - obj.between?(min, max)    -> true or false
+  # -->
+  # Returns `false` if *obj* <code><=></code> *min* is less than zero or if *obj*
+  # <code><=></code> *max* is greater than zero, `true` otherwise.
+  #
+  #     3.between?(1, 5)               #=> true
+  #     6.between?(1, 5)               #=> false
+  #     'cat'.between?('ant', 'dog')   #=> true
+  #     'gnu'.between?('ant', 'dog')   #=> false
+  #
+  def between?: (untyped min, untyped max) -> bool
+
+  # <!--
+  #   rdoc-file=compar.c
+  #   - clamp(min, max) -> min, max, or self
+  #   - clamp(range) -> range.begin, range.end, or self
+  # -->
+  # Returns an object of the same type as `self`.
+  # With non-`nil` arguments `min` and `max` given, returns:
+  # *   `min`, if <code>self <= min</code>.
+  # *   `max`, if <code>self >= max</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     0.clamp(0, 9)   # => 0
+  # -1.clamp(0, 9)  # => 0
+  # 9.clamp(0, 9)   # => 9
+  # 10.clamp(0, 9)  # => 9
+  # 5.clamp(0, 9)   # => 5
+  #
+  # With `nil` argument `min` given and non-`nil` argument `max` given, returns:
+  # *   `max`, if <code>self >= max</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     9.clamp(nil, 9)  # => 9
+  # 10.clamp(nil, 9) # => 9
+  # 0.clamp(nil, 9)  # => 0
+  #
+  # With non-`nil` argument `min` and`nil` argument `max` given, returns:
+  # *   `min`, if <code>self <= min</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     0.clamp(0, nil)  # => 0
+  # -1.clamp(0, nil) # => 0
+  # 1.clamp(0, nil)  # => 1
+  #
+  # With `nil` arguments `min` and `max` given, returns `self`:
+  #     0.clamp(nil, nil) # => 0
+  # 0.clamp(nil, nil) # => 0
+  #
+  # In all cases above, raises ArgumentError if comparison fails.
+  # With [bounded range](rdoc-ref:Range@Bounded+Ranges) `range` given, returns:
+  # *   <code>range.begin</code>, if <code>self <= range.begin</code>.
+  # *   <code>range.end</code>, if <code>self >= range.end</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     0.clamp(0..9)  # => 0
+  # -1.clamp(0..9) # => 0
+  # 9.clamp(0..9)  # => 9
+  # 10.clamp(0..9) # => 9
+  # 5.clamp(0..9)  # => 5
+  # 5.clamp(0...9) # Raises ArgumentError:cannot clamp with an exclusive range.
+  #
+  # With [beginless range](rdoc-ref:Range@Beginless+Ranges) `range` given,
+  # returns:
+  # *   <code>range.end</code>, if <code>self >= range.end</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     9.clamp(nil..9)    # => 9
+  # 10.clamp(nil..9)    # => 9
+  # 0.clamp(nil..9)    # => 0
+  # 0.clamp(nil...9) # Raises ArgumentError: cannot clamp with an exclusive range.
+  #
+  # With [endless range](rdoc-ref:Range@Endless+Ranges) `range` given, returns:
+  # *   <code>range.begin</code>, if <code>self <= range.begin</code>.
+  # *   `self`, otherwise.
+  # Examples:
+  #     0.clamp(0..nil)  # => 0
+  # -1.clamp(0..nil) # => 0
+  # 1.clamp(0..nil)  # => 1
+  # 1.clamp(0...nil) # => 1
+  #
+  # With [unbounded range](rdoc-ref:Range@Unbounded+Ranges) `range` given, returns
+  # `self`:
+  #     0.clamp(nil..nil)  # => 0
+  # 0.clamp(nil...nil) # => 0
+  #
+  def clamp: [A, B] (A min, B max) -> (self | A | B)
+           | [A] (Range[A]) -> (self | A)
+end
+
+# This interface defines the condition for Comparable mixin.
+#
+interface Comparable::_WithSpaceshipOperator
+  # `<=>` operator must return Integer or `nil`.
+  # If `other` is greater than `self`, it returns a positive Integer.
+  # If `other` equals to `self`, it returns zero.
+  # If `other` is less than `self`, it returns a positive Integer.
+  # If no comparison is defined with `other` and `self`, it returns `nil`.
+  #
+  def <=>: (untyped other) -> Comparable::_CompareToZero?
+end
+
+# This interface indicates a type is comparable against zero.
+#
+interface Comparable::_CompareToZero
+  def <: (0) -> boolish
+
+  def >: (0) -> boolish
+end

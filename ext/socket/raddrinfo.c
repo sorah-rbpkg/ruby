@@ -162,6 +162,20 @@ ruby_getaddrinfo__darwin(const char *nodename, const char *servname,
 #define getaddrinfo(node,serv,hints,res) ruby_getaddrinfo__darwin((node),(serv),(hints),(res))
 #endif
 
+static int
+ruby_getaddrinfo__port_range(const char *const nodename, const char *const servname,
+                             const struct addrinfo *const hints, struct addrinfo **const res)
+{
+    /* glibc truncates a numeric service to 16 bits instead of rejecting it */
+    if (servname && *servname && strspn(servname, "0123456789") == strlen(servname)) {
+        const unsigned long port = STRTOUL(servname, NULL, 10);
+        if (port > 65535) return EAI_SERVICE;
+    }
+    return getaddrinfo(nodename, servname, hints, res);
+}
+#undef getaddrinfo
+#define getaddrinfo(node,serv,hints,res) ruby_getaddrinfo__port_range((node),(serv),(hints),(res))
+
 #ifdef HAVE_INET_PTON
 static int
 parse_numeric_port(const char *service, int *portp)
@@ -1669,7 +1683,7 @@ rai_unixsocket_len(const rb_addrinfo_t *rai)
 static VALUE
 addrinfo_initialize(int argc, VALUE *argv, VALUE self)
 {
-    rb_addrinfo_t *rai;
+    rb_addrinfo_t tmp = { .inspectname = Qnil, .canonname = Qnil }, *rai = &tmp;
     VALUE sockaddr_arg, sockaddr_ary, pfamily, socktype, protocol;
     int i_pfamily, i_socktype, i_protocol;
     struct sockaddr *sockaddr_ptr;
@@ -1678,7 +1692,6 @@ addrinfo_initialize(int argc, VALUE *argv, VALUE self)
 
     if (check_addrinfo(self))
         rb_raise(rb_eTypeError, "already initialized socket address");
-    DATA_PTR(self) = rai = alloc_addrinfo();
 
     rb_scan_args(argc, argv, "13", &sockaddr_arg, &pfamily, &socktype, &protocol);
 
@@ -1743,6 +1756,34 @@ addrinfo_initialize(int argc, VALUE *argv, VALUE self)
                       canonname, inspectname);
     }
 
+    if (check_addrinfo(self))
+        rb_raise(rb_eTypeError, "already initialized socket address");
+    rai = ALLOC(rb_addrinfo_t);
+    *rai = tmp;
+    DATA_PTR(self) = rai;
+    RB_OBJ_WRITTEN(self, Qundef, rai->canonname);
+    RB_OBJ_WRITTEN(self, Qundef, rai->inspectname);
+
+    return self;
+}
+
+/* :nodoc: */
+static VALUE
+addrinfo_initialize_copy(VALUE self, VALUE orig)
+{
+    rb_addrinfo_t *rai, *orig_rai;
+
+    if (!OBJ_INIT_COPY(self, orig)) return self;
+    if (check_addrinfo(self))
+        rb_raise(rb_eTypeError, "already initialized socket address");
+    orig_rai = check_addrinfo(orig);
+    if (!orig_rai) return self;
+
+    rai = ALLOC(rb_addrinfo_t);
+    *rai = *orig_rai;
+    DATA_PTR(self) = rai;
+    RB_OBJ_WRITTEN(self, Qundef, rai->canonname);
+    RB_OBJ_WRITTEN(self, Qundef, rai->inspectname);
     return self;
 }
 
@@ -2323,6 +2364,8 @@ addrinfo_mload(VALUE self, VALUE ary)
       }
     }
 
+    if (check_addrinfo(self))
+        rb_raise(rb_eTypeError, "already initialized socket address");
     DATA_PTR(self) = rai = alloc_addrinfo();
     init_addrinfo(self, rai, &ss.addr, len,
                   pfamily, socktype, protocol,
@@ -3310,6 +3353,7 @@ rsock_init_addrinfo(void)
     rb_cAddrinfo = rb_define_class("Addrinfo", rb_cObject);
     rb_define_alloc_func(rb_cAddrinfo, addrinfo_s_allocate);
     rb_define_method(rb_cAddrinfo, "initialize", addrinfo_initialize, -1);
+    rb_define_method(rb_cAddrinfo, "initialize_copy", addrinfo_initialize_copy, 1);
     rb_define_method(rb_cAddrinfo, "inspect", addrinfo_inspect, 0);
     rb_define_method(rb_cAddrinfo, "inspect_sockaddr", rsock_addrinfo_inspect_sockaddr, 0);
     rb_define_singleton_method(rb_cAddrinfo, "getaddrinfo", addrinfo_s_getaddrinfo, -1);

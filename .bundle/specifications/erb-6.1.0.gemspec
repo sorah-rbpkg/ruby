@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 # stub: erb 6.1.0 ruby lib
-# default: ./lib/erb/erb.gemspec 1796694149.000000000
+# default: ./lib/erb/erb.gemspec 1798198635.000000000
 
 Gem::Specification.new do |s|
   s.name = "erb".freeze
