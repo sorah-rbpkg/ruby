@@ -97,7 +97,8 @@ configure_options += --with-out-ext=win32api
 # sorah-rbpkg customs
 configure_options += --enable-yjit
 configure_options += --enable-zjit=stats
-configure_options += --with-modular-gc=/usr/lib/ruby-gc
+# Per series, as the -dev packages of several series are installed together.
+configure_options += --with-modular-gc=/usr/lib/ruby$(RUBY_VERSION)-gc
 
 export LANG := C.UTF-8
 export LC_ALL := $(LANG)
