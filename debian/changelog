@@ -1,3 +1,10 @@
+ruby3.4 (3.4.13-0nkmi2~dist) unstable; urgency=medium
+
+  * Install modular GCs into /usr/lib/ruby3.4-gc; ruby3.4-dev conflicted
+    with ruby4.0-dev over /usr/lib/ruby-gc.
+
+ -- Sorah Fukumori <her@sorah.jp>  Fri, 01 Jan 2027 02:31:03 +0900
+
 ruby3.4 (3.4.13-0nkmi1~dist) unstable; urgency=medium
 
   * 3.4.13
